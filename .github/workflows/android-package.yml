@@ -1,0 +1,44 @@
+name: Android package (Unreal Engine)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  package-android:
+    # Requires a Windows self-hosted runner with Unreal Engine 5.4+ and the matching Android SDK/NDK.
+    runs-on: [self-hosted, Windows, X64, unreal-engine, android]
+    timeout-minutes: 180
+    env:
+      UE_ROOT: ${{ vars.UE_ROOT }}
+      PROJECT_FILE: SkyboundExplorer.uproject
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Unreal toolchain
+        shell: pwsh
+        run: |
+          if ([string]::IsNullOrWhiteSpace($env:UE_ROOT)) { throw 'Repository variable UE_ROOT is not configured.' }
+          $uat = Join-Path $env:UE_ROOT 'Engine/Build/BatchFiles/RunUAT.bat'
+          if (!(Test-Path $uat)) { throw "RunUAT.bat not found: $uat" }
+          if (!(Test-Path $env:PROJECT_FILE)) { throw 'Project file not found.' }
+
+      - name: Package Android ARM64
+        shell: pwsh
+        run: |
+          $uat = Join-Path $env:UE_ROOT 'Engine/Build/BatchFiles/RunUAT.bat'
+          $project = (Resolve-Path $env:PROJECT_FILE).Path
+          $output = Join-Path $PWD 'Artifacts/Android'
+          & $uat BuildCookRun "-project=$project" -noP4 -utf8output -platform=Android -clientconfig=Shipping -build -cook -stage -pak -package -archive "-archivedirectory=$output" -target=SkyboundExplorer
+          if ($LASTEXITCODE -ne 0) { throw "Android packaging failed: $LASTEXITCODE" }
+
+      - name: Upload Android package
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkyboundExplorer-Android-Shipping
+          path: Artifacts/Android/**
+          if-no-files-found: error
+          retention-days: 14
