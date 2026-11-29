@@ -1,0 +1,6 @@
+asset_category,source,license,status,notes
+Engine primitives,Unreal Engine Engine Content,Engine EULA,prototype-only,Procedural blockout only
+PBR materials,Poly Haven,CC0,planned,Record exact asset URLs before shipping
+3D props and vegetation,Kenney,Per-asset license verify,planned,Check each pack license
+3D models,Sketchfab,Per-model license verify,planned,Check commercial use and attribution
+PBR materials,ambientCG,CC0,planned,Record exact material page
