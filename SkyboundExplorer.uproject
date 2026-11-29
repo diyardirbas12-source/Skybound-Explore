@@ -1,0 +1,8 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "",
+  "Category": "Games",
+  "Description": "Adaptive-quality third-person open-world Android exploration prototype.",
+  "Modules": [{ "Name": "SkyboundExplorer", "Type": "Runtime", "LoadingPhase": "Default" }],
+  "TargetPlatforms": ["Android"]
+}
