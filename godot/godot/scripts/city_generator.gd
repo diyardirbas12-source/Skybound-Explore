@@ -77,24 +77,91 @@ func _build_ground() -> void:
     _box(self, Vector3(city_radius * 2.5, 1.0, city_radius * 2.5), Vector3(0, -0.65, 0), ground_mat, true)
 
 func _build_ring_roads() -> void:
+    var segments := 128
+    var total_instances := ring_radii.size() * segments
+    var roads := MultiMesh.new()
+    roads.transform_format = MultiMesh.TRANSFORM_3D
+    var road_mesh := BoxMesh.new()
+    road_mesh.size = Vector3(9.0, 0.12, 2.0 * ring_radii.max() * sin(PI / segments) + 0.55)
+    roads.mesh = road_mesh
+    roads.instance_count = total_instances
+
+    var markings := MultiMesh.new()
+    markings.transform_format = MultiMesh.TRANSFORM_3D
+    var marking_mesh := BoxMesh.new()
+    marking_mesh.size = Vector3(0.13, 0.025, 2.25)
+    markings.mesh = marking_mesh
+    var marking_count := ring_radii.size() * (segments / 8) * 2
+    markings.instance_count = marking_count
+
+    var road_index := 0
+    var marking_index := 0
     for radius in ring_radii:
-        var segments := 128
+        var segment_length := 2.0 * radius * sin(PI / segments) + 0.55
         for i in range(segments):
             var mid := TAU * (float(i) + 0.5) / segments
-            var segment_length := 2.0 * radius * sin(PI / segments) + 0.55
-            var road := _box(self, Vector3(9.0, 0.12, segment_length), Vector3(cos(mid) * radius, -0.05, sin(mid) * radius), road_mat)
-            road.rotation.y = -mid
+            var basis := Basis(Vector3.UP, -mid)
+            var position := Vector3(cos(mid) * radius, -0.05, sin(mid) * radius)
+            roads.set_instance_transform(road_index, Transform3D(basis, position))
+            road_index += 1
+            if i % 8 == 0:
+                for side in [-1.0, 1.0]:
+                    var mark_position := position + basis * Vector3(side * 2.25, 0.075, 0.0)
+                    markings.set_instance_transform(marking_index, Transform3D(basis, mark_position))
+                    marking_index += 1
+
+    var road_instance := MultiMeshInstance3D.new()
+    road_instance.name = "RingRoadNetwork"
+    road_instance.multimesh = roads
+    road_instance.material_override = road_mat
+    add_child(road_instance)
+
+    markings.instance_count = marking_index
+    var marking_instance := MultiMeshInstance3D.new()
+    marking_instance.name = "RingRoadLaneMarkings"
+    marking_instance.multimesh = markings
+    marking_instance.material_override = road_line_mat
+    add_child(marking_instance)
 
 func _build_radial_roads() -> void:
+    var roads := MultiMesh.new()
+    roads.transform_format = MultiMesh.TRANSFORM_3D
+    var road_mesh := BoxMesh.new()
+    road_mesh.size = Vector3(9.0, 0.14, city_radius * 2.0)
+    roads.mesh = road_mesh
+    roads.instance_count = radial_roads
+
+    var sidewalks := MultiMesh.new()
+    sidewalks.transform_format = MultiMesh.TRANSFORM_3D
+    var sidewalk_mesh := BoxMesh.new()
+    sidewalk_mesh.size = Vector3(1.7, 0.18, city_radius * 2.0)
+    sidewalks.mesh = sidewalk_mesh
+    sidewalks.instance_count = radial_roads * 2
+
+    var road_index := 0
+    var sidewalk_index := 0
     for ray in range(radial_roads):
         var angle := TAU * float(ray) / radial_roads
+        var basis := Basis(Vector3.UP, -angle)
         var center := Vector3(cos(angle) * city_radius * 0.5, 0.0, sin(angle) * city_radius * 0.5)
-        var road := _box(self, Vector3(9.0, 0.14, city_radius * 2.0), center, road_mat)
-        road.rotation.y = -angle
+        roads.set_instance_transform(road_index, Transform3D(basis, center))
+        road_index += 1
         for side in [-1.0, 1.0]:
             var offset := Vector3(sin(angle) * 5.4 * side, 0.04, -cos(angle) * 5.4 * side)
-            var walk := _box(self, Vector3(1.7, 0.18, city_radius * 2.0), center + offset, sidewalk_mat)
-            walk.rotation.y = -angle
+            sidewalks.set_instance_transform(sidewalk_index, Transform3D(basis, center + offset))
+            sidewalk_index += 1
+
+    var road_instance := MultiMeshInstance3D.new()
+    road_instance.name = "RadialRoadNetwork"
+    road_instance.multimesh = roads
+    road_instance.material_override = road_mat
+    add_child(road_instance)
+
+    var sidewalk_instance := MultiMeshInstance3D.new()
+    sidewalk_instance.name = "RadialSidewalkNetwork"
+    sidewalk_instance.multimesh = sidewalks
+    sidewalk_instance.material_override = sidewalk_mat
+    add_child(sidewalk_instance)
 
 func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
