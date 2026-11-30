@@ -22,6 +22,9 @@ var trim_mat := StandardMaterial3D.new()
 var tree_mat := StandardMaterial3D.new()
 var foliage_light_mat := StandardMaterial3D.new()
 var road_line_mat := StandardMaterial3D.new()
+var facade_noise_texture: NoiseTexture2D
+var ground_noise_texture: NoiseTexture2D
+var street_lights: Array[OmniLight3D] = []
 
 func _ready() -> void:
     rng.seed = seed_value
@@ -34,20 +37,55 @@ func _ready() -> void:
     _build_enterable_building()
     _build_central_plaza()
     _build_lighting()
+    _build_street_lighting()
 
 func _process(delta: float) -> void:
     day_phase = fposmod(day_phase + delta / full_day_seconds, 1.0)
     _update_day_night()
 
 func _setup_materials() -> void:
-    ground_mat.albedo_color = Color(0.16, 0.20, 0.17)
-    road_mat.albedo_color = Color(0.075, 0.082, 0.088)
-    sidewalk_mat.albedo_color = Color(0.48, 0.46, 0.41)
+    var facade_noise := FastNoiseLite.new()
+    facade_noise.seed = seed_value + 31
+    facade_noise.frequency = 0.045
+    facade_noise.fractal_octaves = 3
+    facade_noise.fractal_gain = 0.42
+    facade_noise_texture = NoiseTexture2D.new()
+    facade_noise_texture.width = 256
+    facade_noise_texture.height = 256
+    facade_noise_texture.seamless = true
+    facade_noise_texture.noise = facade_noise
+
+    var ground_noise := FastNoiseLite.new()
+    ground_noise.seed = seed_value + 73
+    ground_noise.frequency = 0.025
+    ground_noise.fractal_octaves = 4
+    ground_noise_texture = NoiseTexture2D.new()
+    ground_noise_texture.width = 256
+    ground_noise_texture.height = 256
+    ground_noise_texture.seamless = true
+    ground_noise_texture.noise = ground_noise
+    ground_mat.albedo_color = Color(0.34, 0.39, 0.31)
+    ground_mat.albedo_texture = ground_noise_texture
+    ground_mat.roughness_texture = ground_noise_texture
+    ground_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
+    road_mat.albedo_color = Color(0.19, 0.20, 0.21)
+    road_mat.albedo_texture = ground_noise_texture
+    road_mat.roughness_texture = ground_noise_texture
+    road_mat.uv1_scale = Vector3(4.0, 4.0, 4.0)
+    sidewalk_mat.albedo_color = Color(0.72, 0.70, 0.64)
+    sidewalk_mat.albedo_texture = facade_noise_texture
+    sidewalk_mat.roughness_texture = facade_noise_texture
+    sidewalk_mat.uv1_scale = Vector3(2.5, 2.5, 2.5)
     park_mat.albedo_color = Color(0.13, 0.29, 0.16)
     window_mat.albedo_color = Color(0.16, 0.25, 0.29)
     window_mat.metallic = 0.18
-    window_mat.roughness = 0.24
+    window_mat.roughness = 0.16
+    window_mat.emission_enabled = true
+    window_mat.emission = Color(1.0, 0.63, 0.28)
+    window_mat.emission_energy_multiplier = 0.0
     trim_mat.albedo_color = Color(0.78, 0.72, 0.61)
+    trim_mat.albedo_texture = facade_noise_texture
+    trim_mat.uv1_scale = Vector3(1.8, 1.8, 1.8)
     tree_mat.albedo_color = Color(0.10, 0.22, 0.12)
     foliage_light_mat.albedo_color = Color(0.16, 0.30, 0.17)
     road_line_mat.albedo_color = Color(0.82, 0.78, 0.61)
@@ -228,7 +266,10 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     ]
     var facade := StandardMaterial3D.new()
     facade.albedo_color = palettes[district][rng.randi_range(0, 2)]
-    facade.roughness = 0.9
+    facade.albedo_texture = facade_noise_texture
+    facade.roughness_texture = facade_noise_texture
+    facade.uv1_scale = Vector3(2.0, 2.0, 2.0)
+    facade.roughness = 0.86
     var body := StaticBody3D.new()
     body.position = pos + Vector3(0, height * 0.5, 0)
     body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
@@ -335,6 +376,39 @@ func _build_lighting() -> void:
     add_child(world_environment)
     _update_day_night()
 
+func _build_street_lighting() -> void:
+    for index in range(16):
+        var angle := TAU * float(index) / 16.0
+        var radius := 38.0 if index % 2 == 0 else 92.0
+        var pole := Node3D.new()
+        pole.name = "StreetLamp_%02d" % index
+        pole.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+        add_child(pole)
+        var post := MeshInstance3D.new()
+        var post_mesh := CylinderMesh.new()
+        post_mesh.top_radius = 0.055
+        post_mesh.bottom_radius = 0.085
+        post_mesh.height = 5.2
+        post.mesh = post_mesh
+        post.position.y = 2.6
+        post.material_override = trim_mat
+        pole.add_child(post)
+        var arm := MeshInstance3D.new()
+        var arm_mesh := BoxMesh.new()
+        arm_mesh.size = Vector3(1.15, 0.08, 0.08)
+        arm.mesh = arm_mesh
+        arm.position = Vector3(0.48, 5.05, 0.0)
+        arm.material_override = trim_mat
+        pole.add_child(arm)
+        var lamp := OmniLight3D.new()
+        lamp.position = Vector3(0.92, 4.9, 0.0)
+        lamp.light_color = Color(1.0, 0.76, 0.48)
+        lamp.light_energy = 0.0
+        lamp.omni_range = 13.0
+        lamp.shadow_enabled = false
+        pole.add_child(lamp)
+        street_lights.append(lamp)
+
 func _update_day_night() -> void:
     if sun_light == null or world_environment == null:
         return
@@ -344,6 +418,9 @@ func _update_day_night() -> void:
     sun_light.rotation_degrees = Vector3(-sin(solar_angle) * 78.0, -32.0, 0.0)
     sun_light.light_energy = lerpf(0.035, 1.15, daylight)
     sun_light.light_color = Color(1.0, 0.72, 0.52).lerp(Color(1.0, 0.96, 0.88), daylight)
+    window_mat.emission_energy_multiplier = lerpf(0.0, 0.85, 1.0 - daylight)
+    for lamp in street_lights:
+        lamp.light_energy = lerpf(0.0, 1.35, 1.0 - daylight)
     var env: Environment = world_environment.environment
     env.ambient_light_energy = lerpf(0.12, 0.62, daylight)
     env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
