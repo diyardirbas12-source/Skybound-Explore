@@ -11,6 +11,7 @@ extends Node3D
 var day_phase: float = 0.0
 var sun_light: DirectionalLight3D
 var world_environment: WorldEnvironment
+var sky_material: ProceduralSkyMaterial
 
 var rng := RandomNumberGenerator.new()
 var ground_mat := StandardMaterial3D.new()
@@ -808,7 +809,20 @@ func _build_lighting() -> void:
     sun_light.directional_shadow_max_distance = 85.0
     add_child(sun_light)
     var env := Environment.new()
-    env.background_mode = Environment.BG_COLOR
+    var sky := Sky.new()
+    sky_material = ProceduralSkyMaterial.new()
+    sky_material.sky_top_color = Color(0.20, 0.37, 0.58)
+    sky_material.sky_horizon_color = Color(0.70, 0.76, 0.79)
+    sky_material.sky_curve = 0.22
+    sky_material.ground_bottom_color = Color(0.20, 0.22, 0.21)
+    sky_material.ground_horizon_color = Color(0.58, 0.60, 0.57)
+    sky_material.ground_curve = 0.28
+    sky_material.sun_angle_max = 18.0
+    sky_material.sun_curve = 0.12
+    sky.sky_material = sky_material
+    env.background_mode = Environment.BG_SKY
+    env.sky = sky
+    env.sky_energy_multiplier = 0.9
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.tonemap_exposure = 1.0
     env.tonemap_white = 6.0
@@ -874,6 +888,13 @@ func _update_day_night() -> void:
     env.ambient_light_energy = lerpf(0.12, 0.62, daylight)
     env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
     env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.42, 0.57, 0.72), daylight)
+    if sky_material != null:
+        sky_material.sky_top_color = Color(0.012, 0.022, 0.055).lerp(Color(0.20, 0.37, 0.58), daylight)
+        sky_material.sky_horizon_color = Color(0.035, 0.045, 0.085).lerp(Color(0.70, 0.76, 0.79), daylight)
+        sky_material.ground_bottom_color = Color(0.015, 0.018, 0.03).lerp(Color(0.20, 0.22, 0.21), daylight)
+        sky_material.ground_horizon_color = Color(0.07, 0.08, 0.12).lerp(Color(0.58, 0.60, 0.57), daylight)
+        if warm_factor > 0.0:
+            sky_material.sky_horizon_color = sky_material.sky_horizon_color.lerp(Color(0.95, 0.48, 0.30), warm_factor * 0.24)
     if warm_factor > 0.0:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
 
