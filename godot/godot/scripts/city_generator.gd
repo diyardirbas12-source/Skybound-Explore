@@ -120,7 +120,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
         "res://assets/kenney_city_kit/building-type-c.glb"
     ]
     var model_path: String = model_paths[rng.randi_range(0, model_paths.size() - 1)]
-    var packed_model := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
+    var packed_model: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
     if packed_model != null:
         var building_body := StaticBody3D.new()
         building_body.position = pos + Vector3(0.0, height * 0.5, 0.0)
@@ -128,6 +128,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
         var model_instance := packed_model.instantiate() as Node3D
         if model_instance != null:
             model_instance.name = "CC0_GLTF_Building"
+            model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
             building_body.add_child(model_instance)
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
