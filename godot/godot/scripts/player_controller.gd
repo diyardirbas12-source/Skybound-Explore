@@ -107,10 +107,7 @@ func _unhandled_input(event: InputEvent) -> void:
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
     elif event is InputEventKey and event.pressed and not event.echo:
-        if event.keycode == KEY_F5:
-            _save_game()
-        elif event.keycode == KEY_F9:
-            _load_game()
+        pass
 
 func _rotate_camera(relative: Vector2, sensitivity: float) -> void:
     rotate_y(-relative.x * sensitivity)
@@ -118,6 +115,11 @@ func _rotate_camera(relative: Vector2, sensitivity: float) -> void:
     pivot.rotation.x = clampf(pivot.rotation.x, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
 
 func _physics_process(delta: float) -> void:
+    if Input.is_action_just_pressed("save_game"):
+        _save_game()
+    if Input.is_action_just_pressed("load_game"):
+        _load_game()
+
     if not is_on_floor():
         velocity.y -= gravity * delta
     elif Input.is_action_just_pressed("jump"):
