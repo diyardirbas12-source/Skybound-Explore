@@ -312,6 +312,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     building.position = pos + Vector3(0.0, height * 0.5 + TERRAIN_TOP_Y, 0.0)
     building.rotation.y = angle + rng.randf_range(-0.035, 0.035)
     var shell := MeshInstance3D.new()
+    shell.name = "BuildingShell"
     var shell_mesh := BoxMesh.new()
     shell_mesh.size = Vector3(width, height, depth)
     shell.mesh = shell_mesh
