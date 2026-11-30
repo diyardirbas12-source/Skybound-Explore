@@ -55,17 +55,10 @@ func _run_tests() -> void:
 
     # Verify imported architecture is grounded at the street surface rather than hovering.
     for glb_root in glb_instances:
-        var visual_bounds := AABB()
-        var has_visual := false
-        for mesh_node in glb_root.find_children("*", "MeshInstance3D", true, false):
-            var mesh_instance := mesh_node as MeshInstance3D
-            if mesh_instance == null or mesh_instance.mesh == null:
-                continue
-            mesh_instance.force_update_transform()
-            var mesh_bounds := mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
-            visual_bounds = mesh_bounds if not has_visual else visual_bounds.merge(mesh_bounds)
-            has_visual = true
-        if has_visual and absf(visual_bounds.position.y) > 0.65:
+        # Use the same world-space bounds routine used by the city placement code.
+        # This avoids stale child transforms in a headless test immediately after instantiation.
+        var visual_bounds: AABB = city_node.call("_get_global_mesh_bounds", glb_root)
+        if visual_bounds.size.length() > 0.01 and absf(visual_bounds.position.y) > 0.65:
             _fail("Imported GLB building is not grounded: bottom Y=%s" % visual_bounds.position.y)
             return
 
