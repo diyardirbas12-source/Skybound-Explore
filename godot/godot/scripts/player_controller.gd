@@ -31,7 +31,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var character_visual: Node3D
 var animation_player: AnimationPlayer
 var active_animation: StringName = &""
-var active_vehicle: DriveableVehicle
+var active_vehicle: Node3D
 
 func _ready() -> void:
     if not OS.has_feature("mobile"):
