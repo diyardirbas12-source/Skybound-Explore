@@ -225,9 +225,11 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
         "res://assets/kenney_city_kit/building-type-b.glb",
         "res://assets/kenney_city_kit/building-type-c.glb"
     ]
-    if district == 0 and rng.randf() < 0.18:
-        model_paths.append("res://assets/town_midrise_office.glb")
-    var model_path: String = model_paths[rng.randi_range(0, model_paths.size() - 1)]
+    var model_path: String
+    if district == 0 and rng.randf() < 0.38:
+        model_path = "res://assets/town_midrise_office.glb"
+    else:
+        model_path = model_paths[rng.randi_range(0, model_paths.size() - 1)]
     var packed_model: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
     if packed_model != null:
         var building_body := StaticBody3D.new()
