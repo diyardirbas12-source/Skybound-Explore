@@ -73,8 +73,20 @@ func _setup_materials() -> void:
     ground_mat.albedo_texture = ground_noise_texture
     ground_mat.roughness_texture = ground_noise_texture
     ground_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
-    road_mat.albedo_color = Color(0.16, 0.17, 0.18)
-    road_mat.roughness = 0.96
+    var asphalt_noise := FastNoiseLite.new()
+    asphalt_noise.seed = seed_value + 119
+    asphalt_noise.frequency = 0.085
+    asphalt_noise.fractal_octaves = 4
+    asphalt_noise.fractal_gain = 0.32
+    var asphalt_texture := NoiseTexture2D.new()
+    asphalt_texture.width = 512
+    asphalt_texture.height = 512
+    asphalt_texture.seamless = true
+    asphalt_texture.noise = asphalt_noise
+    road_mat.albedo_color = Color(0.19, 0.20, 0.205)
+    road_mat.albedo_texture = asphalt_texture
+    road_mat.roughness = 0.98
+    road_mat.uv1_scale = Vector3(34.0, 34.0, 34.0)
     road_mat.metallic = 0.0
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
     # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
@@ -416,59 +428,65 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
 
     var bark := StandardMaterial3D.new()
     bark.albedo_color = Color(0.22, 0.145, 0.085) if variant % 2 == 0 else Color(0.29, 0.19, 0.11)
-    bark.roughness = 0.96
+    bark.roughness = 0.98
     var trunk := MeshInstance3D.new()
     var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 0.105
-    trunk_mesh.bottom_radius = 0.28
-    trunk_mesh.height = 3.8
-    trunk_mesh.radial_segments = 9
+    trunk_mesh.top_radius = 0.085
+    trunk_mesh.bottom_radius = 0.30
+    trunk_mesh.height = 4.0
+    trunk_mesh.radial_segments = 12
     trunk.mesh = trunk_mesh
-    trunk.position.y = 1.9
+    trunk.position.y = 2.0
     trunk.material_override = bark
     root_node.add_child(trunk)
 
-    # Four angled limbs create a visible branching silhouette before the canopy begins.
-    for branch_index in range(4):
-        var branch_angle := TAU * float(branch_index) / 4.0 + float(variant) * 0.47
-        var start := Vector3(0.0, 2.15 + float(branch_index % 2) * 0.35, 0.0)
-        var end := Vector3(cos(branch_angle) * 1.15, 3.75 + float(branch_index % 2) * 0.2, sin(branch_angle) * 1.15)
-        _add_tree_branch(root_node, start, end, 0.13, bark)
+    # Uneven scaffold branches create a less uniform crown silhouette.
+    for branch_index in range(7):
+        var branch_angle := TAU * float(branch_index) / 7.0 + float(variant) * 0.31
+        var branch_height := 2.0 + float(branch_index % 3) * 0.42
+        var branch_length := 0.85 + float((branch_index * 3 + variant) % 4) * 0.16
+        var start := Vector3(0.0, branch_height, 0.0)
+        var end := Vector3(cos(branch_angle) * branch_length, 3.65 + float(branch_index % 2) * 0.32, sin(branch_angle) * branch_length)
+        _add_tree_branch(root_node, start, end, 0.14 - float(branch_index % 3) * 0.018, bark)
 
     var leaf := StandardMaterial3D.new()
     var greens := [Color(0.055, 0.17, 0.075), Color(0.09, 0.22, 0.095), Color(0.13, 0.27, 0.105), Color(0.17, 0.30, 0.12)]
     leaf.albedo_color = greens[posmod(variant, greens.size())]
-    leaf.roughness = 0.98
+    leaf.roughness = 1.0
     var canopy_mesh := SphereMesh.new()
-    canopy_mesh.radius = 0.78
-    canopy_mesh.height = 1.45
-    canopy_mesh.radial_segments = 10
-    canopy_mesh.rings = 6
+    canopy_mesh.radius = 0.68
+    canopy_mesh.height = 1.18
+    canopy_mesh.radial_segments = 14
+    canopy_mesh.rings = 9
     var canopy := MultiMesh.new()
     canopy.transform_format = MultiMesh.TRANSFORM_3D
     canopy.mesh = canopy_mesh
-    canopy.instance_count = 13
     var canopy_offsets := [
-        Vector3(0.0, 4.35, 0.0),
-        Vector3(-0.95, 4.05, -0.35), Vector3(0.92, 4.12, -0.38),
-        Vector3(-0.78, 4.0, 0.82), Vector3(0.84, 4.08, 0.78),
-        Vector3(-0.12, 4.85, -0.68), Vector3(0.42, 4.9, 0.62),
-        Vector3(-1.32, 4.48, 0.32), Vector3(1.28, 4.5, 0.22),
-        Vector3(-0.35, 5.38, 0.08), Vector3(0.52, 5.32, -0.16),
-        Vector3(0.02, 3.72, -0.05), Vector3(0.05, 4.25, 1.28)
+        Vector3(0.0, 4.42, 0.0),
+        Vector3(-0.88, 4.02, -0.34), Vector3(0.91, 4.13, -0.42),
+        Vector3(-0.72, 4.08, 0.82), Vector3(0.82, 4.0, 0.78),
+        Vector3(-1.28, 4.42, 0.22), Vector3(1.25, 4.48, 0.16),
+        Vector3(-0.36, 4.92, -0.78), Vector3(0.46, 4.98, 0.72),
+        Vector3(-0.18, 5.34, 0.12), Vector3(0.58, 5.26, -0.24),
+        Vector3(0.02, 3.82, -0.12), Vector3(0.06, 4.20, 1.24),
+        Vector3(-1.05, 4.72, -0.72), Vector3(1.06, 4.68, 0.74),
+        Vector3(-0.62, 5.12, 0.52), Vector3(0.72, 5.08, -0.62),
+        Vector3(-1.42, 4.08, -0.30), Vector3(1.40, 4.18, 0.38),
+        Vector3(-0.38, 3.92, 0.92), Vector3(0.38, 3.96, -0.98)
     ]
+    canopy.instance_count = canopy_offsets.size()
     for leaf_index in range(canopy_offsets.size()):
-        var scale_x := rng.randf_range(0.78, 1.18)
-        var scale_y := rng.randf_range(0.82, 1.22)
-        var scale_z := rng.randf_range(0.78, 1.16)
-        var rotation := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_x, scale_y, scale_z))
+        var size_seed := float((leaf_index * 7 + variant * 3) % 11) / 10.0
+        var scale_x := 0.72 + size_seed * 0.48
+        var scale_y := 0.76 + float((leaf_index + variant) % 5) * 0.10
+        var scale_z := 0.74 + float((leaf_index * 3 + variant) % 6) * 0.075
+        var rotation := Basis(Vector3.UP, float(leaf_index) * 2.399 + float(variant) * 0.37).scaled(Vector3(scale_x, scale_y, scale_z))
         canopy.set_instance_transform(leaf_index, Transform3D(rotation, canopy_offsets[leaf_index]))
     var canopy_instance := MultiMeshInstance3D.new()
     canopy_instance.name = "IrregularLeafClusters"
     canopy_instance.multimesh = canopy
     canopy_instance.material_override = leaf
     root_node.add_child(canopy_instance)
-
 
 func _add_tree_branch(parent: Node3D, start: Vector3, finish: Vector3, radius: float, material: Material) -> void:
     var direction := finish - start
