@@ -20,6 +20,11 @@ static func find_animation_player(root_node: Node) -> AnimationPlayer:
             return found
     return null
 
+static func _clear_scene_owners(node: Node) -> void:
+    node.owner = null
+    for child in node.get_children():
+        _clear_scene_owners(child)
+
 static func attach_skinned_parts(character_root: Node3D, paths: PackedStringArray) -> int:
     var target_skeleton := find_skeleton(character_root)
     if target_skeleton == null:
@@ -36,20 +41,25 @@ static func attach_skinned_parts(character_root: Node3D, paths: PackedStringArra
         if part_root == null:
             push_warning("CharacterAssembler: GLB root is not Node3D: " + asset_path)
             continue
+
+        # Imported GLB nodes carry ownership from their source PackedScene.
+        # Clear it before attaching the instance under a different character scene.
+        _clear_scene_owners(part_root)
         character_root.add_child(part_root)
+
         var mesh_nodes := part_root.find_children("*", "MeshInstance3D", true, false)
         if part_root is MeshInstance3D:
             mesh_nodes.push_front(part_root)
-        var moved_meshes: Array[MeshInstance3D] = []
+        var attached_in_part := 0
         for mesh_node in mesh_nodes:
             var mesh_instance := mesh_node as MeshInstance3D
             if mesh_instance == null or mesh_instance.mesh == null or mesh_instance.skin == null:
                 continue
-            mesh_instance.reparent(character_root, true)
+            # Keep the imported hierarchy and local transforms intact. Only redirect
+            # the skin to the matching skeleton in the main character scene.
             mesh_instance.skeleton = mesh_instance.get_path_to(target_skeleton)
-            moved_meshes.append(mesh_instance)
+            attached_in_part += 1
             attached_mesh_count += 1
-        part_root.queue_free()
-        if moved_meshes.is_empty():
+        if attached_in_part == 0:
             push_warning("CharacterAssembler: no skinned MeshInstance3D found in " + asset_path)
     return attached_mesh_count
