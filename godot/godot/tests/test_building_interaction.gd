@@ -105,7 +105,7 @@ func _run_tests() -> void:
     for glb_root in glb_instances:
         # The bounds helper includes the imported root transform, including its grounding offset.
         # Compare its resulting bottom directly with world ground (Y=0).
-        var visual_bounds: AABB = city_node.call("_get_local_mesh_bounds", glb_root)
+        var visual_bounds: AABB = city_node.call("_get_world_mesh_bounds", glb_root)
         if visual_bounds.size.length() > 0.01 and absf(visual_bounds.position.y) > 0.65:
             _fail("Imported GLB building is not grounded: bottom Y=%s" % visual_bounds.position.y)
             return
