@@ -59,6 +59,21 @@ jobs:
           test "$(stat -c%s "$CHARACTER_DIR/clothing_jeans.glb")" -gt 100000
           test "$(stat -c%s "$CHARACTER_DIR/clothing_shoes.glb")" -gt 100000
 
+      - name: Convert character GLBs for Godot compatibility
+        shell: bash
+        run: |
+          set -euo pipefail
+          CHARACTER_DIR="godot/godot/assets/character"
+          # The upstream MakeHuman exports require KHR_mesh_quantization.
+          # Dequantize to standard float vertex attributes before Godot import.
+          for MODEL in human_base_anim hair_short02 clothing_tshirt clothing_jeans clothing_shoes; do
+            INPUT="$CHARACTER_DIR/$MODEL.glb"
+            OUTPUT="$CHARACTER_DIR/$MODEL.godot.glb"
+            npx --yes @gltf-transform/cli dequantize "$INPUT" "$OUTPUT"
+            test -s "$OUTPUT"
+            mv "$OUTPUT" "$INPUT"
+          done
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
