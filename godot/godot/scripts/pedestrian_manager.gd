@@ -12,6 +12,8 @@ extends Node3D
 @export var flee_speed_multiplier: float = 1.65
 @export var personal_space_radius: float = 1.35
 @export var separation_strength: float = 2.2
+@export var obstacle_probe_distance: float = 2.6
+@export_flags_3d_physics var obstacle_collision_mask: int = 1
 
 var rng := RandomNumberGenerator.new()
 var pedestrians: Array[Node3D] = []
@@ -90,6 +92,7 @@ func _process(delta: float) -> void:
             desired_direction = (desired_direction + separation * separation_strength).normalized()
 
         if desired_direction.length_squared() > 0.001:
+            desired_direction = _avoid_obstacles(position_now, desired_direction)
             var pace := speeds[index] * (flee_speed_multiplier if fleeing else 1.0)
             person.global_position += desired_direction * pace * delta
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
@@ -143,3 +146,40 @@ func _choose_next_destination(index: int) -> void:
     var next_angle := angle + direction * rng.randf_range(0.16, 0.38)
     var radius := clampf(current_radius + rng.randf_range(-1.5, 1.5), 30.0, 202.0)
     destinations[index] = Vector3(cos(next_angle) * radius, 0.0, sin(next_angle) * radius)
+
+func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
+    var flat_direction := direction
+    flat_direction.y = 0.0
+    if flat_direction.length_squared() < 0.001:
+        return Vector3.ZERO
+    flat_direction = flat_direction.normalized()
+
+    var space := get_world_3d().direct_space_state
+    var ray_start := origin + Vector3.UP * 0.9
+    var ray_end := ray_start + flat_direction * obstacle_probe_distance
+    var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, obstacle_collision_mask)
+    query.collide_with_areas = false
+    var hit := space.intersect_ray(query)
+    if hit.is_empty():
+        return flat_direction
+
+    var wall_normal: Vector3 = hit.get("normal", Vector3.ZERO)
+    wall_normal.y = 0.0
+    if wall_normal.length_squared() > 0.01:
+        wall_normal = wall_normal.normalized()
+
+    var left := flat_direction.rotated(Vector3.UP, PI * 0.62)
+    var right := flat_direction.rotated(Vector3.UP, -PI * 0.62)
+    var candidates: Array[Vector3] = [left, right]
+    if wall_normal.length_squared() > 0.01:
+        candidates.insert(0, (wall_normal + left * 0.35).normalized())
+        candidates.insert(1, (wall_normal + right * 0.35).normalized())
+
+    for candidate in candidates:
+        var candidate_end := ray_start + candidate * obstacle_probe_distance
+        var candidate_query := PhysicsRayQueryParameters3D.create(ray_start, candidate_end, obstacle_collision_mask)
+        candidate_query.collide_with_areas = false
+        if space.intersect_ray(candidate_query).is_empty():
+            return candidate
+
+    return wall_normal if wall_normal.length_squared() > 0.01 else -flat_direction
