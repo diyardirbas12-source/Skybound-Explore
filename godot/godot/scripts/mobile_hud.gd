@@ -1,14 +1,60 @@
 extends CanvasLayer
-## Basic touch controls. The left-side D-pad maps to the same actions as desktop input.
+## Shared HUD: compact circular city radar plus touch controls on Android.
+
+class RadarWidget extends Control:
+    var player: Node3D
+
+    func _process(_delta: float) -> void:
+        queue_redraw()
+
+    func _draw() -> void:
+        var center := size * 0.5
+        var radius := minf(size.x, size.y) * 0.46
+        draw_circle(center, radius + 4.0, Color(0.025, 0.035, 0.045, 0.88))
+        draw_circle(center, radius, Color(0.10, 0.14, 0.16, 0.92))
+        for ring_radius in [0.34, 0.66, 0.98]:
+            draw_arc(center, radius * ring_radius, 0.0, TAU, 64, Color(0.50, 0.62, 0.62, 0.45), 1.2, true)
+        var heading := 0.0
+        if is_instance_valid(player):
+            heading = player.rotation.y
+        for ray in range(8):
+            var angle := TAU * float(ray) / 8.0 - heading
+            var end := center + Vector2(cos(angle), sin(angle)) * radius * 0.98
+            draw_line(center, end, Color(0.62, 0.68, 0.65, 0.36), 1.2, true)
+        # Schematic building blocks around the radial street network.
+        for ring in range(3):
+            var count := 16 + ring * 8
+            for index in range(count):
+                var angle := TAU * float(index) / count - heading
+                var distance := radius * (0.25 + float(ring) * 0.27)
+                var point := center + Vector2(cos(angle), sin(angle)) * distance
+                draw_rect(Rect2(point - Vector2(2.0, 2.0), Vector2(4.0, 4.0)), Color(0.72, 0.70, 0.60, 0.72))
+        var player_points := PackedVector2Array([
+            center + Vector2(0, -9).rotated(-heading),
+            center + Vector2(6, 7).rotated(-heading),
+            center + Vector2(-6, 7).rotated(-heading)
+        ])
+        draw_colored_polygon(player_points, Color(0.25, 0.92, 0.72))
+        draw_arc(center, radius, 0.0, TAU, 72, Color(0.70, 0.82, 0.78, 0.9), 2.0, true)
 
 func _ready() -> void:
+    var viewport_size := get_viewport().get_visible_rect().size
+    var player := get_parent().get_node_or_null("Player") as Node3D
+    var radar := RadarWidget.new()
+    radar.name = "CityRadar"
+    radar.player = player
+    radar.position = Vector2(viewport_size.x - 174.0, 18.0)
+    radar.size = Vector2(154.0, 154.0)
+    radar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(radar)
+
     if not OS.has_feature("mobile"):
         return
+
     var layer := Control.new()
     layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(layer)
-    var viewport_size := get_viewport().get_visible_rect().size
     _add_action_button(layer, "↑", "move_forward", Vector2(viewport_size.x * 0.13, viewport_size.y * 0.72), Vector2(68, 58))
     _add_action_button(layer, "↓", "move_back", Vector2(viewport_size.x * 0.13, viewport_size.y * 0.90), Vector2(68, 58))
     _add_action_button(layer, "←", "move_left", Vector2(viewport_size.x * 0.055, viewport_size.y * 0.81), Vector2(62, 58))
