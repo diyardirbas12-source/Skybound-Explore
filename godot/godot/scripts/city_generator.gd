@@ -193,7 +193,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     var packed_model: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
     if packed_model != null:
         var building_body := StaticBody3D.new()
-        building_body.position = pos + Vector3(0.0, height * 0.5, 0.0)
+        building_body.position = pos
         building_body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
         var model_instance := packed_model.instantiate() as Node3D
         if model_instance != null:
