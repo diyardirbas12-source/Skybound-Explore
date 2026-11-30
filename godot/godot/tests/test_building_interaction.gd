@@ -107,9 +107,16 @@ func _run_tests() -> void:
         _fail("No detailed procedural buildings were generated.")
         return
     for building_root in procedural_buildings:
-        var building_bounds: AABB = city_node.call("_get_world_mesh_bounds", building_root)
-        if building_bounds.size.length() > 0.01 and absf(building_bounds.position.y - (-0.15)) > 0.035:
-            _fail("Procedural building is not grounded: world-space bottom Y=%s (expected -0.15)" % building_bounds.position.y)
+        # Validate the primary structural shell independently of balconies,
+        # parapets and facade trim, some of which intentionally overhang.
+        var shell := building_root.get_node_or_null("BuildingShell") as MeshInstance3D
+        if shell == null or shell.mesh == null:
+            _fail("Procedural building is missing its structural shell mesh.")
+            return
+        shell.force_update_transform()
+        var shell_bounds: AABB = shell.mesh.get_aabb() * shell.global_transform
+        if shell_bounds.size.length() > 0.01 and absf(shell_bounds.position.y - (-0.15)) > 0.035:
+            _fail("Procedural building shell is not grounded: world-space bottom Y=%s (expected -0.15)" % shell_bounds.position.y)
             return
 
     # Physics, locomotion, save/load, adaptive quality and vehicle enter/exit regression checks.
