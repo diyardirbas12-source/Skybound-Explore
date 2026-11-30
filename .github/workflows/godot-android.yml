@@ -79,6 +79,9 @@ jobs:
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
+      - name: Run building interaction and collision tests
+        run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
+
       - name: Export Android APK
         run: |
           mkdir -p build
