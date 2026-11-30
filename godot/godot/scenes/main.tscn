@@ -1,9 +1,10 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=8 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
 [ext_resource type="Script" path="res://scripts/mobile_hud.gd" id="3_hud"]
 [ext_resource type="Script" path="res://scripts/save_manager.gd" id="4_save"]
+[ext_resource type="Script" path="res://scripts/vehicle_controller.gd" id="5_vehicle"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.38
@@ -38,6 +39,10 @@ collision_mask = 1
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
 current = true
 fov = 72.0
+
+[node name="Vehicle" type="CharacterBody3D" parent="."]
+position = Vector3(4, 0.15, -20)
+script = ExtResource("5_vehicle")
 
 [node name="MobileHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud")
