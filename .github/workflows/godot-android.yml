@@ -34,6 +34,9 @@ jobs:
             curl --fail --location --retry 3 "$ASSET_BASE/building-type-$MODEL.glb" -o "$TARGET/building-type-$MODEL.glb"
             test "$(stat -c%s "$TARGET/building-type-$MODEL.glb")" -gt 10000
           done
+          mkdir -p "$TARGET/Textures"
+          curl --fail --location --retry 3 "$ASSET_BASE/Textures/colormap.png" -o "$TARGET/Textures/colormap.png"
+          test "$(stat -c%s "$TARGET/Textures/colormap.png")" -gt 1000
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/town-midrise-office-external-stair-building/7a5a89e592d4/glb.glb?dl=1" -o "godot/godot/assets/town_midrise_office.glb"
           test "$(stat -c%s godot/godot/assets/town_midrise_office.glb)" -gt 1000000
 
