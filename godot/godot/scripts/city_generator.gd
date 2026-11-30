@@ -245,11 +245,15 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
                 model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
             building_body.add_child(model_instance)
 
-            # Compute bounds in model-local space, independent of world placement and frame timing.
-            var model_bounds := _get_local_mesh_bounds(model_instance)
+            # Measure imported mesh geometry in world space after all GLB and district
+            # transforms are applied. Shift the model by its actual lowest vertex bound.
+            model_instance.force_update_transform()
+            var model_bounds := _get_world_mesh_bounds(model_instance)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
-                model_instance.position.y = -model_bounds.position.y
+                model_instance.position.y -= model_bounds.position.y
+                model_instance.force_update_transform()
+                model_bounds = _get_world_mesh_bounds(model_instance)
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
@@ -431,6 +435,22 @@ func _update_day_night() -> void:
     if warm_factor > 0.0:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
 
+
+func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
+    var combined := AABB()
+    var has_bounds := false
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
+    for node in mesh_nodes:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        mesh_instance.force_update_transform()
+        var world_bounds: AABB = mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
+        combined = world_bounds if not has_bounds else combined.merge(world_bounds)
+        has_bounds = true
+    return combined
 
 func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
     # Include the imported root scale so the calculated ground offset matches the
