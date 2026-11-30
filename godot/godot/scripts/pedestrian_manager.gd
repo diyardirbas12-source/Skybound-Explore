@@ -183,3 +183,14 @@ func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
             return candidate
 
     return wall_normal if wall_normal.length_squared() > 0.01 else -flat_direction
+
+func set_crowd_limit(target_count: int) -> void:
+    var safe_count := clampi(target_count, 4, 24)
+    while pedestrians.size() > safe_count:
+        var person := pedestrians.pop_back()
+        if is_instance_valid(person):
+            person.queue_free()
+        destinations.pop_back()
+        speeds.pop_back()
+    while pedestrians.size() < safe_count:
+        _spawn_pedestrian(pedestrians.size())
