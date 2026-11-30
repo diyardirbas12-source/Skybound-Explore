@@ -34,6 +34,28 @@ func _run_tests() -> void:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
         return
     var city_node := world.get_node("City")
+    var urban_glb_paths := [
+        "res://assets/urban_modular/street_bench.glb",
+        "res://assets/urban_modular/street_bin.glb",
+        "res://assets/urban_modular/street_lamp_modular.glb",
+        "res://assets/urban_modular/bus_shelter.glb"
+    ]
+    for urban_path in urban_glb_paths:
+        if not ResourceLoader.exists(urban_path) or not (load(urban_path) is PackedScene):
+            _fail("Modular urban GLB failed to import: " + urban_path)
+            return
+    if city_node.find_children("PlazaBench_*", "Node3D", true, false).size() != 8:
+        _fail("The eight modular plaza benches were not instanced.")
+        return
+    if city_node.find_children("PlazaBin_*", "Node3D", true, false).size() != 8:
+        _fail("The eight modular plaza bins were not instanced.")
+        return
+    if city_node.find_children("BusShelter_*", "Node3D", true, false).size() != 8:
+        _fail("The eight modular bus shelters were not instanced.")
+        return
+    if city_node.find_children("ModularLamp_*", "Node3D", true, false).size() != 12:
+        _fail("The twelve modular street lamps were not instanced.")
+        return
     var glb_instances := city_node.find_children("CC0_GLTF_Building", "Node3D", true, false)
     if glb_instances.is_empty():
         _fail("No imported GLB building instance was placed in the generated city.")
