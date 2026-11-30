@@ -205,16 +205,11 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
                 model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
             building_body.add_child(model_instance)
 
-            # Measure imported mesh bounds after the complete parent transform is active.
-            building_body.force_update_transform()
-            model_instance.force_update_transform()
-            var model_bounds := _get_global_mesh_bounds(model_instance)
+            # Compute bounds in model-local space, independent of world placement and frame timing.
+            var model_bounds := _get_local_mesh_bounds(model_instance)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
-                for correction_index in range(2):
-                    model_instance.position.y += building_body.global_position.y - model_bounds.position.y
-                    model_instance.force_update_transform()
-                    model_bounds = _get_global_mesh_bounds(model_instance)
+                model_instance.position.y = -model_bounds.position.y
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
@@ -357,21 +352,29 @@ func _update_day_night() -> void:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
 
 
-func _get_global_mesh_bounds(root_node: Node3D) -> AABB:
+func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
     var combined := AABB()
     var has_bounds := false
-    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
-    if root_node is MeshInstance3D:
-        mesh_nodes.push_front(root_node)
-    for mesh_node in mesh_nodes:
-        var mesh_instance := mesh_node as MeshInstance3D
-        if mesh_instance == null or mesh_instance.mesh == null:
-            continue
-        mesh_instance.force_update_transform()
-        var mesh_bounds := mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
-        combined = mesh_bounds if not has_bounds else combined.merge(mesh_bounds)
-        has_bounds = true
+    _collect_local_mesh_bounds(root_node, Transform3D.IDENTITY, combined, has_bounds)
     return combined
+
+func _collect_local_mesh_bounds(node: Node, parent_transform: Transform3D, combined: AABB, has_bounds: bool) -> void:
+    var node_transform := Transform3D.IDENTITY
+    if node != null:
+        if node is Node3D and node.get_parent() != null:
+            node_transform = (node as Node3D).transform
+        var accumulated := parent_transform * node_transform
+        if node is MeshInstance3D:
+            var mesh_instance := node as MeshInstance3D
+            if mesh_instance.mesh != null:
+                var mesh_bounds := mesh_instance.mesh.get_aabb() * accumulated
+                if not has_bounds:
+                    combined = mesh_bounds
+                    has_bounds = true
+                else:
+                    combined = combined.merge(mesh_bounds)
+        for child in node.get_children():
+            _collect_local_mesh_bounds(child, accumulated, combined, has_bounds)
 
 func _build_enterable_building() -> void:
     _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
