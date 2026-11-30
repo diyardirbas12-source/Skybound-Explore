@@ -58,11 +58,11 @@ script = ExtResource("3_hud")
 [node name="SaveManager" type="Node" parent="."]
 script = ExtResource("4_save")
 
+[node name="TrafficManager" type="Node3D" parent="."]
+script = ExtResource("9_traffic")
+
 [node name="AdaptiveQuality" type="Node" parent="."]
 script = ExtResource("7_quality")
 
 [node name="BuildingInterior" type="Node3D" parent="."]
 script = ExtResource("8_interior")
-
-[node name="TrafficManager" type="Node3D" parent="."]
-script = ExtResource("9_traffic")
