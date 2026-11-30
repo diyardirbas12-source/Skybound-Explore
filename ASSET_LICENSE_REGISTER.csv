@@ -1,6 +1,9 @@
 asset_category,source,license,status,notes
-Engine primitives,Unreal Engine Engine Content,Engine EULA,prototype-only,Procedural blockout only
-PBR materials,Poly Haven,CC0,planned,Record exact asset URLs before shipping
-3D props and vegetation,Kenney,Per-asset license verify,planned,Check each pack license
-3D models,Sketchfab,Per-model license verify,planned,Check commercial use and attribution
-PBR materials,ambientCG,CC0,planned,Record exact material page
+Project source code,Skybound Explorer repository,MIT,intended,Code created in this repository; retain copyright and license notice
+Game engine,Godot Engine,MIT,selected,Open-source engine; no Unreal Engine or Unity dependency in active project
+Android build toolchain,Android SDK and NDK,Google SDK license,build-time dependency,Used only by cloud export workflow; not bundled as a runtime dependency; this is not an OSI open-source license
+PBR materials,Poly Haven,CC0,planned,Add only after recording exact source asset URL
+PBR materials,ambientCG,CC0,planned,Add only after recording exact source asset URL
+3D models and vegetation,Kenney,Per-asset license verification required,planned,Verify each asset pack and retain attribution if required
+Characters and architecture GLB,Original project assets or individually verified sources,MIT or CC0 preferred; CC-BY only with attribution,not_started,No final GLB assets included yet
+Animations and audio,Original or individually verified open-license sources,MIT or CC0 preferred; CC-BY only with attribution,not_started,No final animation or audio assets included yet
