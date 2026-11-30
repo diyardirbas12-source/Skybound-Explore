@@ -1,4 +1,4 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/adaptive_quality.gd" id="7_quality"]
 [ext_resource type="Script" path="res://scripts/building_interior.gd" id="8_interior"]
 [ext_resource type="Script" path="res://scripts/traffic_manager.gd" id="9_traffic"]
+[ext_resource type="PackedScene" path="res://assets/character/human_base_anim.glb" id="10_character"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.38
@@ -26,6 +27,7 @@ script = ExtResource("1_city")
 [node name="Player" type="CharacterBody3D" parent="."]
 position = Vector3(0, 1.2, 30)
 script = ExtResource("2_player")
+character_model_scene = ExtResource("10_character")
 collision_mask = 3
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
