@@ -7,6 +7,7 @@ on:
     paths:
       - "godot/godot/**"
       - ".github/workflows/godot-android.yml"
+      - ".github/scripts/**"
 
 concurrency:
   group: godot-android-${{ github.ref }}
