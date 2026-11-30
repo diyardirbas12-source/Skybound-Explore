@@ -78,43 +78,40 @@ func _build_ground() -> void:
 
 func _build_ring_roads() -> void:
     var segments := 128
-    var total_instances := ring_radii.size() * segments
-    var roads := MultiMesh.new()
-    roads.transform_format = MultiMesh.TRANSFORM_3D
-    var road_mesh := BoxMesh.new()
-    road_mesh.size = Vector3(9.0, 0.12, 2.0 * ring_radii.max() * sin(PI / segments) + 0.55)
-    roads.mesh = road_mesh
-    roads.instance_count = total_instances
-
     var markings := MultiMesh.new()
     markings.transform_format = MultiMesh.TRANSFORM_3D
     var marking_mesh := BoxMesh.new()
     marking_mesh.size = Vector3(0.13, 0.025, 2.25)
     markings.mesh = marking_mesh
-    var marking_count := ring_radii.size() * (segments / 8) * 2
-    markings.instance_count = marking_count
+    markings.instance_count = ring_radii.size() * (segments / 8) * 2
 
-    var road_index := 0
     var marking_index := 0
-    for radius in ring_radii:
+    for ring_index in range(ring_radii.size()):
+        var radius: float = ring_radii[ring_index]
         var segment_length := 2.0 * radius * sin(PI / segments) + 0.55
+        var roads := MultiMesh.new()
+        roads.transform_format = MultiMesh.TRANSFORM_3D
+        var road_mesh := BoxMesh.new()
+        road_mesh.size = Vector3(9.0, 0.12, segment_length)
+        roads.mesh = road_mesh
+        roads.instance_count = segments
+
         for i in range(segments):
             var mid := TAU * (float(i) + 0.5) / segments
             var basis := Basis(Vector3.UP, -mid)
             var position := Vector3(cos(mid) * radius, -0.05, sin(mid) * radius)
-            roads.set_instance_transform(road_index, Transform3D(basis, position))
-            road_index += 1
+            roads.set_instance_transform(i, Transform3D(basis, position))
             if i % 8 == 0:
                 for side in [-1.0, 1.0]:
                     var mark_position := position + basis * Vector3(side * 2.25, 0.075, 0.0)
                     markings.set_instance_transform(marking_index, Transform3D(basis, mark_position))
                     marking_index += 1
 
-    var road_instance := MultiMeshInstance3D.new()
-    road_instance.name = "RingRoadNetwork"
-    road_instance.multimesh = roads
-    road_instance.material_override = road_mat
-    add_child(road_instance)
+        var road_instance := MultiMeshInstance3D.new()
+        road_instance.name = "RingRoad_%02d" % ring_index
+        road_instance.multimesh = roads
+        road_instance.material_override = road_mat
+        add_child(road_instance)
 
     markings.instance_count = marking_index
     var marking_instance := MultiMeshInstance3D.new()
