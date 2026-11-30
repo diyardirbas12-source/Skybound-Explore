@@ -115,10 +115,10 @@ func _spawn_pedestrian(index: int) -> void:
     outfit.albedo_color = palette[rng.randi_range(0, palette.size() - 1)]
     var torso := MeshInstance3D.new()
     var torso_mesh := CapsuleMesh.new()
-    torso_mesh.radius = 0.27
-    torso_mesh.height = 1.15
+    torso_mesh.radius = 0.25
+    torso_mesh.height = 0.96
     torso.mesh = torso_mesh
-    torso.position.y = 0.88
+    torso.position.y = 0.78
     torso.material_override = outfit
     person.add_child(torso)
 
@@ -129,9 +129,43 @@ func _spawn_pedestrian(index: int) -> void:
     head_mesh.radius = 0.19
     head_mesh.height = 0.38
     head.mesh = head_mesh
-    head.position.y = 1.58
+    head.position.y = 1.48
     head.material_override = skin
     person.add_child(head)
+
+    var trousers := StandardMaterial3D.new()
+    trousers.albedo_color = Color(0.16, 0.18, 0.20)
+    trousers.roughness = 0.92
+    var footwear := StandardMaterial3D.new()
+    footwear.albedo_color = Color(0.045, 0.04, 0.035)
+    footwear.roughness = 0.96
+    for side in [-1.0, 1.0]:
+        var arm := MeshInstance3D.new()
+        var arm_mesh := CapsuleMesh.new()
+        arm_mesh.radius = 0.085
+        arm_mesh.height = 0.62
+        arm.mesh = arm_mesh
+        arm.position = Vector3(side * 0.31, 0.76, 0.0)
+        arm.rotation.z = side * -0.12
+        arm.material_override = outfit
+        person.add_child(arm)
+
+        var leg := MeshInstance3D.new()
+        var leg_mesh := CapsuleMesh.new()
+        leg_mesh.radius = 0.115
+        leg_mesh.height = 0.72
+        leg.mesh = leg_mesh
+        leg.position = Vector3(side * 0.13, 0.29, 0.0)
+        leg.material_override = trousers
+        person.add_child(leg)
+
+        var shoe := MeshInstance3D.new()
+        var shoe_mesh := BoxMesh.new()
+        shoe_mesh.size = Vector3(0.22, 0.13, 0.34)
+        shoe.mesh = shoe_mesh
+        shoe.position = Vector3(side * 0.13, 0.055, -0.055)
+        shoe.material_override = footwear
+        person.add_child(shoe)
 
     add_child(person)
     pedestrians.append(person)
