@@ -61,6 +61,7 @@ func _run_tests() -> void:
             var mesh_instance := mesh_node as MeshInstance3D
             if mesh_instance == null or mesh_instance.mesh == null:
                 continue
+            mesh_instance.force_update_transform()
             var mesh_bounds := mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
             visual_bounds = mesh_bounds if not has_visual else visual_bounds.merge(mesh_bounds)
             has_visual = true
