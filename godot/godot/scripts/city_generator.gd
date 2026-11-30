@@ -160,44 +160,46 @@ func _build_ring_roads() -> void:
     add_child(marking_instance)
 
 func _build_ring_sidewalks() -> void:
-    # Continuous pedestrian bands alongside each ring road, aligned to the asphalt.
+    # Build each ring with its own arc length so outer sidewalks remain continuous.
     var segments := 128
-    var sidewalk_mesh := BoxMesh.new()
-    sidewalk_mesh.size = Vector3(1.55, 0.18, 2.0 * 42.0 * sin(PI / segments) + 0.48)
-    var sidewalks := MultiMesh.new()
-    sidewalks.transform_format = MultiMesh.TRANSFORM_3D
-    sidewalks.mesh = sidewalk_mesh
-    sidewalks.instance_count = ring_radii.size() * segments * 2
-    var curb_mesh := BoxMesh.new()
-    curb_mesh.size = Vector3(0.16, 0.22, 2.0 * 42.0 * sin(PI / segments) + 0.48)
-    var curbs := MultiMesh.new()
-    curbs.transform_format = MultiMesh.TRANSFORM_3D
-    curbs.mesh = curb_mesh
-    curbs.instance_count = ring_radii.size() * segments * 2
-    var index := 0
-    var curb_index := 0
-    for radius in ring_radii:
+    for ring_index in range(ring_radii.size()):
+        var radius: float = ring_radii[ring_index]
+        var segment_length := 2.0 * radius * sin(PI / segments) + 0.48
+        var sidewalk_mesh := BoxMesh.new()
+        sidewalk_mesh.size = Vector3(1.55, 0.18, segment_length)
+        var sidewalks := MultiMesh.new()
+        sidewalks.transform_format = MultiMesh.TRANSFORM_3D
+        sidewalks.mesh = sidewalk_mesh
+        sidewalks.instance_count = segments * 2
+        var curb_mesh := BoxMesh.new()
+        curb_mesh.size = Vector3(0.16, 0.22, segment_length)
+        var curbs := MultiMesh.new()
+        curbs.transform_format = MultiMesh.TRANSFORM_3D
+        curbs.mesh = curb_mesh
+        curbs.instance_count = segments * 2
+        var index := 0
+        var curb_index := 0
         for i in range(segments):
             var angle := TAU * (float(i) + 0.5) / segments
             var basis := Basis(Vector3.UP, -angle)
+            var center := Vector3(cos(angle) * radius, -0.06, sin(angle) * radius)
             for side in [-1.0, 1.0]:
-                var center := Vector3(cos(angle) * radius, -0.06, sin(angle) * radius)
                 var sidewalk_offset := Vector3(side * 5.35, 0.0, 0.0)
                 sidewalks.set_instance_transform(index, Transform3D(basis, center + basis * sidewalk_offset))
                 index += 1
                 var curb_offset := Vector3(side * 4.62, -0.015, 0.0)
                 curbs.set_instance_transform(curb_index, Transform3D(basis, center + basis * curb_offset))
                 curb_index += 1
-    var sidewalk_instance := MultiMeshInstance3D.new()
-    sidewalk_instance.name = "RingSidewalkNetwork"
-    sidewalk_instance.multimesh = sidewalks
-    sidewalk_instance.material_override = sidewalk_mat
-    add_child(sidewalk_instance)
-    var curb_instance := MultiMeshInstance3D.new()
-    curb_instance.name = "RingRoadCurbs"
-    curb_instance.multimesh = curbs
-    curb_instance.material_override = trim_mat
-    add_child(curb_instance)
+        var sidewalk_instance := MultiMeshInstance3D.new()
+        sidewalk_instance.name = "RingSidewalk_%02d" % ring_index
+        sidewalk_instance.multimesh = sidewalks
+        sidewalk_instance.material_override = sidewalk_mat
+        add_child(sidewalk_instance)
+        var curb_instance := MultiMeshInstance3D.new()
+        curb_instance.name = "RingCurbs_%02d" % ring_index
+        curb_instance.multimesh = curbs
+        curb_instance.material_override = trim_mat
+        add_child(curb_instance)
 
 func _build_radial_roads() -> void:
     var roads := MultiMesh.new()
@@ -245,12 +247,13 @@ func _build_radial_roads() -> void:
     var dashes := MultiMesh.new()
     dashes.transform_format = MultiMesh.TRANSFORM_3D
     dashes.mesh = dash_mesh
-    dashes.instance_count = radial_roads * 44
+    var dash_count := int(ceil((city_radius * 2.0 - 10.0) / 9.0)) + 1
+    dashes.instance_count = radial_roads * dash_count
     var dash_index := 0
     for ray in range(radial_roads):
         var angle := TAU * float(ray) / radial_roads
         var basis := Basis(Vector3.UP, -angle)
-        for dash in range(44):
+        for dash in range(dash_count):
             var distance := -city_radius + 5.0 + float(dash) * 9.0
             var dash_position := Vector3(0.0, -0.005, distance)
             dashes.set_instance_transform(dash_index, Transform3D(basis, dash_position))
