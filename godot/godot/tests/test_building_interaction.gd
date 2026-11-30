@@ -71,8 +71,8 @@ func _run_tests() -> void:
         _fail("The rigged player is missing walk or run animation clips.")
         return
     var hero_meshes := hero.find_children("*", "MeshInstance3D", true, false)
-    if hero_meshes.size() < 5:
-        _fail("The hero GLB or its skinned hair/clothing parts did not attach.")
+    if hero_meshes.size() < 5 or int(player.get("attached_character_mesh_count")) < 4:
+        _fail("The hero GLB, hair, shirt, jeans and shoes did not all attach to the shared skeleton.")
         return
     var first_pedestrian: Node3D = crowd_manager.get("pedestrians")[0]
     if first_pedestrian.get_node_or_null("RiggedPedestrian") == null:
