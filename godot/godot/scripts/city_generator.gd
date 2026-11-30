@@ -294,10 +294,26 @@ func _build_district_blocks() -> void:
             var radius := base_radius + rng.randf_range(-6.0, 6.0)
             var x := cos(angle) * radius
             var z := sin(angle) * radius
+            var block_position := Vector3(x, 0.0, z)
+            # Keep a collision-free approach around enterable landmarks. Without
+            # this exclusion, a randomly placed block can overlap the doorway apron.
+            if _is_near_enterable_landmark(block_position, 20.0):
+                continue
             if rng.randf() < (0.18 if ring_index == 2 else 0.07):
-                _build_park(Vector3(x, 0.0, z), ring_index)
+                _build_park(block_position, ring_index)
             else:
-                _build_building(Vector3(x, 0.0, z), ring_index, angle)
+                _build_building(block_position, ring_index, angle)
+
+func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
+    var landmark_origins := [
+        Vector3(64.7, 0.0, -26.8),
+        Vector3(-55.45, 0.0, 42.84),
+        Vector3(-9.14, 0.0, -69.4)
+    ]
+    for landmark_origin in landmark_origins:
+        if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
+            return true
+    return false
 
 func _build_building(pos: Vector3, district: int, angle: float) -> void:
     var height := rng.randf_range(15.0, 29.0) if district == 0 else (rng.randf_range(8.0, 18.0) if district == 1 else rng.randf_range(5.0, 11.0))
