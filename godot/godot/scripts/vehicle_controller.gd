@@ -9,7 +9,7 @@ class_name DriveableVehicle
 @export var steering_rate: float = 1.65
 @export var drag: float = 5.0
 
-var driver: ExplorerPlayer
+var driver: CharacterBody3D
 var speed: float = 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var vehicle_camera: Camera3D
@@ -71,11 +71,11 @@ func _build_vehicle() -> void:
     vehicle_camera.fov = 78.0
     add_child(vehicle_camera)
 
-func enter_vehicle(player: ExplorerPlayer) -> void:
+func enter_vehicle(player: CharacterBody3D) -> void:
     if driver != null or not is_instance_valid(player):
         return
     driver = player
-    player.active_vehicle = self
+    player.set("active_vehicle", self)
     player.visible = false
     player.set_physics_process(false)
     var player_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
@@ -83,13 +83,13 @@ func enter_vehicle(player: ExplorerPlayer) -> void:
         player_camera.current = false
     vehicle_camera.current = true
 
-func exit_vehicle(player: ExplorerPlayer) -> void:
+func exit_vehicle(player: CharacterBody3D) -> void:
     if driver != player:
         return
     player.global_position = global_position + global_transform.basis.x * 2.4 + Vector3.UP * 0.25
     player.global_rotation.y = global_rotation.y
     player.visible = true
-    player.active_vehicle = null
+    player.set("active_vehicle", null)
     player.velocity = Vector3.ZERO
     player.set_physics_process(true)
     var player_camera := player.get_node_or_null("CameraPivot/SpringArm3D/Camera3D") as Camera3D
