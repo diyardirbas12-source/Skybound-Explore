@@ -32,6 +32,7 @@ var character_visual: Node3D
 var animation_player: AnimationPlayer
 var active_animation: StringName = &""
 var active_vehicle: Node3D
+var attached_character_mesh_count: int = 0
 
 func _ready() -> void:
     if not OS.has_feature("mobile"):
@@ -54,7 +55,7 @@ func _load_character_model() -> void:
     character_visual.position = model_position_offset + Vector3(0.0, -0.875, 0.0)
     character_visual.rotation.y = deg_to_rad(model_yaw_offset_degrees)
     add_child(character_visual)
-    CharacterAssembler.attach_skinned_parts(character_visual, PackedStringArray([
+    attached_character_mesh_count = CharacterAssembler.attach_skinned_parts(character_visual, PackedStringArray([
         "res://assets/character/hair_short02.glb",
         "res://assets/character/clothing_tshirt.glb",
         "res://assets/character/clothing_jeans.glb",
