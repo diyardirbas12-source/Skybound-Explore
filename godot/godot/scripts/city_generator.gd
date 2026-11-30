@@ -90,8 +90,8 @@ func _setup_materials() -> void:
     window_mat.emission = Color(1.0, 0.63, 0.28)
     window_mat.emission_energy_multiplier = 0.0
     trim_mat.albedo_color = Color(0.78, 0.72, 0.61)
-    trim_mat.albedo_texture = facade_noise_texture
-    trim_mat.uv1_scale = Vector3(1.8, 1.8, 1.8)
+    # Architectural trim uses a stable stone finish rather than stretched noise.
+    trim_mat.roughness = 0.9
     tree_mat.albedo_color = Color(0.10, 0.22, 0.12)
     foliage_light_mat.albedo_color = Color(0.16, 0.30, 0.17)
     road_line_mat.albedo_color = Color(0.82, 0.78, 0.61)
@@ -302,9 +302,9 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     ]
     var facade := StandardMaterial3D.new()
     facade.albedo_color = palettes[district][rng.randi_range(0, 2)]
-    facade.albedo_texture = facade_noise_texture
-    facade.roughness_texture = facade_noise_texture
-    facade.uv1_scale = Vector3(2.4, 2.4, 2.4)
+    # Keep facade color clean: the previous high-contrast noise albedo read as
+    # large dirty blotches at gameplay distance. District palettes provide variation.
+    facade.uv1_scale = Vector3(1.0, 1.0, 1.0)
     facade.roughness = 0.88
 
     var building := StaticBody3D.new()
@@ -632,13 +632,13 @@ func _build_lighting() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.tonemap_exposure = 1.0
     env.tonemap_white = 6.0
-    env.background_color = Color(0.42, 0.57, 0.72)
+    env.background_color = Color(0.48, 0.62, 0.72)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.55, 0.62, 0.72)
     env.ambient_light_energy = 0.55
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
-    env.fog_light_color = Color(0.56, 0.66, 0.73)
+    env.fog_light_color = Color(0.62, 0.70, 0.75)
     env.fog_density = 0.0007
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
