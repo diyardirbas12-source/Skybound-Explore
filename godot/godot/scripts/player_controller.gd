@@ -1,8 +1,6 @@
 extends CharacterBody3D
 class_name ExplorerPlayer
-## Third-person controller with an optional rigged GLB character.
-## Assign a licensed humanoid PackedScene in character_model_scene.
-## The capsule in main.tscn remains a fallback until a real model is assigned.
+## Third-person controller with optional rigged GLB character and vehicle interaction.
 
 @export_group("Movement")
 @export var walk_speed: float = 4.8
@@ -33,6 +31,7 @@ var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var character_visual: Node3D
 var animation_player: AnimationPlayer
 var active_animation: StringName = &""
+var active_vehicle: DriveableVehicle
 
 func _ready() -> void:
     if not OS.has_feature("mobile"):
@@ -98,6 +97,8 @@ func _play_character_animation(animation_name: StringName) -> void:
     animation_player.play(animation_name, 0.18)
 
 func _unhandled_input(event: InputEvent) -> void:
+    if active_vehicle != null:
+        return
     if event is InputEventMouseButton and event.pressed and not OS.has_feature("mobile"):
         Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
     elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
@@ -117,6 +118,8 @@ func _physics_process(delta: float) -> void:
         _save_game()
     if Input.is_action_just_pressed("load_game"):
         _load_game()
+    if Input.is_action_just_pressed("interact"):
+        _try_enter_vehicle()
 
     if not is_on_floor():
         velocity.y -= gravity * delta
@@ -139,6 +142,20 @@ func _physics_process(delta: float) -> void:
 
     move_and_slide()
     _update_character_animation(running, moving)
+
+func _try_enter_vehicle() -> void:
+    var nearest: DriveableVehicle
+    var nearest_distance := 5.0
+    for node in get_tree().get_nodes_in_group("driveable_vehicles"):
+        var vehicle := node as DriveableVehicle
+        if vehicle == null or vehicle.driver != null:
+            continue
+        var distance := global_position.distance_to(vehicle.global_position)
+        if distance < nearest_distance:
+            nearest = vehicle
+            nearest_distance = distance
+    if nearest != null:
+        nearest.enter_vehicle(self)
 
 func _save_game() -> void:
     var manager := get_node_or_null("/root/SkyboundExplorer/SaveManager")
