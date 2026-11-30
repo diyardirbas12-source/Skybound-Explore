@@ -134,7 +134,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p build
-          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path "$PROJECT_DIR" --script res://tests/capture_world.gd
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --path "$PROJECT_DIR" --script res://tests/capture_world.gd
           test -s build/SkyboundExplorer-World.png
           file build/SkyboundExplorer-World.png
 
