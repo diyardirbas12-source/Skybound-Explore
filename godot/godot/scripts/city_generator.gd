@@ -315,10 +315,39 @@ func _build_district_blocks() -> void:
             # this exclusion, a randomly placed block can overlap the doorway apron.
             if _is_near_enterable_landmark(block_position, 20.0):
                 continue
-            if rng.randf() < (0.18 if ring_index == 2 else 0.07):
+            if ring_index == 0 and i == 3:
+                if not _build_imported_office_building(block_position, angle, 24.0):
+                    _build_building(block_position, ring_index, angle)
+            elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
             else:
                 _build_building(block_position, ring_index, angle)
+
+func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
+    var packed := load("res://assets/town_midrise_office.glb") as PackedScene
+    if packed == null:
+        push_warning("Realistic office GLB unavailable; using procedural building fallback.")
+        return false
+    var building := Node3D.new()
+    building.name = "ImportedGLBOfficeBuilding"
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        push_warning("Realistic office GLB root is invalid; using procedural building fallback.")
+        building.free()
+        return false
+    building.add_child(instance)
+    var local_bounds := _get_local_mesh_bounds(instance)
+    if local_bounds.size.y < 2.0:
+        push_warning("Normalized office GLB has invalid local bounds: " + str(local_bounds))
+        building.free()
+        return false
+    var uniform_scale := target_height / local_bounds.size.y
+    building.scale = Vector3.ONE * uniform_scale
+    building.rotation.y = angle
+    building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
+    add_child(building)
+    return true
+
 
 func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     var landmark_origins := [
