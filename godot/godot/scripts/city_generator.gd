@@ -206,10 +206,15 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
             building_body.add_child(model_instance)
 
             # Measure imported mesh bounds after the complete parent transform is active.
+            building_body.force_update_transform()
+            model_instance.force_update_transform()
             var model_bounds := _get_global_mesh_bounds(model_instance)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
-                model_instance.position.y += building_body.global_position.y - model_bounds.position.y
+                for correction_index in range(2):
+                    model_instance.position.y += building_body.global_position.y - model_bounds.position.y
+                    model_instance.force_update_transform()
+                    model_bounds = _get_global_mesh_bounds(model_instance)
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
@@ -356,10 +361,13 @@ func _get_global_mesh_bounds(root_node: Node3D) -> AABB:
     var combined := AABB()
     var has_bounds := false
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
     for mesh_node in mesh_nodes:
         var mesh_instance := mesh_node as MeshInstance3D
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
+        mesh_instance.force_update_transform()
         var mesh_bounds := mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
         combined = mesh_bounds if not has_bounds else combined.merge(mesh_bounds)
         has_bounds = true
