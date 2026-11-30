@@ -78,16 +78,6 @@ func _setup_materials() -> void:
     ground_mat.albedo_texture = ground_noise_texture
     ground_mat.roughness_texture = ground_noise_texture
     ground_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
-    var asphalt_noise := FastNoiseLite.new()
-    asphalt_noise.seed = seed_value + 119
-    asphalt_noise.frequency = 0.085
-    asphalt_noise.fractal_octaves = 4
-    asphalt_noise.fractal_gain = 0.32
-    var asphalt_texture := NoiseTexture2D.new()
-    asphalt_texture.width = 512
-    asphalt_texture.height = 512
-    asphalt_texture.seamless = true
-    asphalt_texture.noise = asphalt_noise
     # Avoid high-frequency noise on long road meshes: their UV stretch creates
     # visible longitudinal streaks at gameplay distance. Keep color stable and
     # use only a very shallow micro-normal for asphalt grain.
