@@ -22,6 +22,7 @@ var paving_mat := StandardMaterial3D.new()
 var park_mat := StandardMaterial3D.new()
 var window_mat := StandardMaterial3D.new()
 var trim_mat := StandardMaterial3D.new()
+var window_frame_mat := StandardMaterial3D.new()
 var tree_mat := StandardMaterial3D.new()
 var foliage_light_mat := StandardMaterial3D.new()
 var road_line_mat := StandardMaterial3D.new()
@@ -87,10 +88,10 @@ func _setup_materials() -> void:
     asphalt_texture.height = 512
     asphalt_texture.seamless = true
     asphalt_texture.noise = asphalt_noise
-    road_mat.albedo_color = Color(0.19, 0.20, 0.205)
+    road_mat.albedo_color = Color(0.29, 0.30, 0.305)
     road_mat.albedo_texture = asphalt_texture
     road_mat.roughness = 0.96
-    road_mat.uv1_scale = Vector3(34.0, 34.0, 34.0)
+    road_mat.uv1_scale = Vector3(22.0, 22.0, 22.0)
     road_mat.metallic = 0.0
     var asphalt_detail := FastNoiseLite.new()
     asphalt_detail.seed = seed_value + 127
@@ -105,7 +106,7 @@ func _setup_materials() -> void:
     asphalt_normal_texture.bump_strength = 0.075
     road_mat.normal_enabled = true
     road_mat.normal_texture = asphalt_normal_texture
-    road_mat.normal_scale = 0.22
+    road_mat.normal_scale = 0.10
     leaf_card_texture = _create_leaf_card_texture()
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
     # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
@@ -123,6 +124,9 @@ func _setup_materials() -> void:
     trim_mat.albedo_color = Color(0.78, 0.72, 0.61)
     # Architectural trim uses a stable stone finish rather than stretched noise.
     trim_mat.roughness = 0.9
+    window_frame_mat.albedo_color = Color(0.12, 0.15, 0.16)
+    window_frame_mat.metallic = 0.42
+    window_frame_mat.roughness = 0.56
     tree_mat.albedo_color = Color(0.10, 0.22, 0.12)
     foliage_light_mat.albedo_color = Color(0.16, 0.30, 0.17)
     road_line_mat.albedo_color = Color(0.82, 0.78, 0.61)
@@ -571,29 +575,73 @@ func _add_facade_windows(parent: Node3D, width: float, height: float, depth: flo
     var pane := BoxMesh.new()
     pane.size = Vector3(1.05, 1.35, 0.10)
     windows.mesh = pane
-    windows.instance_count = rows * (cols_front + cols_side) * 2
+    var max_windows := rows * (cols_front + cols_side) * 2
+    windows.instance_count = max_windows
+    var horizontal_frames := MultiMesh.new()
+    horizontal_frames.transform_format = MultiMesh.TRANSFORM_3D
+    var horizontal_mesh := BoxMesh.new()
+    horizontal_mesh.size = Vector3(1.18, 0.055, 0.075)
+    horizontal_frames.mesh = horizontal_mesh
+    var vertical_frames := MultiMesh.new()
+    vertical_frames.transform_format = MultiMesh.TRANSFORM_3D
+    var vertical_mesh := BoxMesh.new()
+    vertical_mesh.size = Vector3(0.055, 1.48, 0.075)
+    vertical_frames.mesh = vertical_mesh
+    horizontal_frames.instance_count = max_windows * 2
+    vertical_frames.instance_count = max_windows * 2
     var idx := 0
+    var h_idx := 0
+    var v_idx := 0
     for row in range(rows):
         var y := -height * 0.5 + 2.2 + float(row) * 3.0
         if y > height * 0.5 - 1.0:
             continue
         for col in range(cols_front):
             var x := (float(col) - float(cols_front - 1) * 0.5) * (width / float(cols_front))
-            windows.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(x, y, depth * 0.5 + 0.055)))
+            _add_window_set(windows, horizontal_frames, vertical_frames, idx, h_idx, v_idx, Vector3(x, y, depth * 0.5 + 0.055), 0.0)
             idx += 1
-            windows.set_instance_transform(idx, Transform3D(Basis(Vector3(0, 1, 0), PI), Vector3(x, y, -depth * 0.5 - 0.055)))
+            h_idx += 2
+            v_idx += 2
+            _add_window_set(windows, horizontal_frames, vertical_frames, idx, h_idx, v_idx, Vector3(x, y, -depth * 0.5 - 0.055), PI)
             idx += 1
+            h_idx += 2
+            v_idx += 2
         for col in range(cols_side):
             var z := (float(col) - float(cols_side - 1) * 0.5) * (depth / float(cols_side))
-            windows.set_instance_transform(idx, Transform3D(Basis(Vector3(0, 1, 0), PI * 0.5), Vector3(width * 0.5 + 0.055, y, z)))
+            _add_window_set(windows, horizontal_frames, vertical_frames, idx, h_idx, v_idx, Vector3(width * 0.5 + 0.055, y, z), PI * 0.5)
             idx += 1
-            windows.set_instance_transform(idx, Transform3D(Basis(Vector3(0, 1, 0), -PI * 0.5), Vector3(-width * 0.5 - 0.055, y, z)))
+            h_idx += 2
+            v_idx += 2
+            _add_window_set(windows, horizontal_frames, vertical_frames, idx, h_idx, v_idx, Vector3(-width * 0.5 - 0.055, y, z), -PI * 0.5)
             idx += 1
+            h_idx += 2
+            v_idx += 2
     windows.instance_count = idx
+    horizontal_frames.instance_count = h_idx
+    vertical_frames.instance_count = v_idx
     var window_instance := MultiMeshInstance3D.new()
     window_instance.multimesh = windows
     window_instance.material_override = window_mat
     parent.add_child(window_instance)
+    var horizontal_instance := MultiMeshInstance3D.new()
+    horizontal_instance.name = "WindowHorizontalFrames"
+    horizontal_instance.multimesh = horizontal_frames
+    horizontal_instance.material_override = window_frame_mat
+    parent.add_child(horizontal_instance)
+    var vertical_instance := MultiMeshInstance3D.new()
+    vertical_instance.name = "WindowVerticalFrames"
+    vertical_instance.multimesh = vertical_frames
+    vertical_instance.material_override = window_frame_mat
+    parent.add_child(vertical_instance)
+
+
+func _add_window_set(windows: MultiMesh, horizontal: MultiMesh, vertical: MultiMesh, window_index: int, horizontal_index: int, vertical_index: int, position: Vector3, yaw: float) -> void:
+    var face_basis := Basis(Vector3.UP, yaw)
+    windows.set_instance_transform(window_index, Transform3D(face_basis, position))
+    horizontal.set_instance_transform(horizontal_index, Transform3D(face_basis, position + face_basis * Vector3(0.0, 0.72, 0.0)))
+    horizontal.set_instance_transform(horizontal_index + 1, Transform3D(face_basis, position + face_basis * Vector3(0.0, -0.72, 0.0)))
+    vertical.set_instance_transform(vertical_index, Transform3D(face_basis, position + face_basis * Vector3(-0.57, 0.0, 0.0)))
+    vertical.set_instance_transform(vertical_index + 1, Transform3D(face_basis, position + face_basis * Vector3(0.57, 0.0, 0.0)))
 
 func _add_roof_details(parent: Node3D, width: float, height: float, depth: float) -> void:
     var parapet := MeshInstance3D.new()
@@ -603,6 +651,39 @@ func _add_roof_details(parent: Node3D, width: float, height: float, depth: float
     parapet.position.y = height * 0.5 + 0.18
     parapet.material_override = trim_mat
     parent.add_child(parapet)
+
+    # Rooftop service equipment and vent stacks break the empty-box roof silhouette.
+    var equipment_material := StandardMaterial3D.new()
+    equipment_material.albedo_color = Color(0.34, 0.37, 0.37)
+    equipment_material.metallic = 0.38
+    equipment_material.roughness = 0.72
+    for unit_index in range(2):
+        var unit := MeshInstance3D.new()
+        unit.name = "RooftopHVAC_%02d" % unit_index
+        var unit_mesh := BoxMesh.new()
+        unit_mesh.size = Vector3(1.45, 0.82, 0.95)
+        unit.mesh = unit_mesh
+        unit.position = Vector3(-width * 0.22 + float(unit_index) * width * 0.44, height * 0.5 + 0.64, -depth * 0.18)
+        unit.material_override = equipment_material
+        parent.add_child(unit)
+        var grille := MeshInstance3D.new()
+        var grille_mesh := BoxMesh.new()
+        grille_mesh.size = Vector3(1.05, 0.48, 0.035)
+        grille.mesh = grille_mesh
+        grille.position = unit.position + Vector3(0.0, 0.0, 0.49)
+        grille.material_override = window_frame_mat
+        parent.add_child(grille)
+    for vent_index in range(3):
+        var vent := MeshInstance3D.new()
+        var vent_mesh := CylinderMesh.new()
+        vent_mesh.top_radius = 0.10
+        vent_mesh.bottom_radius = 0.13
+        vent_mesh.height = 0.72
+        vent_mesh.radial_segments = 10
+        vent.mesh = vent_mesh
+        vent.position = Vector3(-width * 0.32 + float(vent_index) * width * 0.32, height * 0.5 + 0.58, depth * 0.30)
+        vent.material_override = equipment_material
+        parent.add_child(vent)
 
 func _park_mesh(mesh: Mesh, position: Vector3, material: Material, node_name: String = "") -> MeshInstance3D:
     var instance := MeshInstance3D.new()
