@@ -38,6 +38,7 @@ func _ready() -> void:
     _build_central_plaza()
     _build_lighting()
     _build_street_lighting()
+    _build_modular_urban_props()
 
 func _process(delta: float) -> void:
     day_phase = fposmod(day_phase + delta / full_day_seconds, 1.0)
@@ -486,3 +487,44 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
     sign.pixel_size = 0.008
     sign.modulate = Color(0.95, 0.84, 0.62)
     building.add_child(sign)
+
+
+func _build_modular_urban_props() -> void:
+    # Modular GLB street furniture is instanced, not duplicated as hand-built meshes.
+    _place_urban_glb("res://assets/urban_modular/street_bench.glb", "PlazaBench", Vector3(0, 0.02, 0), 0.0, 1.0)
+    for index in range(8):
+        var angle := TAU * float(index) / 8.0
+        var tangent := angle + PI * 0.5
+        var plaza_pos := Vector3(cos(angle) * 28.0, 0.02, sin(angle) * 28.0)
+        _place_urban_glb("res://assets/urban_modular/street_bench.glb", "PlazaBench_%02d" % index, plaza_pos, tangent, 1.0)
+        var bin_pos := Vector3(cos(angle) * 21.5, 0.02, sin(angle) * 21.5)
+        _place_urban_glb("res://assets/urban_modular/street_bin.glb", "PlazaBin_%02d" % index, bin_pos, angle, 1.0)
+
+    for index in range(8):
+        var angle := TAU * float(index) / 8.0
+        var stop_pos := Vector3(cos(angle) * 94.0, 0.02, sin(angle) * 94.0)
+        _place_urban_glb("res://assets/urban_modular/bus_shelter.glb", "BusShelter_%02d" % index, stop_pos, angle + PI * 0.5, 1.0)
+
+    for index in range(12):
+        var angle := TAU * float(index) / 12.0
+        var lamp_pos := Vector3(cos(angle) * 151.0, 0.02, sin(angle) * 151.0)
+        _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, angle, 1.0)
+
+
+func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
+    if not ResourceLoader.exists(path):
+        push_warning("Urban GLB asset missing: " + path)
+        return
+    var packed := load(path) as PackedScene
+    if packed == null:
+        push_error("Urban GLB did not import as PackedScene: " + path)
+        return
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        push_error("Urban GLB root is not Node3D: " + path)
+        return
+    instance.name = node_name
+    instance.position = world_pos
+    instance.rotation.y = yaw
+    instance.scale = Vector3.ONE * uniform_scale
+    add_child(instance)
