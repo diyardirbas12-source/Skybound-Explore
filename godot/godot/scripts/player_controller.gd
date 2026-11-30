@@ -119,7 +119,9 @@ func _physics_process(delta: float) -> void:
     if Input.is_action_just_pressed("load_game"):
         _load_game()
     if Input.is_action_just_pressed("interact"):
-        _try_enter_vehicle()
+        var interior_manager := get_node_or_null("/root/SkyboundExplorer/BuildingInterior")
+        if interior_manager == null or not interior_manager.try_interact(self):
+            _try_enter_vehicle()
 
     if not is_on_floor():
         velocity.y -= gravity * delta
