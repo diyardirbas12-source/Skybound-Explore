@@ -1,8 +1,9 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
 [ext_resource type="Script" path="res://scripts/mobile_hud.gd" id="3_hud"]
+[ext_resource type="Script" path="res://scripts/save_manager.gd" id="4_save"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.38
@@ -40,3 +41,6 @@ fov = 72.0
 
 [node name="MobileHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud")
+
+[node name="SaveManager" type="Node" parent="."]
+script = ExtResource("4_save")
