@@ -29,6 +29,7 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
     var vehicles := get_tree().get_nodes_in_group("driveable_vehicles")
+    vehicles.append_array(get_tree().get_nodes_in_group("traffic_vehicles"))
     for index in range(pedestrians.size()):
         var person := pedestrians[index]
         if not is_instance_valid(person):
