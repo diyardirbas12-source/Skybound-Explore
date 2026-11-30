@@ -1,16 +1,20 @@
 extends Node3D
-## Deterministic radial city blockout. Replace proxy meshes with licensed GLB kits in production.
+## Deterministic procedural city blockout with facade detail.
+## These generated meshes are placeholders until licensed GLB architecture kits are integrated.
 
-@export var city_radius := 230.0
+@export var city_radius: float = 230.0
 @export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
-@export var radial_roads := 8
-@export var seed_value := 73421
+@export_range(4, 16, 1) var radial_roads: int = 8
+@export var seed_value: int = 73421
 
 var rng := RandomNumberGenerator.new()
-var ground_material := StandardMaterial3D.new()
-var road_material := StandardMaterial3D.new()
-var sidewalk_material := StandardMaterial3D.new()
-var park_material := StandardMaterial3D.new()
+var ground_mat := StandardMaterial3D.new()
+var road_mat := StandardMaterial3D.new()
+var sidewalk_mat := StandardMaterial3D.new()
+var park_mat := StandardMaterial3D.new()
+var window_mat := StandardMaterial3D.new()
+var trim_mat := StandardMaterial3D.new()
+var tree_mat := StandardMaterial3D.new()
 
 func _ready() -> void:
     rng.seed = seed_value
@@ -23,12 +27,17 @@ func _ready() -> void:
     _build_lighting()
 
 func _setup_materials() -> void:
-    ground_material.albedo_color = Color(0.19, 0.25, 0.20)
-    road_material.albedo_color = Color(0.105, 0.115, 0.12)
-    sidewalk_material.albedo_color = Color(0.48, 0.47, 0.42)
-    park_material.albedo_color = Color(0.17, 0.34, 0.20)
-    for material in [ground_material, road_material, sidewalk_material, park_material]:
-        material.roughness = 0.92
+    ground_mat.albedo_color = Color(0.16, 0.20, 0.17)
+    road_mat.albedo_color = Color(0.075, 0.082, 0.088)
+    sidewalk_mat.albedo_color = Color(0.48, 0.46, 0.41)
+    park_mat.albedo_color = Color(0.13, 0.29, 0.16)
+    window_mat.albedo_color = Color(0.16, 0.25, 0.29)
+    window_mat.metallic = 0.18
+    window_mat.roughness = 0.24
+    trim_mat.albedo_color = Color(0.78, 0.72, 0.61)
+    tree_mat.albedo_color = Color(0.12, 0.25, 0.13)
+    for material in [ground_mat, road_mat, sidewalk_mat, park_mat, trim_mat]:
+        material.roughness = 0.88
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, collision := false) -> StaticBody3D:
     var body := StaticBody3D.new()
@@ -49,30 +58,27 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, colli
     return body
 
 func _build_ground() -> void:
-    _box(self, Vector3(city_radius * 2.5, 1.0, city_radius * 2.5), Vector3(0, -0.65, 0), ground_material, true)
+    _box(self, Vector3(city_radius * 2.5, 1.0, city_radius * 2.5), Vector3(0, -0.65, 0), ground_mat, true)
 
 func _build_ring_roads() -> void:
     for radius in ring_radii:
-        var segments := 96
-        var road_width := 9.0
+        var segments := 128
         for i in range(segments):
-            var a0 := TAU * float(i) / segments
-            var a1 := TAU * float(i + 1) / segments
-            var mid := (a0 + a1) * 0.5
-            var length := 2.0 * radius * sin(PI / segments) + 0.7
-            var piece := _box(self, Vector3(road_width, 0.12, length), Vector3(cos(mid) * radius, -0.05, sin(mid) * radius), road_material)
-            piece.rotation.y = -mid
+            var mid := TAU * (float(i) + 0.5) / segments
+            var segment_length := 2.0 * radius * sin(PI / segments) + 0.55
+            var road := _box(self, Vector3(9.0, 0.12, segment_length), Vector3(cos(mid) * radius, -0.05, sin(mid) * radius), road_mat)
+            road.rotation.y = -mid
 
 func _build_radial_roads() -> void:
     for ray in range(radial_roads):
         var angle := TAU * float(ray) / radial_roads
-        var length := city_radius * 2.0
-        var road := _box(self, Vector3(8.0, 0.14, length), Vector3(cos(angle) * city_radius * 0.5, 0.0, sin(angle) * city_radius * 0.5), road_material)
+        var center := Vector3(cos(angle) * city_radius * 0.5, 0.0, sin(angle) * city_radius * 0.5)
+        var road := _box(self, Vector3(9.0, 0.14, city_radius * 2.0), center, road_mat)
         road.rotation.y = -angle
-        var sidewalk_l := _box(self, Vector3(1.6, 0.18, length), Vector3(cos(angle) * city_radius * 0.5 + sin(angle) * 5.0, 0.04, sin(angle) * city_radius * 0.5 - cos(angle) * 5.0), sidewalk_material)
-        sidewalk_l.rotation.y = -angle
-        var sidewalk_r := _box(self, Vector3(1.6, 0.18, length), Vector3(cos(angle) * city_radius * 0.5 - sin(angle) * 5.0, 0.04, sin(angle) * city_radius * 0.5 + cos(angle) * 5.0), sidewalk_material)
-        sidewalk_r.rotation.y = -angle
+        for side in [-1.0, 1.0]:
+            var offset := Vector3(sin(angle) * 5.4 * side, 0.04, -cos(angle) * 5.4 * side)
+            var walk := _box(self, Vector3(1.7, 0.18, city_radius * 2.0), center + offset, sidewalk_mat)
+            walk.rotation.y = -angle
 
 func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
@@ -81,27 +87,110 @@ func _build_district_blocks() -> void:
         var count := 48 if ring_index == 0 else 72
         for i in range(count):
             var angle := TAU * (float(i) + 0.5) / count
-            var radius := base_radius + rng.randf_range(-7.0, 7.0)
             var sector_angle := fposmod(angle, TAU / radial_roads)
-            if sector_angle < 0.10 or sector_angle > TAU / radial_roads - 0.10:
+            if sector_angle < 0.105 or sector_angle > TAU / radial_roads - 0.105:
                 continue
+            var radius := base_radius + rng.randf_range(-6.0, 6.0)
             var x := cos(angle) * radius
             var z := sin(angle) * radius
-            var is_park := rng.randf() < (0.20 if ring_index == 2 else 0.08)
-            if is_park:
-                _box(self, Vector3(13, 0.22, 17), Vector3(x, 0.08, z), park_material)
+            if rng.randf() < (0.18 if ring_index == 2 else 0.07):
+                _build_park(Vector3(x, 0.0, z), ring_index)
             else:
-                var height := rng.randf_range(9.0, 26.0) if ring_index == 0 else (rng.randf_range(6.0, 17.0) if ring_index == 1 else rng.randf_range(4.0, 10.0))
-                var width := rng.randf_range(8.0, 13.0)
-                var depth := rng.randf_range(8.0, 15.0)
-                var facade := StandardMaterial3D.new()
-                facade.albedo_color = [Color(0.55,0.51,0.44), Color(0.42,0.48,0.50), Color(0.62,0.58,0.50), Color(0.36,0.39,0.37)][rng.randi_range(0,3)]
-                facade.roughness = 0.82
-                _box(self, Vector3(width, height, depth), Vector3(x, height * 0.5, z), facade, true)
+                _build_building(Vector3(x, 0.0, z), ring_index, angle)
+
+func _build_building(pos: Vector3, district: int, angle: float) -> void:
+    var height := rng.randf_range(15.0, 29.0) if district == 0 else (rng.randf_range(8.0, 18.0) if district == 1 else rng.randf_range(5.0, 11.0))
+    var width := rng.randf_range(9.0, 13.0)
+    var depth := rng.randf_range(9.0, 15.0)
+    var palettes := [
+        [Color(0.52, 0.47, 0.39), Color(0.43, 0.46, 0.46), Color(0.61, 0.56, 0.47)],
+        [Color(0.68, 0.61, 0.49), Color(0.48, 0.51, 0.49), Color(0.57, 0.53, 0.47)],
+        [Color(0.72, 0.66, 0.55), Color(0.58, 0.54, 0.47), Color(0.48, 0.49, 0.46)]
+    ]
+    var facade := StandardMaterial3D.new()
+    facade.albedo_color = palettes[district][rng.randi_range(0, 2)]
+    facade.roughness = 0.9
+    var body := StaticBody3D.new()
+    body.position = pos + Vector3(0, height * 0.5, 0)
+    body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
+    var shell := MeshInstance3D.new()
+    var shell_mesh := BoxMesh.new()
+    shell_mesh.size = Vector3(width, height, depth)
+    shell.mesh = shell_mesh
+    shell.material_override = facade
+    body.add_child(shell)
+    var collision := CollisionShape3D.new()
+    var collision_shape := BoxShape3D.new()
+    collision_shape.size = Vector3(width, height, depth)
+    collision.shape = collision_shape
+    body.add_child(collision)
+    add_child(body)
+    _add_facade_windows(body, width, height, depth)
+    _add_roof_details(body, width, height, depth)
+
+func _add_facade_windows(parent: Node3D, width: float, height: float, depth: float) -> void:
+    var rows := maxi(1, int(height / 3.2))
+    var cols_front := maxi(2, int(width / 2.4))
+    var cols_side := maxi(2, int(depth / 2.4))
+    var windows := MultiMesh.new()
+    windows.transform_format = MultiMesh.TRANSFORM_3D
+    var pane := BoxMesh.new()
+    pane.size = Vector3(1.05, 1.35, 0.10)
+    windows.mesh = pane
+    windows.instance_count = rows * (cols_front + cols_side) * 2
+    var idx := 0
+    for row in range(rows):
+        var y := -height * 0.5 + 2.2 + float(row) * 3.0
+        if y > height * 0.5 - 1.0:
+            continue
+        for col in range(cols_front):
+            var x := (float(col) - float(cols_front - 1) * 0.5) * (width / float(cols_front))
+            windows.set_instance_transform(idx, Transform3D(Basis.IDENTITY, Vector3(x, y, depth * 0.5 + 0.055)))
+            idx += 1
+            windows.set_instance_transform(idx, Transform3D(Basis(Vector3(0, 1, 0), PI), Vector3(x, y, -depth * 0.5 - 0.055)))
+            idx += 1
+        for col in range(cols_side):
+            var z := (float(col) - float(cols_side - 1) * 0.5) * (depth / float(cols_side))
+            windows.set_instance_transform(idx, Transform3D(Basis(Vector3(0, 1, 0), PI * 0.5), Vector3(width * 0.5 + 0.055, y, z)))
+            idx += 1
+            windows.set_instance_transform(idx, Transform3D(Basis(Vector3(0, 1, 0), -PI * 0.5), Vector3(-width * 0.5 - 0.055, y, z)))
+            idx += 1
+    windows.instance_count = idx
+    var window_instance := MultiMeshInstance3D.new()
+    window_instance.multimesh = windows
+    window_instance.material_override = window_mat
+    parent.add_child(window_instance)
+
+func _add_roof_details(parent: Node3D, width: float, height: float, depth: float) -> void:
+    var parapet := MeshInstance3D.new()
+    var parapet_mesh := BoxMesh.new()
+    parapet_mesh.size = Vector3(width + 0.35, 0.45, depth + 0.35)
+    parapet.mesh = parapet_mesh
+    parapet.position.y = height * 0.5 + 0.18
+    parapet.material_override = trim_mat
+    parent.add_child(parapet)
+
+func _build_park(pos: Vector3, district: int) -> void:
+    var park_size := Vector3(15.0, 0.22, 18.0) if district == 2 else Vector3(11.0, 0.22, 13.0)
+    _box(self, park_size, pos + Vector3(0, 0.06, 0), park_mat)
+    for i in range(5):
+        var local := Vector3(rng.randf_range(-park_size.x * 0.38, park_size.x * 0.38), 0.0, rng.randf_range(-park_size.z * 0.38, park_size.z * 0.38))
+        var trunk := _box(self, Vector3(0.32, 2.0, 0.32), pos + local + Vector3(0, 1.0, 0), trim_mat)
+        var crown := MeshInstance3D.new()
+        var crown_mesh := SphereMesh.new()
+        crown_mesh.radius = rng.randf_range(1.0, 1.5)
+        crown_mesh.height = crown_mesh.radius * 2.0
+        crown.mesh = crown_mesh
+        crown.position = pos + local + Vector3(0, 2.7, 0)
+        crown.material_override = tree_mat
+        add_child(crown)
 
 func _build_central_plaza() -> void:
-    _box(self, Vector3(46, 0.25, 46), Vector3.ZERO, sidewalk_material)
-    _box(self, Vector3(18, 0.3, 18), Vector3(0, 0.18, 0), park_material)
+    _box(self, Vector3(46, 0.25, 46), Vector3(0, 0.02, 0), sidewalk_mat)
+    _box(self, Vector3(18, 0.3, 18), Vector3(0, 0.20, 0), park_mat)
+    for i in range(12):
+        var angle := TAU * float(i) / 12.0
+        _build_park(Vector3(cos(angle) * 16.0, 0.0, sin(angle) * 16.0), 2)
 
 func _build_lighting() -> void:
     var sun := DirectionalLight3D.new()
