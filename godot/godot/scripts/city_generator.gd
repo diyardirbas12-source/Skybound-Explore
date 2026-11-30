@@ -88,10 +88,13 @@ func _setup_materials() -> void:
     asphalt_texture.height = 512
     asphalt_texture.seamless = true
     asphalt_texture.noise = asphalt_noise
-    road_mat.albedo_color = Color(0.29, 0.30, 0.305)
-    road_mat.albedo_texture = asphalt_texture
-    road_mat.roughness = 0.96
-    road_mat.uv1_scale = Vector3(22.0, 22.0, 22.0)
+    # Avoid high-frequency noise on long road meshes: their UV stretch creates
+    # visible longitudinal streaks at gameplay distance. Keep color stable and
+    # use only a very shallow micro-normal for asphalt grain.
+    road_mat.albedo_color = Color(0.34, 0.35, 0.36)
+    road_mat.albedo_texture = null
+    road_mat.roughness = 0.97
+    road_mat.uv1_scale = Vector3.ONE
     road_mat.metallic = 0.0
     var asphalt_detail := FastNoiseLite.new()
     asphalt_detail.seed = seed_value + 127
@@ -103,10 +106,10 @@ func _setup_materials() -> void:
     asphalt_normal_texture.seamless = true
     asphalt_normal_texture.noise = asphalt_detail
     asphalt_normal_texture.as_normal_map = true
-    asphalt_normal_texture.bump_strength = 0.075
+    asphalt_normal_texture.bump_strength = 0.018
     road_mat.normal_enabled = true
     road_mat.normal_texture = asphalt_normal_texture
-    road_mat.normal_scale = 0.10
+    road_mat.normal_scale = 0.025
     leaf_card_texture = _create_leaf_card_texture()
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
     # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
