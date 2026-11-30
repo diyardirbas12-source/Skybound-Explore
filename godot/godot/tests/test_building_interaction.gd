@@ -102,12 +102,14 @@ func _run_tests() -> void:
     var quality := world.get_node("AdaptiveQuality")
     quality.set("quality_tier", 0)
     quality.call("_apply_quality")
-    if traffic_manager.get_traffic_count() != 3 or crowd_manager.get_child_count() != 6:
+    var low_crowd: Array = crowd_manager.get("pedestrians")
+    if traffic_manager.get_traffic_count() != 3 or low_crowd.size() != 6:
         _fail("Adaptive low quality did not apply traffic/crowd limits.")
         return
     quality.set("quality_tier", 1)
     quality.call("_apply_quality")
-    if traffic_manager.get_traffic_count() != 6 or crowd_manager.get_child_count() != 12:
+    var medium_crowd: Array = crowd_manager.get("pedestrians")
+    if traffic_manager.get_traffic_count() != 6 or medium_crowd.size() != 12:
         _fail("Adaptive medium quality did not restore traffic/crowd limits.")
         return
 
