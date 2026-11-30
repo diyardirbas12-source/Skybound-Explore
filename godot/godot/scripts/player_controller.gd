@@ -106,8 +106,6 @@ func _unhandled_input(event: InputEvent) -> void:
         _rotate_camera(event.relative, touch_sensitivity)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
-    elif event is InputEventKey and event.pressed and not event.echo:
-        pass
 
 func _rotate_camera(relative: Vector2, sensitivity: float) -> void:
     rotate_y(-relative.x * sensitivity)
