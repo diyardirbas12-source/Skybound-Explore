@@ -14,6 +14,25 @@ func _run_tests() -> void:
 
     var player := world.get_node("Player") as CharacterBody3D
     var manager := world.get_node("BuildingInterior")
+    var crowd_manager := world.get_node("PedestrianManager")
+    if crowd_manager == null or not crowd_manager.has_method("set_crowd_limit"):
+        _fail("PedestrianManager script did not load cleanly.")
+        return
+    var office_model := load("res://assets/town_midrise_office.glb") as PackedScene
+    if office_model == null:
+        _fail("Realistic CC0 office GLB did not import as a PackedScene.")
+        return
+    if not ResourceLoader.exists("res://assets/kenney_city_kit/Textures/colormap.png"):
+        _fail("Kenney GLB shared colormap texture is missing.")
+        return
+    for model_path in [
+        "res://assets/kenney_city_kit/building-type-a.glb",
+        "res://assets/kenney_city_kit/building-type-b.glb",
+        "res://assets/kenney_city_kit/building-type-c.glb"
+    ]:
+        if not (load(model_path) is PackedScene):
+            _fail("CC0 Kenney GLB failed to import: " + model_path)
+            return
     if player == null or manager == null:
         _fail("Main scene is missing Player or BuildingInterior.")
         return
