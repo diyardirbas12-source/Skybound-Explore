@@ -239,6 +239,28 @@ func _build_radial_roads() -> void:
     sidewalk_instance.material_override = sidewalk_mat
     add_child(sidewalk_instance)
 
+    # Dashed center lines make the radial avenues legible from street level.
+    var dash_mesh := BoxMesh.new()
+    dash_mesh.size = Vector3(0.13, 0.025, 2.0)
+    var dashes := MultiMesh.new()
+    dashes.transform_format = MultiMesh.TRANSFORM_3D
+    dashes.mesh = dash_mesh
+    dashes.instance_count = radial_roads * 44
+    var dash_index := 0
+    for ray in range(radial_roads):
+        var angle := TAU * float(ray) / radial_roads
+        var basis := Basis(Vector3.UP, -angle)
+        for dash in range(44):
+            var distance := -city_radius + 5.0 + float(dash) * 9.0
+            var dash_position := Vector3(0.0, -0.005, distance)
+            dashes.set_instance_transform(dash_index, Transform3D(basis, dash_position))
+            dash_index += 1
+    var dash_instance := MultiMeshInstance3D.new()
+    dash_instance.name = "RadialRoadLaneMarkings"
+    dash_instance.multimesh = dashes
+    dash_instance.material_override = road_line_mat
+    add_child(dash_instance)
+
 func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
     for ring_index in range(radii.size()):
@@ -451,12 +473,41 @@ func _build_park(pos: Vector3, district: int) -> void:
         _park_mesh(flower, flower_pos, flower_material, "ParkFlower")
 
 func _build_central_plaza() -> void:
+    # Broad, level pedestrian square with a central green and four separated garden beds.
     _box(self, Vector3(46, 0.16, 46), Vector3(0, -0.07, 0), sidewalk_mat)
-    # Flush grass inset: avoid the conspicuous raised square platform in the plaza.
-    _box(self, Vector3(18, 0.08, 18), Vector3(0, -0.03, 0), park_mat)
-    for i in range(8):
-        var angle := TAU * float(i) / 8.0
-        _build_park(Vector3(cos(angle) * 19.0, 0.0, sin(angle) * 19.0), 2)
+    var central_lawn := CylinderMesh.new()
+    central_lawn.top_radius = 8.4
+    central_lawn.bottom_radius = 8.4
+    central_lawn.height = 0.12
+    _park_mesh(central_lawn, Vector3(0.0, -0.08, 0.0), park_mat, "PlazaCentralLawn")
+    var crossing := BoxMesh.new()
+    crossing.size = Vector3(1.7, 0.10, 43.0)
+    _park_mesh(crossing, Vector3(0.0, -0.065, 0.0), trim_mat, "PlazaNorthSouthWalk")
+    var crossing_two := BoxMesh.new()
+    crossing_two.size = Vector3(43.0, 0.10, 1.7)
+    _park_mesh(crossing_two, Vector3(0.0, -0.062, 0.0), trim_mat, "PlazaEastWestWalk")
+    # Four small gardens leave clear routes between the square and its entrances.
+    for angle_index in range(4):
+        var angle := TAU * float(angle_index) / 4.0 + PI * 0.25
+        _build_park(Vector3(cos(angle) * 15.0, 0.0, sin(angle) * 15.0), 1)
+    # A low circular fountain gives the plaza a recognizable focal point.
+    var fountain_base := CylinderMesh.new()
+    fountain_base.top_radius = 2.1
+    fountain_base.bottom_radius = 2.35
+    fountain_base.height = 0.42
+    var stone_material := StandardMaterial3D.new()
+    stone_material.albedo_color = Color(0.53, 0.55, 0.54)
+    stone_material.roughness = 0.78
+    _park_mesh(fountain_base, Vector3(0.0, 0.22, 0.0), stone_material, "PlazaFountainBasin")
+    var water := CylinderMesh.new()
+    water.top_radius = 1.82
+    water.bottom_radius = 1.82
+    water.height = 0.055
+    var water_material := StandardMaterial3D.new()
+    water_material.albedo_color = Color(0.12, 0.34, 0.43, 0.88)
+    water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    water_material.roughness = 0.18
+    _park_mesh(water, Vector3(0.0, 0.43, 0.0), water_material, "PlazaFountainWater")
 
 func _build_lighting() -> void:
     sun_light = DirectionalLight3D.new()
