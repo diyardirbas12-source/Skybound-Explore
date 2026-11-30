@@ -106,10 +106,11 @@ func _run_tests() -> void:
         # City and building parents are at the street datum; use the same parent-space
         # mesh-bounds calculation that the placement code uses to avoid global-transform
         # update-order differences during headless scene construction.
-        var visual_bounds: AABB = city_node.call("_get_local_mesh_bounds", glb_root)
-        var grounded_bottom_y := glb_root.position.y + visual_bounds.position.y
+        var glb_node := glb_root as Node3D
+        var visual_bounds: AABB = city_node.call("_get_local_mesh_bounds", glb_node)
+        var grounded_bottom_y: float = float(glb_node.position.y) + visual_bounds.position.y
         if visual_bounds.size.length() > 0.01 and absf(grounded_bottom_y) > 0.05:
-            _fail("Imported GLB building is not grounded: measured bottom Y=%s (root offset=%s, mesh datum=%s)" % [grounded_bottom_y, glb_root.position.y, visual_bounds.position.y])
+            _fail("Imported GLB building is not grounded: measured bottom Y=%s (root offset=%s, mesh datum=%s)" % [grounded_bottom_y, glb_node.position.y, visual_bounds.position.y])
             return
 
     # Physics, locomotion, save/load, adaptive quality and vehicle enter/exit regression checks.
