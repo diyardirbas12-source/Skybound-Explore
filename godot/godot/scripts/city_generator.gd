@@ -491,7 +491,6 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
 
 func _build_modular_urban_props() -> void:
     # Modular GLB street furniture is instanced, not duplicated as hand-built meshes.
-    _place_urban_glb("res://assets/urban_modular/street_bench.glb", "PlazaBench", Vector3(0, 0.02, 0), 0.0, 1.0)
     for index in range(8):
         var bench_angle := TAU * float(index) / 8.0
         var tangent := bench_angle + PI * 0.5
