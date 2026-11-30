@@ -22,6 +22,11 @@ func _run_tests() -> void:
     if office_model == null:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
         return
+    var city_node := world.get_node("City")
+    var glb_instances := city_node.find_children("CC0_GLTF_Building", "Node3D", true, false)
+    if glb_instances.is_empty():
+        _fail("No imported GLB building instance was placed in the generated city.")
+        return
     if not ResourceLoader.exists("res://assets/kenney_city_kit/Textures/colormap.png"):
         _fail("Kenney GLB shared colormap texture is missing.")
         return
@@ -89,7 +94,7 @@ func _run_tests() -> void:
             _fail("Interior side wall has no collision for building index %d." % index)
             return
 
-    print("BUILDING_TESTS_OK: 3 interiors, 3 entry/exit cycles, return positions, open doorways and solid walls.")
+    print("BUILDING_TESTS_OK: imported CC0 GLBs placed in city, pedestrian script loaded, 3 interiors, 3 entry/exit cycles, return positions, open doorways and solid walls.")
     quit(0)
 
 func _fail(message: String) -> void:
