@@ -1,0 +1,35 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
+[ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
+
+[node name="SkyboundExplorer" type="Node3D"]
+
+[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
+
+[node name="City" type="Node3D" parent="."]
+script = ExtResource("1_city")
+
+[node name="Player" type="CharacterBody3D" parent="."]
+position = Vector3(0, 1.2, -15)
+script = ExtResource("2_player")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
+shape = SubResource("CapsuleShape_player")
+
+[node name="Visual" type="MeshInstance3D" parent="Player"]
+mesh = SubResource("CapsuleMesh_player")
+
+[node name="CameraPivot" type="Node3D" parent="Player"]
+position = Vector3(0, 1.45, 0)
+
+[node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
+spring_length = 5.0
+collision_mask = 1
+
+[node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
+current = true
+fov = 72.0
+
+[node name="MobileHUD" type="CanvasLayer" parent="."]
+script = ExtResource("3_hud")
