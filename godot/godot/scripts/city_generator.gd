@@ -139,6 +139,7 @@ func _build_ring_roads() -> void:
             var mid := TAU * (float(i) + 0.5) / segments
             var basis := Basis(Vector3.UP, -mid)
             var position := Vector3(cos(mid) * radius, -0.05, sin(mid) * radius)
+            position.y = -0.055
             roads.set_instance_transform(i, Transform3D(basis, position))
             if i % 8 == 0:
                 for side in [-1.0, 1.0]:
@@ -180,10 +181,11 @@ func _build_radial_roads() -> void:
         var angle := TAU * float(ray) / radial_roads
         var basis := Basis(Vector3.UP, -angle)
         var center := Vector3.ZERO
+        center.y = 0.015
         roads.set_instance_transform(road_index, Transform3D(basis, center))
         road_index += 1
         for side in [-1.0, 1.0]:
-            var offset := Vector3(sin(angle) * 5.4 * side, 0.04, -cos(angle) * 5.4 * side)
+            var offset := Vector3(sin(angle) * 5.4 * side, -0.015, -cos(angle) * 5.4 * side)
             sidewalks.set_instance_transform(sidewalk_index, Transform3D(basis, center + offset))
             sidewalk_index += 1
 
@@ -433,7 +435,9 @@ func _update_day_night() -> void:
 
 
 func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
-    return _collect_local_mesh_bounds(root_node, root_node, Transform3D.IDENTITY)
+    # Include the imported root scale so the calculated ground offset matches the
+    # actual rendered GLB bounds after district-specific scaling.
+    return _collect_local_mesh_bounds(root_node, root_node, root_node.transform)
 
 func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform: Transform3D) -> AABB:
     var accumulated := parent_transform
