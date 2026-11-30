@@ -353,28 +353,25 @@ func _update_day_night() -> void:
 
 
 func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
+    return _collect_local_mesh_bounds(root_node, root_node, Transform3D.IDENTITY)
+
+func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform: Transform3D) -> AABB:
+    var accumulated := parent_transform
+    if node != root_node and node is Node3D:
+        accumulated = parent_transform * (node as Node3D).transform
     var combined := AABB()
     var has_bounds := false
-    _collect_local_mesh_bounds(root_node, Transform3D.IDENTITY, combined, has_bounds)
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            combined = mesh_instance.mesh.get_aabb() * accumulated
+            has_bounds = true
+    for child in node.get_children():
+        var child_bounds := _collect_local_mesh_bounds(child, root_node, accumulated)
+        if child_bounds.size.length() > 0.001:
+            combined = child_bounds if not has_bounds else combined.merge(child_bounds)
+            has_bounds = true
     return combined
-
-func _collect_local_mesh_bounds(node: Node, parent_transform: Transform3D, combined: AABB, has_bounds: bool) -> void:
-    var node_transform := Transform3D.IDENTITY
-    if node != null:
-        if node is Node3D and node.get_parent() != null:
-            node_transform = (node as Node3D).transform
-        var accumulated := parent_transform * node_transform
-        if node is MeshInstance3D:
-            var mesh_instance := node as MeshInstance3D
-            if mesh_instance.mesh != null:
-                var mesh_bounds := mesh_instance.mesh.get_aabb() * accumulated
-                if not has_bounds:
-                    combined = mesh_bounds
-                    has_bounds = true
-                else:
-                    combined = combined.merge(mesh_bounds)
-        for child in node.get_children():
-            _collect_local_mesh_bounds(child, accumulated, combined, has_bounds)
 
 func _build_enterable_building() -> void:
     _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
