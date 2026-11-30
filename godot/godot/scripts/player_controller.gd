@@ -61,8 +61,44 @@ func _load_character_model() -> void:
         "res://assets/character/clothing_jeans.glb",
         "res://assets/character/clothing_shoes.glb"
     ]))
+    _refine_character_materials(character_visual)
     if fallback_visual != null:
         fallback_visual.visible = false
+
+func _refine_character_materials(root_node: Node3D) -> void:
+    # Preserve the source model's texture maps while tuning physically plausible
+    # roughness/specular response for skin, eyes, hair and fabric on mobile.
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
+    for node in mesh_nodes:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        for surface_index in range(mesh_instance.mesh.get_surface_count()):
+            var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+            if source_material == null:
+                continue
+            var refined := source_material.duplicate(true) as StandardMaterial3D
+            if refined == null:
+                continue
+            var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
+            if material_label.contains("eye"):
+                refined.roughness = 0.2
+                refined.metallic = 0.02
+                refined.specular = 0.58
+            elif material_label.contains("skin") or material_label.contains("body") or material_label.contains("face"):
+                refined.roughness = 0.72
+                refined.metallic = 0.0
+                refined.specular = 0.38
+            elif material_label.contains("hair"):
+                refined.roughness = 0.78
+                refined.metallic = 0.0
+            else:
+                refined.roughness = maxf(refined.roughness, 0.68)
+                refined.metallic = minf(refined.metallic, 0.08)
+            mesh_instance.set_surface_override_material(surface_index, refined)
 
 func _build_fallback_humanoid() -> void:
     if fallback_visual != null:
