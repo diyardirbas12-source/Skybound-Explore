@@ -1,6 +1,5 @@
 extends Node3D
-## Deterministic procedural city blockout with facade detail.
-## These generated meshes are placeholders until licensed GLB architecture kits are integrated.
+## Deterministic city generator with grounded GLB architecture, layered streets and mobile-friendly scenery.
 
 @export var city_radius: float = 230.0
 @export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
@@ -21,6 +20,8 @@ var park_mat := StandardMaterial3D.new()
 var window_mat := StandardMaterial3D.new()
 var trim_mat := StandardMaterial3D.new()
 var tree_mat := StandardMaterial3D.new()
+var foliage_light_mat := StandardMaterial3D.new()
+var road_line_mat := StandardMaterial3D.new()
 
 func _ready() -> void:
     rng.seed = seed_value
@@ -47,7 +48,10 @@ func _setup_materials() -> void:
     window_mat.metallic = 0.18
     window_mat.roughness = 0.24
     trim_mat.albedo_color = Color(0.78, 0.72, 0.61)
-    tree_mat.albedo_color = Color(0.12, 0.25, 0.13)
+    tree_mat.albedo_color = Color(0.10, 0.22, 0.12)
+    foliage_light_mat.albedo_color = Color(0.16, 0.30, 0.17)
+    road_line_mat.albedo_color = Color(0.82, 0.78, 0.61)
+    road_line_mat.roughness = 0.9
     for material in [ground_mat, road_mat, sidewalk_mat, park_mat, trim_mat]:
         material.roughness = 0.88
 
@@ -133,14 +137,22 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
             var collision_size := Vector3(width, height, depth)
             if model_path.ends_with("town_midrise_office.glb"):
                 model_instance.scale = Vector3(0.7, 0.6, 0.7)
-                collision_size = Vector3(10.3, 22.3, 10.7)
             else:
                 model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
+            var model_bounds := _get_node_mesh_bounds(model_instance, Transform3D.IDENTITY)
+            if model_bounds.size.length() > 0.01:
+                model_instance.position = Vector3(
+                    -(model_bounds.position.x + model_bounds.size.x * 0.5),
+                    -model_bounds.position.y,
+                    -(model_bounds.position.z + model_bounds.size.z * 0.5)
+                )
+                collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             building_body.add_child(model_instance)
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
             collision_shape.size = collision_size
             collision.shape = collision_shape
+            collision.position.y = collision_size.y * 0.5
             building_body.add_child(collision)
             add_child(building_body)
             return
@@ -218,24 +230,24 @@ func _add_roof_details(parent: Node3D, width: float, height: float, depth: float
 func _build_park(pos: Vector3, district: int) -> void:
     var park_size := Vector3(15.0, 0.22, 18.0) if district == 2 else Vector3(11.0, 0.22, 13.0)
     _box(self, park_size, pos + Vector3(0, 0.06, 0), park_mat)
-    for i in range(5):
-        var local := Vector3(rng.randf_range(-park_size.x * 0.38, park_size.x * 0.38), 0.0, rng.randf_range(-park_size.z * 0.38, park_size.z * 0.38))
-        var trunk := _box(self, Vector3(0.32, 2.0, 0.32), pos + local + Vector3(0, 1.0, 0), trim_mat)
+    for i in range(3):
+        var local := Vector3(rng.randf_range(-park_size.x * 0.32, park_size.x * 0.32), 0.0, rng.randf_range(-park_size.z * 0.32, park_size.z * 0.32))
+        _box(self, Vector3(0.24, 1.65, 0.24), pos + local + Vector3(0, 0.825, 0), trim_mat)
         var crown := MeshInstance3D.new()
         var crown_mesh := SphereMesh.new()
-        crown_mesh.radius = rng.randf_range(1.0, 1.5)
+        crown_mesh.radius = rng.randf_range(0.72, 0.98)
         crown_mesh.height = crown_mesh.radius * 2.0
         crown.mesh = crown_mesh
-        crown.position = pos + local + Vector3(0, 2.7, 0)
-        crown.material_override = tree_mat
+        crown.position = pos + local + Vector3(0, 2.05, 0)
+        crown.material_override = tree_mat if i % 2 == 0 else foliage_light_mat
         add_child(crown)
 
 func _build_central_plaza() -> void:
     _box(self, Vector3(46, 0.25, 46), Vector3(0, 0.02, 0), sidewalk_mat)
     _box(self, Vector3(18, 0.3, 18), Vector3(0, 0.20, 0), park_mat)
-    for i in range(12):
-        var angle := TAU * float(i) / 12.0
-        _build_park(Vector3(cos(angle) * 16.0, 0.0, sin(angle) * 16.0), 2)
+    for i in range(8):
+        var angle := TAU * float(i) / 8.0
+        _build_park(Vector3(cos(angle) * 19.0, 0.0, sin(angle) * 19.0), 2)
 
 func _build_lighting() -> void:
     sun_light = DirectionalLight3D.new()
@@ -245,10 +257,17 @@ func _build_lighting() -> void:
     add_child(sun_light)
     var env := Environment.new()
     env.background_mode = Environment.BG_COLOR
+    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+    env.tonemap_exposure = 1.0
+    env.tonemap_white = 6.0
     env.background_color = Color(0.42, 0.57, 0.72)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.55, 0.62, 0.72)
     env.ambient_light_energy = 0.55
+    env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
+    env.fog_enabled = true
+    env.fog_light_color = Color(0.56, 0.66, 0.73)
+    env.fog_density = 0.0012
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
@@ -269,6 +288,21 @@ func _update_day_night() -> void:
     env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.42, 0.57, 0.72), daylight)
     if warm_factor > 0.0:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
+
+
+func _get_node_mesh_bounds(node: Node3D, parent_transform: Transform3D) -> AABB:
+    var combined := AABB()
+    var transform := parent_transform * node.transform
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            combined = mesh_instance.mesh.get_aabb() * transform
+    for child in node.get_children():
+        if child is Node3D:
+            var child_bounds := _get_node_mesh_bounds(child as Node3D, transform)
+            if child_bounds.size.length() > 0.001:
+                combined = child_bounds if combined.size.length() <= 0.001 else combined.merge(child_bounds)
+    return combined
 
 func _build_enterable_building() -> void:
     _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
