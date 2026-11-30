@@ -61,11 +61,11 @@ for x in (-.72, .72):
 write("street_bench", parts)
 
 # Lidded municipal waste bin, 0.56 x 0.88 x 0.56 m.
-parts = [box((.48, .72, .48), (0, .43, 0), PAINT),
-         box((.56, .09, .56), (0, .84, 0), STEEL),
-         box((.32, .12, .025), (0, .62, .247), RUBBER)]
+parts = [box((.48, .72, .48), (0, .36, 0), PAINT),
+         box((.56, .09, .56), (0, .77, 0), STEEL),
+         box((.32, .12, .025), (0, .55, .247), RUBBER)]
 for x in (-.17, .17):
-    parts.append(box((.025, .5, .025), (x, .43, .25), STEEL))
+    parts.append(box((.025, .5, .025), (x, .36, .25), STEEL))
 write("street_bin", parts)
 
 # Five-metre street light with arm and enclosed luminaire.
