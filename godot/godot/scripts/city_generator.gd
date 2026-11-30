@@ -6,6 +6,12 @@ extends Node3D
 @export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
 @export_range(4, 16, 1) var radial_roads: int = 8
 @export var seed_value: int = 73421
+@export_range(120.0, 3600.0, 30.0) var full_day_seconds: float = 900.0
+@export_range(0.0, 1.0, 0.01) var starting_day_phase: float = 0.32
+
+var day_phase: float = 0.0
+var sun_light: DirectionalLight3D
+var world_environment: WorldEnvironment
 
 var rng := RandomNumberGenerator.new()
 var ground_mat := StandardMaterial3D.new()
@@ -18,6 +24,7 @@ var tree_mat := StandardMaterial3D.new()
 
 func _ready() -> void:
     rng.seed = seed_value
+    day_phase = starting_day_phase
     _setup_materials()
     _build_ground()
     _build_ring_roads()
@@ -25,6 +32,10 @@ func _ready() -> void:
     _build_district_blocks()
     _build_central_plaza()
     _build_lighting()
+
+func _process(delta: float) -> void:
+    day_phase = fposmod(day_phase + delta / full_day_seconds, 1.0)
+    _update_day_night()
 
 func _setup_materials() -> void:
     ground_mat.albedo_color = Color(0.16, 0.20, 0.17)
@@ -193,17 +204,34 @@ func _build_central_plaza() -> void:
         _build_park(Vector3(cos(angle) * 16.0, 0.0, sin(angle) * 16.0), 2)
 
 func _build_lighting() -> void:
-    var sun := DirectionalLight3D.new()
-    sun.rotation_degrees = Vector3(-48, -32, 0)
-    sun.light_energy = 1.15
-    sun.shadow_enabled = true
-    add_child(sun)
+    sun_light = DirectionalLight3D.new()
+    sun_light.rotation_degrees = Vector3(-48, -32, 0)
+    sun_light.shadow_enabled = true
+    sun_light.directional_shadow_max_distance = 85.0
+    add_child(sun_light)
     var env := Environment.new()
-    env.background_mode = Environment.BG_SKY
-    env.sky = Sky.new()
+    env.background_mode = Environment.BG_COLOR
+    env.background_color = Color(0.42, 0.57, 0.72)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.55, 0.62, 0.72)
     env.ambient_light_energy = 0.55
-    var world := WorldEnvironment.new()
-    world.environment = env
-    add_child(world)
+    world_environment = WorldEnvironment.new()
+    world_environment.environment = env
+    add_child(world_environment)
+    _update_day_night()
+
+func _update_day_night() -> void:
+    if sun_light == null or world_environment == null:
+        return
+    var solar_angle := day_phase * TAU - PI * 0.5
+    var daylight := clampf((sin(solar_angle) + 0.12) / 0.82, 0.0, 1.0)
+    var warm_factor := 1.0 - clampf(abs(sin(solar_angle)) * 2.5, 0.0, 1.0)
+    sun_light.rotation_degrees = Vector3(-sin(solar_angle) * 78.0, -32.0, 0.0)
+    sun_light.light_energy = lerpf(0.035, 1.15, daylight)
+    sun_light.light_color = Color(1.0, 0.72, 0.52).lerp(Color(1.0, 0.96, 0.88), daylight)
+    var env: Environment = world_environment.environment
+    env.ambient_light_energy = lerpf(0.12, 0.62, daylight)
+    env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
+    env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.42, 0.57, 0.72), daylight)
+    if warm_factor > 0.0:
+        env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
