@@ -87,6 +87,28 @@ jobs:
       - name: Run building interaction and collision tests
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
 
+      - name: Install virtual display and software OpenGL
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb libgl1-mesa-dri
+
+      - name: Capture actual rendered game world
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --path "$PROJECT_DIR" --script res://tests/capture_world.gd
+          test -s build/SkyboundExplorer-World.png
+          file build/SkyboundExplorer-World.png
+
+      - name: Upload real gameplay screenshot
+        uses: actions/upload-artifact@v4
+        with:
+          name: SkyboundExplorer-World-Screenshot
+          path: build/SkyboundExplorer-World.png
+          if-no-files-found: error
+          retention-days: 14
+
       - name: Export Android APK
         run: |
           mkdir -p build
