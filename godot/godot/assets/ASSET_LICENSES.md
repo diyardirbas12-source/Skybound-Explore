@@ -21,3 +21,12 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - Format and reported size: GLB, approximately 5.5 MB; 36,504 triangles, 16 textures up to 2K.
 - The model is described by its source as a realistic mid-rise office / tenant building.
 - Download URL is pinned to the asset's immutable file identifier in the CI workflow.
+
+## MakeHuman / CharacterCreator rigged human assets
+- Integrated runtime exports downloaded by CI from the pinned CharacterCreator revision:
+  `https://github.com/kblood/CharacterCreator/tree/852e48f316b90a0937234886630e4fb4cdfd1f78/output`
+- Files: `human_base_anim.glb` (base human, face parts and baked animation clips), `hair_short02.glb`, `clothing_tshirt.glb`, `clothing_jeans.glb`, and `clothing_shoes.glb`.
+- The CharacterCreator project documents the MakeHuman core body, rig, skin, eyes, brows, lashes, teeth, tongue, hair and listed system clothing assets as CC0 1.0; generated exports are identified by the project as CC0. Third-party/community assets are excluded from this integration.
+- CharacterCreator generator code is GPL-3.0-or-later and MakeHuman source code is AGPL; neither generator code nor Blender add-ons are shipped in this game. Only exported runtime GLB assets are downloaded.
+- The upstream CharacterCreator project notes that Godot import has not been verified by its maintainers. This project therefore validates the imported GLBs, skeleton, animation clips and attached skinned meshes in its own Godot CI before packaging.
+- The source project describes the clothing catalogue as prototype quality; the chosen outfit is a starter outfit, not a claim of fully simulated cloth.
