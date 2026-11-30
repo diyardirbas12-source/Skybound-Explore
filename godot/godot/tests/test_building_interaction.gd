@@ -222,8 +222,12 @@ func _run_tests() -> void:
             door + Vector3(0.0, 1.5, 3.0)
         )
         exterior_query.exclude = [player.get_rid()]
-        if not space.intersect_ray(exterior_query).is_empty():
-            _fail("Exterior doorway is obstructed for building index %d." % index)
+        var exterior_hit: Dictionary = space.intersect_ray(exterior_query)
+        if not exterior_hit.is_empty():
+            var hit_collider: Object = exterior_hit.get("collider")
+            var hit_name := str(hit_collider.name) if hit_collider is Node else str(hit_collider)
+            var hit_position: Vector3 = exterior_hit.get("position", Vector3.ZERO)
+            _fail("Exterior doorway is obstructed for building index %d by %s at %s." % [index, hit_name, hit_position])
             return
 
         # The inside doorway is open; a nearby side wall must still collide.
