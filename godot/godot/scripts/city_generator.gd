@@ -140,7 +140,7 @@ func _build_radial_roads() -> void:
     for ray in range(radial_roads):
         var angle := TAU * float(ray) / radial_roads
         var basis := Basis(Vector3.UP, -angle)
-        var center := Vector3(cos(angle) * city_radius * 0.5, 0.0, sin(angle) * city_radius * 0.5)
+        var center := Vector3.ZERO
         roads.set_instance_transform(road_index, Transform3D(basis, center))
         road_index += 1
         for side in [-1.0, 1.0]:
