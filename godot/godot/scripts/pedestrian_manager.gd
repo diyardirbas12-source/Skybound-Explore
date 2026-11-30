@@ -187,7 +187,7 @@ func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
 func set_crowd_limit(target_count: int) -> void:
     var safe_count := clampi(target_count, 4, 24)
     while pedestrians.size() > safe_count:
-        var person := pedestrians.pop_back()
+        var person: Node3D = pedestrians.pop_back()
         if is_instance_valid(person):
             person.queue_free()
         destinations.pop_back()
