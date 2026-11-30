@@ -64,3 +64,10 @@
 - لم تتم إضافة شخصية GLB بشرية نهائية إلى المستودع حتى الآن.
 - المدينة الحالية blockout إجرائي وليست مجموعة مبانٍ فوتورياليستية.
 - يجب تحديث هذا القسم فقط بعد إضافة الملفات فعلياً وفحص تراخيصها وتشغيلها.
+
+
+## نماذج GLB المضافة فعلياً عبر مسار البناء
+- Kenney City Kit Suburban: building-type-a.glb, building-type-b.glb, building-type-c.glb.
+- مصدر النسخ المثبت: https://github.com/petroulacl/fps-buildings-env-kit/tree/1dd8e932402deb82422920df2e7fd079391e55d3/buildings/kenney-city-kit-suburban/Models/GLB%20format
+- يتم تنزيلها في GitHub Actions إلى `assets/kenney_city_kit/` قبل استيراد Godot وتصدير Android.
+- الطراز بصري مبسط منخفض التفاصيل؛ لا يُسوّق على أنه photorealistic.
