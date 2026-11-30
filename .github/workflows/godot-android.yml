@@ -64,14 +64,16 @@ jobs:
         run: |
           set -euo pipefail
           CHARACTER_DIR="godot/godot/assets/character"
-          # The upstream MakeHuman exports require KHR_mesh_quantization.
-          # Dequantize to standard float vertex attributes before Godot import.
+          # Godot's importer is sensitive to sparse accessor buffer views.
+          # Convert quantized attributes and serialize sparse accessors as dense arrays.
+          npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/cli
           for MODEL in human_base_anim hair_short02 clothing_tshirt clothing_jeans clothing_shoes; do
             INPUT="$CHARACTER_DIR/$MODEL.glb"
             OUTPUT="$CHARACTER_DIR/$MODEL.godot.glb"
-            npx --yes @gltf-transform/cli dequantize "$INPUT" "$OUTPUT"
-            test -s "$OUTPUT"
-            mv "$OUTPUT" "$INPUT"
+            npx gltf-transform dequantize "$INPUT" "$OUTPUT"
+            node .github/scripts/densify_glb.mjs "$OUTPUT" "$INPUT"
+            rm "$OUTPUT"
+            test -s "$INPUT"
           done
 
       - name: Set up Java
