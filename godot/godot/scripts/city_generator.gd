@@ -307,15 +307,25 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
                 office.name = "CC0_GLTF_Building"
                 office.scale = Vector3(0.7, 0.6, 0.7)
                 office_body.add_child(office)
-                var office_bounds := _get_local_mesh_bounds(office)
-                var collision_size := Vector3(maxf(office_bounds.size.x, 4.0), maxf(office_bounds.size.y, 5.0), maxf(office_bounds.size.z, 4.0))
-                office.position.y = TERRAIN_TOP_Y - office_bounds.position.y
+                # Ground against the final world-space mesh bounds, not an assumed GLB
+                # origin. Imported models may contain nested transforms and an offset pivot.
+                office.force_update_transform()
+                office_body.force_update_transform()
+                var office_world_bounds := _get_world_mesh_bounds(office)
+                if office_world_bounds.size.length() > 0.01:
+                    office.position.y += TERRAIN_TOP_Y - office_world_bounds.position.y
+                    office.force_update_transform()
+                    office_body.force_update_transform()
+                    office_world_bounds = _get_world_mesh_bounds(office)
+                var collision_size := Vector3(maxf(office_world_bounds.size.x, 4.0), maxf(office_world_bounds.size.y, 5.0), maxf(office_world_bounds.size.z, 4.0))
                 var collision := CollisionShape3D.new()
                 var collision_shape := BoxShape3D.new()
                 collision_shape.size = collision_size
                 collision.shape = collision_shape
                 collision.position.y = collision_size.y * 0.5 + TERRAIN_TOP_Y
                 office_body.add_child(collision)
+                if absf(office_world_bounds.position.y - TERRAIN_TOP_Y) > 0.035:
+                    push_error("GLB building failed world-space grounding: %s" % office_world_bounds.position.y)
                 return
 
     var palettes := [
