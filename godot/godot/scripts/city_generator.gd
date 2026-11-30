@@ -114,6 +114,31 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     var height := rng.randf_range(15.0, 29.0) if district == 0 else (rng.randf_range(8.0, 18.0) if district == 1 else rng.randf_range(5.0, 11.0))
     var width := rng.randf_range(9.0, 13.0)
     var depth := rng.randf_range(9.0, 15.0)
+    var model_paths := [
+        "res://assets/kenney_city_kit/building-type-a.glb",
+        "res://assets/kenney_city_kit/building-type-b.glb",
+        "res://assets/kenney_city_kit/building-type-c.glb"
+    ]
+    var model_path: String = model_paths[rng.randi_range(0, model_paths.size() - 1)]
+    var packed_model := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
+    if packed_model != null:
+        var building_body := StaticBody3D.new()
+        building_body.position = pos + Vector3(0.0, height * 0.5, 0.0)
+        building_body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
+        var model_instance := packed_model.instantiate() as Node3D
+        if model_instance != null:
+            model_instance.name = "CC0_GLTF_Building"
+            building_body.add_child(model_instance)
+            var collision := CollisionShape3D.new()
+            var collision_shape := BoxShape3D.new()
+            collision_shape.size = Vector3(width, height, depth)
+            collision.shape = collision_shape
+            building_body.add_child(collision)
+            add_child(building_body)
+            return
+        packed_model = null
+
+    # Procedural fallback remains available if an asset is missing or fails to import.
     var palettes := [
         [Color(0.52, 0.47, 0.39), Color(0.43, 0.46, 0.46), Color(0.61, 0.56, 0.47)],
         [Color(0.68, 0.61, 0.49), Color(0.48, 0.51, 0.49), Color(0.57, 0.53, 0.47)],
@@ -238,15 +263,18 @@ func _update_day_night() -> void:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
 
 func _build_enterable_building() -> void:
-    # First authored landmark reserved inside the innermost ring.
-    var origin := Vector3(30.0, 0.0, -36.0)
+    _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
+    _build_landmark(Vector3(-55.45, 0.0, 42.84), "MARKET HALL")
+    _build_landmark(Vector3(-9.14, 0.0, -69.4), "COMMUNITY HOUSE")
+
+func _build_landmark(origin: Vector3, label_text: String) -> void:
     var wall_mat := StandardMaterial3D.new()
     wall_mat.albedo_color = Color(0.66, 0.58, 0.46)
     wall_mat.roughness = 0.88
     var door_mat := StandardMaterial3D.new()
     door_mat.albedo_color = Color(0.22, 0.13, 0.08)
     var building := Node3D.new()
-    building.name = "CivicHouse_Enterable"
+    building.name = label_text.replace(" ", "") + "_Enterable"
     building.position = origin
     add_child(building)
     _box(building, Vector3(1.0, 7.0, 12.0), Vector3(-6.5, 3.5, 0.0), wall_mat, true)
@@ -255,12 +283,14 @@ func _build_enterable_building() -> void:
     _box(building, Vector3(14.0, 0.55, 12.0), Vector3(0.0, 7.0, 0.0), wall_mat, true)
     _box(building, Vector3(4.0, 1.1, 1.0), Vector3(0.0, 6.45, -5.5), wall_mat, true)
     _box(building, Vector3(14.0, 0.3, 12.0), Vector3(0.0, 0.15, 0.0), sidewalk_mat, true)
-    _box(building, Vector3(2.4, 4.8, 0.22), Vector3(0.0, 2.4, -5.82), door_mat)
+    # Door leaf is visibly swung open and has no collision.
+    var door_leaf := _box(building, Vector3(2.4, 4.8, 0.22), Vector3(1.25, 2.4, -5.82), door_mat)
+    door_leaf.rotation.y = PI * 0.5
     _box(building, Vector3(3.2, 0.22, 0.35), Vector3(0.0, 4.95, -5.82), trim_mat)
     _box(building, Vector3(0.22, 5.0, 0.35), Vector3(-1.5, 2.5, -5.82), trim_mat)
     _box(building, Vector3(0.22, 5.0, 0.35), Vector3(1.5, 2.5, -5.82), trim_mat)
     var sign := Label3D.new()
-    sign.text = "CIVIC HOUSE  •  E TO ENTER"
+    sign.text = label_text + "  •  E TO ENTER"
     sign.position = Vector3(0.0, 5.55, -6.15)
     sign.font_size = 40
     sign.pixel_size = 0.008
