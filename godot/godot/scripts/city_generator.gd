@@ -16,6 +16,7 @@ var rng := RandomNumberGenerator.new()
 var ground_mat := StandardMaterial3D.new()
 var road_mat := StandardMaterial3D.new()
 var sidewalk_mat := StandardMaterial3D.new()
+var paving_mat := StandardMaterial3D.new()
 var park_mat := StandardMaterial3D.new()
 var window_mat := StandardMaterial3D.new()
 var trim_mat := StandardMaterial3D.new()
@@ -73,10 +74,12 @@ func _setup_materials() -> void:
     road_mat.albedo_color = Color(0.115, 0.125, 0.14)
     road_mat.roughness = 0.96
     road_mat.metallic = 0.0
-    sidewalk_mat.albedo_color = Color(0.72, 0.70, 0.64)
-    sidewalk_mat.albedo_texture = facade_noise_texture
-    sidewalk_mat.roughness_texture = facade_noise_texture
-    sidewalk_mat.uv1_scale = Vector3(2.5, 2.5, 2.5)
+    # Keep pedestrian paving legible at street level: noisy facade UVs on broad
+    # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
+    sidewalk_mat.albedo_color = Color(0.57, 0.56, 0.52)
+    sidewalk_mat.roughness = 0.94
+    paving_mat.albedo_color = Color(0.67, 0.64, 0.57)
+    paving_mat.roughness = 0.96
     park_mat.albedo_color = Color(0.13, 0.29, 0.16)
     window_mat.albedo_color = Color(0.16, 0.25, 0.29)
     window_mat.metallic = 0.18
@@ -483,10 +486,10 @@ func _build_central_plaza() -> void:
     _park_mesh(central_lawn, Vector3(0.0, -0.08, 0.0), park_mat, "PlazaCentralLawn")
     var crossing := BoxMesh.new()
     crossing.size = Vector3(1.7, 0.10, 43.0)
-    _park_mesh(crossing, Vector3(0.0, -0.065, 0.0), trim_mat, "PlazaNorthSouthWalk")
+    _park_mesh(crossing, Vector3(0.0, -0.065, 0.0), paving_mat, "PlazaNorthSouthWalk")
     var crossing_two := BoxMesh.new()
     crossing_two.size = Vector3(43.0, 0.10, 1.7)
-    _park_mesh(crossing_two, Vector3(0.0, -0.062, 0.0), trim_mat, "PlazaEastWestWalk")
+    _park_mesh(crossing_two, Vector3(0.0, -0.062, 0.0), paving_mat, "PlazaEastWestWalk")
     # Four small gardens leave clear routes between the square and its entrances.
     for angle_index in range(4):
         var angle := TAU * float(angle_index) / 4.0 + PI * 0.25
