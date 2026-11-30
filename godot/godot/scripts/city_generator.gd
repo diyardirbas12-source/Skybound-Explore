@@ -289,79 +289,223 @@ func _build_district_blocks() -> void:
 
 func _build_building(pos: Vector3, district: int, angle: float) -> void:
     var height := rng.randf_range(15.0, 29.0) if district == 0 else (rng.randf_range(8.0, 18.0) if district == 1 else rng.randf_range(5.0, 11.0))
-    var width := rng.randf_range(9.0, 13.0)
-    var depth := rng.randf_range(9.0, 15.0)
-    var model_paths := [
-        "res://assets/kenney_city_kit/building-type-a.glb",
-        "res://assets/kenney_city_kit/building-type-b.glb",
-        "res://assets/kenney_city_kit/building-type-c.glb"
-    ]
-    var model_path: String
-    if district == 0 and rng.randf() < 0.38:
-        model_path = "res://assets/town_midrise_office.glb"
-    else:
-        model_path = model_paths[rng.randi_range(0, model_paths.size() - 1)]
-    var packed_model: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
-    if packed_model != null:
-        var building_body := StaticBody3D.new()
-        building_body.position = pos
-        building_body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
-        add_child(building_body)
-        var model_instance := packed_model.instantiate() as Node3D
-        if model_instance != null:
-            model_instance.name = "CC0_GLTF_Building"
-            if model_path.ends_with("town_midrise_office.glb"):
-                model_instance.scale = Vector3(0.7, 0.6, 0.7)
-            else:
-                model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
-            building_body.add_child(model_instance)
+    var width := rng.randf_range(10.0, 14.0)
+    var depth := rng.randf_range(10.0, 16.0)
 
-            # Measure mesh geometry in the imported instance's parent space.
-            # This avoids stale global transforms while the procedural city is being built.
-            var model_bounds := _get_local_mesh_bounds(model_instance)
-            var collision_size := Vector3(width, height, depth)
-            if model_bounds.size.length() > 0.01:
-                model_instance.position.y = TERRAIN_TOP_Y - model_bounds.position.y
-                model_bounds = _get_local_mesh_bounds(model_instance)
-                collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
-            var collision := CollisionShape3D.new()
-            var collision_shape := BoxShape3D.new()
-            collision_shape.size = collision_size
-            collision.shape = collision_shape
-            collision.position.y = collision_size.y * 0.5 + TERRAIN_TOP_Y
-            building_body.add_child(collision)
-            return
-        packed_model = null
+    # Keep a small number of authored CC0 office landmarks for silhouette variety.
+    # Most blocks use the detailed modular architecture below instead of repeated low-poly kits.
+    if district == 0 and rng.randf() < 0.16:
+        var office_path := "res://assets/town_midrise_office.glb"
+        var office_scene := load(office_path) as PackedScene if ResourceLoader.exists(office_path) else null
+        if office_scene != null:
+            var office_body := StaticBody3D.new()
+            office_body.position = pos
+            office_body.rotation.y = angle
+            add_child(office_body)
+            var office := office_scene.instantiate() as Node3D
+            if office != null:
+                office.name = "CC0_GLTF_Building"
+                office.scale = Vector3(0.7, 0.6, 0.7)
+                office_body.add_child(office)
+                var office_bounds := _get_local_mesh_bounds(office)
+                var collision_size := Vector3(maxf(office_bounds.size.x, 4.0), maxf(office_bounds.size.y, 5.0), maxf(office_bounds.size.z, 4.0))
+                office.position.y = TERRAIN_TOP_Y - office_bounds.position.y
+                var collision := CollisionShape3D.new()
+                var collision_shape := BoxShape3D.new()
+                collision_shape.size = collision_size
+                collision.shape = collision_shape
+                collision.position.y = collision_size.y * 0.5 + TERRAIN_TOP_Y
+                office_body.add_child(collision)
+                return
 
-    # Procedural fallback remains available if an asset is missing or fails to import.
     var palettes := [
-        [Color(0.52, 0.47, 0.39), Color(0.43, 0.46, 0.46), Color(0.61, 0.56, 0.47)],
-        [Color(0.68, 0.61, 0.49), Color(0.48, 0.51, 0.49), Color(0.57, 0.53, 0.47)],
-        [Color(0.72, 0.66, 0.55), Color(0.58, 0.54, 0.47), Color(0.48, 0.49, 0.46)]
+        [Color(0.40, 0.43, 0.44), Color(0.48, 0.47, 0.43), Color(0.34, 0.39, 0.42)],
+        [Color(0.66, 0.59, 0.48), Color(0.49, 0.52, 0.51), Color(0.58, 0.55, 0.49)],
+        [Color(0.72, 0.66, 0.55), Color(0.61, 0.57, 0.50), Color(0.49, 0.51, 0.49)]
     ]
     var facade := StandardMaterial3D.new()
     facade.albedo_color = palettes[district][rng.randi_range(0, 2)]
     facade.albedo_texture = facade_noise_texture
     facade.roughness_texture = facade_noise_texture
-    facade.uv1_scale = Vector3(2.0, 2.0, 2.0)
-    facade.roughness = 0.86
-    var body := StaticBody3D.new()
-    body.position = pos + Vector3(0, height * 0.5 + TERRAIN_TOP_Y, 0)
-    body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
+    facade.uv1_scale = Vector3(2.4, 2.4, 2.4)
+    facade.roughness = 0.88
+
+    var building := StaticBody3D.new()
+    building.name = "DetailedProceduralBuilding"
+    building.position = pos + Vector3(0.0, height * 0.5 + TERRAIN_TOP_Y, 0.0)
+    building.rotation.y = angle + rng.randf_range(-0.035, 0.035)
     var shell := MeshInstance3D.new()
     var shell_mesh := BoxMesh.new()
     shell_mesh.size = Vector3(width, height, depth)
     shell.mesh = shell_mesh
     shell.material_override = facade
-    body.add_child(shell)
+    building.add_child(shell)
     var collision := CollisionShape3D.new()
     var collision_shape := BoxShape3D.new()
     collision_shape.size = Vector3(width, height, depth)
     collision.shape = collision_shape
-    body.add_child(collision)
-    add_child(body)
-    _add_facade_windows(body, width, height, depth)
-    _add_roof_details(body, width, height, depth)
+    building.add_child(collision)
+    add_child(building)
+    _add_facade_windows(building, width, height, depth)
+    _add_facade_architecture(building, width, height, depth, district)
+    _add_roof_details(building, width, height, depth)
+
+
+func _add_facade_architecture(parent: Node3D, width: float, height: float, depth: float, district: int) -> void:
+    var floor_count := maxi(2, int(height / 3.1))
+    var concrete := StandardMaterial3D.new()
+    concrete.albedo_color = Color(0.49, 0.51, 0.50)
+    concrete.roughness = 0.84
+    var dark_metal := StandardMaterial3D.new()
+    dark_metal.albedo_color = Color(0.105, 0.14, 0.16)
+    dark_metal.metallic = 0.62
+    dark_metal.roughness = 0.38
+
+    # Continuous slab edges, corner pilasters and deep window reveals break up flat box silhouettes.
+    for floor_index in range(floor_count):
+        var y := -height * 0.5 + float(floor_index + 1) * (height / float(floor_count))
+        for side in [-1.0, 1.0]:
+            var band := MeshInstance3D.new()
+            var band_mesh := BoxMesh.new()
+            band_mesh.size = Vector3(width + 0.24, 0.13, 0.16)
+            band.mesh = band_mesh
+            band.position = Vector3(0.0, y, side * (depth * 0.5 + 0.035))
+            band.material_override = concrete
+            parent.add_child(band)
+            var side_band := MeshInstance3D.new()
+            var side_mesh := BoxMesh.new()
+            side_mesh.size = Vector3(0.16, 0.13, depth + 0.24)
+            side_band.mesh = side_mesh
+            side_band.position = Vector3(side * (width * 0.5 + 0.035), y, 0.0)
+            side_band.material_override = concrete
+            parent.add_child(side_band)
+
+    for x_side in [-1.0, 1.0]:
+        for z_side in [-1.0, 1.0]:
+            var pilaster := MeshInstance3D.new()
+            var pilaster_mesh := BoxMesh.new()
+            pilaster_mesh.size = Vector3(0.22, height, 0.22)
+            pilaster.mesh = pilaster_mesh
+            pilaster.position = Vector3(x_side * (width * 0.5 - 0.08), 0.0, z_side * (depth * 0.5 - 0.08))
+            pilaster.material_override = dark_metal
+            parent.add_child(pilaster)
+
+    # Ground-floor shopfront glazing and a projecting entrance canopy.
+    var shop_glass := MeshInstance3D.new()
+    var shop_mesh := BoxMesh.new()
+    shop_mesh.size = Vector3(width * 0.72, 2.35, 0.08)
+    shop_glass.mesh = shop_mesh
+    shop_glass.position = Vector3(0.0, -height * 0.5 + 1.55, depth * 0.5 + 0.07)
+    shop_glass.material_override = window_mat
+    parent.add_child(shop_glass)
+    var canopy := MeshInstance3D.new()
+    var canopy_mesh := BoxMesh.new()
+    canopy_mesh.size = Vector3(width * 0.78, 0.16, 1.05)
+    canopy.mesh = canopy_mesh
+    canopy.position = Vector3(0.0, -height * 0.5 + 2.85, depth * 0.5 + 0.48)
+    canopy.material_override = dark_metal
+    parent.add_child(canopy)
+
+    # Recessed balcony rails on selected residential floors.
+    if district > 0:
+        var balcony_count := maxi(1, int(width / 3.0))
+        for floor_index in range(1, floor_count, 2):
+            var y := -height * 0.5 + float(floor_index) * (height / float(floor_count)) + 0.48
+            for balcony_index in range(balcony_count):
+                var x := (float(balcony_index) - float(balcony_count - 1) * 0.5) * (width / float(balcony_count))
+                var slab := MeshInstance3D.new()
+                var slab_mesh := BoxMesh.new()
+                slab_mesh.size = Vector3(width / float(balcony_count) * 0.78, 0.10, 0.62)
+                slab.mesh = slab_mesh
+                slab.position = Vector3(x, y, depth * 0.5 + 0.30)
+                slab.material_override = concrete
+                parent.add_child(slab)
+                var rail := MeshInstance3D.new()
+                var rail_mesh := BoxMesh.new()
+                rail_mesh.size = Vector3(width / float(balcony_count) * 0.76, 0.055, 0.055)
+                rail.mesh = rail_mesh
+                rail.position = Vector3(x, y + 0.52, depth * 0.5 + 0.58)
+                rail.material_override = dark_metal
+                parent.add_child(rail)
+
+
+func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
+    var root_node := Node3D.new()
+    root_node.name = "NaturalBroadleafTree"
+    root_node.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+    root_node.scale = Vector3.ONE * tree_scale
+    add_child(root_node)
+
+    var bark := StandardMaterial3D.new()
+    bark.albedo_color = Color(0.22, 0.145, 0.085) if variant % 2 == 0 else Color(0.29, 0.19, 0.11)
+    bark.roughness = 0.96
+    var trunk := MeshInstance3D.new()
+    var trunk_mesh := CylinderMesh.new()
+    trunk_mesh.top_radius = 0.105
+    trunk_mesh.bottom_radius = 0.28
+    trunk_mesh.height = 3.8
+    trunk_mesh.radial_segments = 9
+    trunk.mesh = trunk_mesh
+    trunk.position.y = 1.9
+    trunk.material_override = bark
+    root_node.add_child(trunk)
+
+    # Four angled limbs create a visible branching silhouette before the canopy begins.
+    for branch_index in range(4):
+        var branch_angle := TAU * float(branch_index) / 4.0 + float(variant) * 0.47
+        var start := Vector3(0.0, 2.15 + float(branch_index % 2) * 0.35, 0.0)
+        var end := Vector3(cos(branch_angle) * 1.15, 3.75 + float(branch_index % 2) * 0.2, sin(branch_angle) * 1.15)
+        _add_tree_branch(root_node, start, end, 0.13, bark)
+
+    var leaf := StandardMaterial3D.new()
+    var greens := [Color(0.055, 0.17, 0.075), Color(0.09, 0.22, 0.095), Color(0.13, 0.27, 0.105), Color(0.17, 0.30, 0.12)]
+    leaf.albedo_color = greens[posmod(variant, greens.size())]
+    leaf.roughness = 0.98
+    var canopy_mesh := SphereMesh.new()
+    canopy_mesh.radius = 0.78
+    canopy_mesh.height = 1.45
+    canopy_mesh.radial_segments = 10
+    canopy_mesh.rings = 6
+    var canopy := MultiMesh.new()
+    canopy.transform_format = MultiMesh.TRANSFORM_3D
+    canopy.mesh = canopy_mesh
+    canopy.instance_count = 13
+    var canopy_offsets := [
+        Vector3(0.0, 4.35, 0.0),
+        Vector3(-0.95, 4.05, -0.35), Vector3(0.92, 4.12, -0.38),
+        Vector3(-0.78, 4.0, 0.82), Vector3(0.84, 4.08, 0.78),
+        Vector3(-0.12, 4.85, -0.68), Vector3(0.42, 4.9, 0.62),
+        Vector3(-1.32, 4.48, 0.32), Vector3(1.28, 4.5, 0.22),
+        Vector3(-0.35, 5.38, 0.08), Vector3(0.52, 5.32, -0.16),
+        Vector3(0.02, 3.72, -0.05), Vector3(0.05, 4.25, 1.28)
+    ]
+    for leaf_index in range(canopy_offsets.size()):
+        var scale_x := rng.randf_range(0.78, 1.18)
+        var scale_y := rng.randf_range(0.82, 1.22)
+        var scale_z := rng.randf_range(0.78, 1.16)
+        var rotation := Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale_x, scale_y, scale_z))
+        canopy.set_instance_transform(leaf_index, Transform3D(rotation, canopy_offsets[leaf_index]))
+    var canopy_instance := MultiMeshInstance3D.new()
+    canopy_instance.name = "IrregularLeafClusters"
+    canopy_instance.multimesh = canopy
+    canopy_instance.material_override = leaf
+    root_node.add_child(canopy_instance)
+
+
+func _add_tree_branch(parent: Node3D, start: Vector3, finish: Vector3, radius: float, material: Material) -> void:
+    var direction := finish - start
+    var branch := MeshInstance3D.new()
+    var branch_mesh := CylinderMesh.new()
+    branch_mesh.top_radius = radius * 0.52
+    branch_mesh.bottom_radius = radius
+    branch_mesh.height = direction.length()
+    branch_mesh.radial_segments = 7
+    branch.mesh = branch_mesh
+    branch.position = (start + finish) * 0.5
+    branch.quaternion = Quaternion(Vector3.UP, direction.normalized())
+    branch.material_override = material
+    parent.add_child(branch)
+
 
 func _add_facade_windows(parent: Node3D, width: float, height: float, depth: float) -> void:
     var rows := maxi(1, int(height / 3.2))
@@ -430,7 +574,7 @@ func _build_park(pos: Vector3, district: int) -> void:
     var path_z := BoxMesh.new()
     path_z.size = Vector3(park_size.x - 0.6, 0.10, 1.35)
     _park_mesh(path_z, pos + Vector3(0.0, -0.072, 0.0), path_material)
-    # Four varied trees with visible trunks and layered crowns rather than single spheres.
+    # Varied broadleaf trees: tapered trunks, visible limbs and irregular clustered foliage.
     var tree_positions := [
         Vector3(-park_size.x * 0.34, 0.0, -park_size.y * 0.34),
         Vector3(park_size.x * 0.34, 0.0, -park_size.y * 0.34),
@@ -438,23 +582,7 @@ func _build_park(pos: Vector3, district: int) -> void:
         Vector3(park_size.x * 0.34, 0.0, park_size.y * 0.34)
     ]
     for tree_index in range(tree_positions.size()):
-        var tree_pos: Vector3 = pos + tree_positions[tree_index]
-        var trunk := CylinderMesh.new()
-        trunk.top_radius = 0.16
-        trunk.bottom_radius = 0.23
-        trunk.height = 2.7
-        _park_mesh(trunk, tree_pos + Vector3(0.0, 1.35, 0.0), trim_mat, "ParkTreeTrunk")
-        for crown_index in range(3):
-            var crown := SphereMesh.new()
-            crown.radius = 1.05 if crown_index == 0 else 0.78
-            crown.height = crown.radius * 2.0
-            var crown_material := tree_mat if (tree_index + crown_index) % 2 == 0 else foliage_light_mat
-            var crown_offset := Vector3(
-                float(crown_index - 1) * 0.43,
-                2.85 + (0.25 if crown_index == 1 else 0.0),
-                float((crown_index % 2) * 2 - 1) * 0.18
-            )
-            _park_mesh(crown, tree_pos + crown_offset, crown_material, "ParkTreeCanopy")
+        _build_tree(pos + tree_positions[tree_index], rng.randf_range(0.82, 1.16), tree_index + district)
     # Low clipped hedges define the planting beds and frame the walking paths.
     for side in [-1.0, 1.0]:
         for row in [-1.0, 1.0]:
