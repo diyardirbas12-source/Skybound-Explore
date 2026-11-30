@@ -30,6 +30,7 @@ func _ready() -> void:
     _build_ring_roads()
     _build_radial_roads()
     _build_district_blocks()
+    _build_enterable_building()
     _build_central_plaza()
     _build_lighting()
 
@@ -235,3 +236,33 @@ func _update_day_night() -> void:
     env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.42, 0.57, 0.72), daylight)
     if warm_factor > 0.0:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
+
+func _build_enterable_building() -> void:
+    # First authored landmark reserved inside the innermost ring.
+    var origin := Vector3(30.0, 0.0, -36.0)
+    var wall_mat := StandardMaterial3D.new()
+    wall_mat.albedo_color = Color(0.66, 0.58, 0.46)
+    wall_mat.roughness = 0.88
+    var door_mat := StandardMaterial3D.new()
+    door_mat.albedo_color = Color(0.22, 0.13, 0.08)
+    var building := Node3D.new()
+    building.name = "CivicHouse_Enterable"
+    building.position = origin
+    add_child(building)
+    _box(building, Vector3(1.0, 7.0, 12.0), Vector3(-6.5, 3.5, 0.0), wall_mat, true)
+    _box(building, Vector3(1.0, 7.0, 12.0), Vector3(6.5, 3.5, 0.0), wall_mat, true)
+    _box(building, Vector3(12.0, 7.0, 1.0), Vector3(0.0, 3.5, 5.5), wall_mat, true)
+    _box(building, Vector3(14.0, 0.55, 12.0), Vector3(0.0, 7.0, 0.0), wall_mat, true)
+    _box(building, Vector3(4.0, 1.1, 1.0), Vector3(0.0, 6.45, -5.5), wall_mat, true)
+    _box(building, Vector3(14.0, 0.3, 12.0), Vector3(0.0, 0.15, 0.0), sidewalk_mat, true)
+    _box(building, Vector3(2.4, 4.8, 0.22), Vector3(0.0, 2.4, -5.82), door_mat)
+    _box(building, Vector3(3.2, 0.22, 0.35), Vector3(0.0, 4.95, -5.82), trim_mat)
+    _box(building, Vector3(0.22, 5.0, 0.35), Vector3(-1.5, 2.5, -5.82), trim_mat)
+    _box(building, Vector3(0.22, 5.0, 0.35), Vector3(1.5, 2.5, -5.82), trim_mat)
+    var sign := Label3D.new()
+    sign.text = "CIVIC HOUSE  •  E TO ENTER"
+    sign.position = Vector3(0.0, 5.55, -6.15)
+    sign.font_size = 40
+    sign.pixel_size = 0.008
+    sign.modulate = Color(0.95, 0.84, 0.62)
+    building.add_child(sign)
