@@ -1,29 +1,116 @@
 extends CharacterBody3D
 class_name ExplorerPlayer
+## Third-person controller with an optional rigged GLB character.
+## Assign a licensed humanoid PackedScene in character_model_scene.
+## The capsule in main.tscn remains a fallback until a real model is assigned.
 
-@export var walk_speed := 4.8
-@export var run_speed := 7.8
-@export var jump_velocity := 4.5
-@export var mouse_sensitivity := 0.003
+@export_group("Movement")
+@export var walk_speed: float = 4.8
+@export var run_speed: float = 7.8
+@export var jump_velocity: float = 4.5
+@export var acceleration: float = 22.0
+@export var deceleration: float = 28.0
+
+@export_group("Camera")
+@export var mouse_sensitivity: float = 0.003
+@export var touch_sensitivity: float = 0.0054
+@export var min_pitch_degrees: float = -55.0
+@export var max_pitch_degrees: float = 35.0
+
+@export_group("Character model")
+@export var character_model_scene: PackedScene
+@export var model_position_offset: Vector3 = Vector3.ZERO
+@export var model_yaw_offset_degrees: float = 0.0
+@export var idle_animation_name: StringName = &""
+@export var walk_animation_name: StringName = &""
+@export var run_animation_name: StringName = &""
+@export var jump_animation_name: StringName = &""
+
 @onready var pivot: Node3D = $CameraPivot
+@onready var fallback_visual: MeshInstance3D = get_node_or_null("Visual") as MeshInstance3D
 
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
-var look_touch_id := -1
+var character_visual: Node3D
+var animation_player: AnimationPlayer
+var active_animation: StringName = &""
 
 func _ready() -> void:
-    Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    if not OS.has_feature("mobile"):
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    _load_character_model()
+    _discover_animations()
+
+func _load_character_model() -> void:
+    if character_model_scene == null:
+        return
+    var instance := character_model_scene.instantiate()
+    if not instance is Node3D:
+        push_warning("Character model root must be Node3D. Keeping capsule fallback.")
+        instance.queue_free()
+        return
+    character_visual = instance as Node3D
+    character_visual.name = "RiggedCharacter"
+    character_visual.position = model_position_offset
+    character_visual.rotation.y = deg_to_rad(model_yaw_offset_degrees)
+    add_child(character_visual)
+    if fallback_visual != null:
+        fallback_visual.visible = false
+
+func _discover_animations() -> void:
+    if character_visual == null:
+        return
+    animation_player = _find_animation_player(character_visual)
+    if animation_player == null:
+        push_warning("Rigged character has no AnimationPlayer; movement works without clips.")
+        return
+    var names := animation_player.get_animation_list()
+    if idle_animation_name == &"":
+        idle_animation_name = _find_animation_name(names, ["idle", "stand"])
+    if walk_animation_name == &"":
+        walk_animation_name = _find_animation_name(names, ["walk"])
+    if run_animation_name == &"":
+        run_animation_name = _find_animation_name(names, ["run", "sprint"])
+    if jump_animation_name == &"":
+        jump_animation_name = _find_animation_name(names, ["jump", "fall"])
+
+func _find_animation_player(root: Node) -> AnimationPlayer:
+    if root is AnimationPlayer:
+        return root as AnimationPlayer
+    for child in root.get_children():
+        var found := _find_animation_player(child)
+        if found != null:
+            return found
+    return null
+
+func _find_animation_name(names: PackedStringArray, keywords: Array[String]) -> StringName:
+    for keyword in keywords:
+        for animation_name in names:
+            if animation_name.to_lower().contains(keyword):
+                return StringName(animation_name)
+    return &""
+
+func _play_character_animation(animation_name: StringName) -> void:
+    if animation_player == null or animation_name == &"":
+        return
+    if not animation_player.has_animation(animation_name) or active_animation == animation_name:
+        return
+    active_animation = animation_name
+    animation_player.play(animation_name, 0.18)
 
 func _unhandled_input(event: InputEvent) -> void:
-    if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
-        rotate_y(-event.relative.x * mouse_sensitivity)
-        pivot.rotate_x(-event.relative.y * mouse_sensitivity)
-        pivot.rotation.x = clamp(pivot.rotation.x, deg_to_rad(-55), deg_to_rad(35))
+    if event is InputEventMouseButton and event.pressed and not OS.has_feature("mobile"):
+        Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+    elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+        _rotate_camera(event.relative, mouse_sensitivity)
     elif event is InputEventScreenDrag and event.position.x > get_viewport().get_visible_rect().size.x * 0.42:
-        rotate_y(-event.relative.x * mouse_sensitivity * 1.8)
-        pivot.rotate_x(-event.relative.y * mouse_sensitivity * 1.8)
-        pivot.rotation.x = clamp(pivot.rotation.x, deg_to_rad(-55), deg_to_rad(35))
+        _rotate_camera(event.relative, touch_sensitivity)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _rotate_camera(relative: Vector2, sensitivity: float) -> void:
+    rotate_y(-relative.x * sensitivity)
+    pivot.rotate_x(-relative.y * sensitivity)
+    pivot.rotation.x = clampf(pivot.rotation.x, deg_to_rad(min_pitch_degrees), deg_to_rad(max_pitch_degrees))
 
 func _physics_process(delta: float) -> void:
     if not is_on_floor():
@@ -32,12 +119,28 @@ func _physics_process(delta: float) -> void:
         velocity.y = jump_velocity
 
     var input_2d := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
-    var direction := (global_transform.basis * Vector3(input_2d.x, 0, input_2d.y)).normalized()
-    var speed := run_speed if Input.is_action_pressed("sprint") else walk_speed
-    if direction:
-        velocity.x = direction.x * speed
-        velocity.z = direction.z * speed
-    else:
-        velocity.x = move_toward(velocity.x, 0.0, walk_speed * 7.0 * delta)
-        velocity.z = move_toward(velocity.z, 0.0, walk_speed * 7.0 * delta)
+    var direction := (global_transform.basis * Vector3(input_2d.x, 0.0, input_2d.y)).normalized()
+    var moving := input_2d.length() > 0.1
+    var running := Input.is_action_pressed("sprint") and moving
+    var target_speed := run_speed if running else walk_speed
+    var target_velocity := direction * target_speed
+    var rate := acceleration if direction.length_squared() > 0.001 else deceleration
+    velocity.x = move_toward(velocity.x, target_velocity.x, rate * delta)
+    velocity.z = move_toward(velocity.z, target_velocity.z, rate * delta)
+
+    if character_visual != null and direction.length_squared() > 0.01:
+        var target_yaw := atan2(direction.x, direction.z) + deg_to_rad(model_yaw_offset_degrees)
+        character_visual.rotation.y = lerp_angle(character_visual.rotation.y, target_yaw, minf(1.0, 12.0 * delta))
+
     move_and_slide()
+    _update_character_animation(running, moving)
+
+func _update_character_animation(running: bool, moving: bool) -> void:
+    if not is_on_floor():
+        _play_character_animation(jump_animation_name)
+    elif moving and running:
+        _play_character_animation(run_animation_name)
+    elif moving:
+        _play_character_animation(walk_animation_name)
+    else:
+        _play_character_animation(idle_animation_name)
