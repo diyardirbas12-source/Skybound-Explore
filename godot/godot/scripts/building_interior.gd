@@ -1,38 +1,61 @@
 extends Node3D
-## Single enterable interior prototype. Player position is restored on exit.
+## Three separate, traversable interiors with saved exterior return positions.
 
-const EXTERIOR_DOOR := Vector3(30.0, 0.0, -42.0)
-const ENTRY_POINT := Vector3(500.0, 1.05, 499.0)
-const EXIT_POINT := Vector3(500.0, 1.05, 495.4)
+const EXTERIOR_DOORS: Array[Vector3] = [
+    Vector3(64.7, 0.0, -32.8),
+    Vector3(-55.45, 0.0, 36.84),
+    Vector3(-9.14, 0.0, -75.4)
+]
+const INTERIOR_ORIGINS: Array[Vector3] = [
+    Vector3(500.0, 0.0, 500.0),
+    Vector3(500.0, 0.0, 540.0),
+    Vector3(500.0, 0.0, 580.0)
+]
 const INTERACTION_DISTANCE := 4.2
 
 var inside := false
+var current_building_index := -1
 var saved_position := Vector3.ZERO
 var saved_rotation := Vector3.ZERO
 var interior_root: Node3D
 
 func _ready() -> void:
-    _build_room()
+    for index in range(INTERIOR_ORIGINS.size()):
+        _build_room(index)
+
+func get_door_position(index: int) -> Vector3:
+    return EXTERIOR_DOORS[index]
+
+func get_exit_position(index: int) -> Vector3:
+    return INTERIOR_ORIGINS[index] + Vector3(0.0, 1.05, -4.6)
+
+func get_interior_origin(index: int) -> Vector3:
+    return INTERIOR_ORIGINS[index]
+
+func is_inside_building() -> bool:
+    return inside
 
 func try_interact(player: CharacterBody3D) -> bool:
     if not is_instance_valid(player):
         return false
     if inside:
-        if player.global_position.distance_to(EXIT_POINT) <= INTERACTION_DISTANCE:
+        if player.global_position.distance_to(get_exit_position(current_building_index)) <= INTERACTION_DISTANCE:
             _leave(player)
             return true
         return false
-    if player.global_position.distance_to(EXTERIOR_DOOR) <= INTERACTION_DISTANCE:
-        _enter(player)
-        return true
+    for index in range(EXTERIOR_DOORS.size()):
+        if player.global_position.distance_to(EXTERIOR_DOORS[index]) <= INTERACTION_DISTANCE:
+            _enter(player, index)
+            return true
     return false
 
-func _enter(player: CharacterBody3D) -> void:
+func _enter(player: CharacterBody3D, index: int) -> void:
     saved_position = player.global_position
     saved_rotation = player.global_rotation
+    current_building_index = index
     inside = true
     player.velocity = Vector3.ZERO
-    player.global_position = ENTRY_POINT
+    player.global_position = INTERIOR_ORIGINS[index] + Vector3(0.0, 1.05, -1.0)
     player.global_rotation = Vector3.ZERO
 
 func _leave(player: CharacterBody3D) -> void:
@@ -40,15 +63,16 @@ func _leave(player: CharacterBody3D) -> void:
     player.velocity = Vector3.ZERO
     player.global_position = saved_position + Vector3(0.0, 0.05, 0.0)
     player.global_rotation = saved_rotation
+    current_building_index = -1
 
-func _build_room() -> void:
+func _build_room(index: int) -> void:
     interior_root = Node3D.new()
-    interior_root.name = "CivicHouseInterior"
-    interior_root.position = Vector3(500.0, 0.0, 500.0)
+    interior_root.name = ["CivicHouseInterior", "MarketHallInterior", "CommunityHouseInterior"][index]
+    interior_root.position = INTERIOR_ORIGINS[index]
     add_child(interior_root)
 
     var plaster := StandardMaterial3D.new()
-    plaster.albedo_color = Color(0.72, 0.68, 0.58)
+    plaster.albedo_color = [Color(0.72, 0.68, 0.58), Color(0.66, 0.63, 0.55), Color(0.70, 0.66, 0.59)][index]
     plaster.roughness = 0.92
     var floor_mat := StandardMaterial3D.new()
     floor_mat.albedo_color = Color(0.31, 0.27, 0.22)
@@ -62,7 +86,7 @@ func _build_room() -> void:
     metal.roughness = 0.42
 
     _box(Vector3(12.0, 0.3, 11.0), Vector3(0.0, 0.0, 0.0), floor_mat, true)
-    # Front wall is split around the doorway so the exit is physically traversable.
+    # Split front wall creates a physically open exit aperture.
     _box(Vector3(4.2, 5.5, 0.35), Vector3(-3.9, 2.75, -5.35), plaster, true)
     _box(Vector3(4.2, 5.5, 0.35), Vector3(3.9, 2.75, -5.35), plaster, true)
     _box(Vector3(3.6, 0.7, 0.35), Vector3(0.0, 5.15, -5.35), plaster, true)
@@ -70,10 +94,11 @@ func _build_room() -> void:
     _box(Vector3(0.35, 5.5, 11.0), Vector3(5.85, 2.75, 0.0), plaster, true)
     _box(Vector3(12.0, 5.5, 0.35), Vector3(0.0, 2.75, 5.35), plaster, true)
 
-    _box(Vector3(3.6, 1.05, 0.85), Vector3(0.0, 0.68, -2.0), wood)
+    # Interior furnishings are deliberately kept clear of the doorway and player spawn.
+    _box(Vector3(3.6, 1.05, 0.85), Vector3(0.0, 0.68, -1.9), wood)
     _box(Vector3(2.8, 0.38, 0.72), Vector3(-2.2, 0.42, 1.4), wood)
     _box(Vector3(2.8, 0.38, 0.72), Vector3(2.2, 0.42, 1.4), wood)
-    _box(Vector3(1.1, 0.8, 0.8), Vector3(-4.3, 0.55, -3.8), wood)
+    _box(Vector3(1.1, 0.8, 0.8), Vector3(-4.3, 0.55, -3.4), wood)
     _box(Vector3(2.0, 1.2, 0.3), Vector3(0.0, 2.6, -5.05), metal)
 
     var ceiling_light := OmniLight3D.new()
