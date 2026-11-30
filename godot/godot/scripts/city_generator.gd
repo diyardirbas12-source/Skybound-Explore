@@ -195,30 +195,28 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
         var building_body := StaticBody3D.new()
         building_body.position = pos
         building_body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
+        add_child(building_body)
         var model_instance := packed_model.instantiate() as Node3D
         if model_instance != null:
             model_instance.name = "CC0_GLTF_Building"
-            var collision_size := Vector3(width, height, depth)
             if model_path.ends_with("town_midrise_office.glb"):
                 model_instance.scale = Vector3(0.7, 0.6, 0.7)
             else:
                 model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
-            var model_bounds := _get_node_mesh_bounds(model_instance, Transform3D.IDENTITY)
-            if model_bounds.size.length() > 0.01:
-                model_instance.position = Vector3(
-                    -(model_bounds.position.x + model_bounds.size.x * 0.5),
-                    -model_bounds.position.y,
-                    -(model_bounds.position.z + model_bounds.size.z * 0.5)
-                )
-                collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             building_body.add_child(model_instance)
+
+            # Measure imported mesh bounds after the complete parent transform is active.
+            var model_bounds := _get_global_mesh_bounds(model_instance)
+            var collision_size := Vector3(width, height, depth)
+            if model_bounds.size.length() > 0.01:
+                model_instance.position.y += building_body.global_position.y - model_bounds.position.y
+                collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
             collision_shape.size = collision_size
             collision.shape = collision_shape
             collision.position.y = collision_size.y * 0.5
             building_body.add_child(collision)
-            add_child(building_body)
             return
         packed_model = null
 
@@ -354,18 +352,17 @@ func _update_day_night() -> void:
         env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
 
 
-func _get_node_mesh_bounds(node: Node3D, parent_transform: Transform3D) -> AABB:
+func _get_global_mesh_bounds(root_node: Node3D) -> AABB:
     var combined := AABB()
-    var transform := parent_transform * node.transform
-    if node is MeshInstance3D:
-        var mesh_instance := node as MeshInstance3D
-        if mesh_instance.mesh != null:
-            combined = mesh_instance.mesh.get_aabb() * transform
-    for child in node.get_children():
-        if child is Node3D:
-            var child_bounds := _get_node_mesh_bounds(child as Node3D, transform)
-            if child_bounds.size.length() > 0.001:
-                combined = child_bounds if combined.size.length() <= 0.001 else combined.merge(child_bounds)
+    var has_bounds := false
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    for mesh_node in mesh_nodes:
+        var mesh_instance := mesh_node as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        var mesh_bounds := mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
+        combined = mesh_bounds if not has_bounds else combined.merge(mesh_bounds)
+        has_bounds = true
     return combined
 
 func _build_enterable_building() -> void:
