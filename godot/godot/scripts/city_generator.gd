@@ -32,6 +32,7 @@ func _ready() -> void:
     _setup_materials()
     _build_ground()
     _build_ring_roads()
+    _build_ring_sidewalks()
     _build_radial_roads()
     _build_district_blocks()
     _build_enterable_building()
@@ -157,6 +158,46 @@ func _build_ring_roads() -> void:
     marking_instance.multimesh = markings
     marking_instance.material_override = road_line_mat
     add_child(marking_instance)
+
+func _build_ring_sidewalks() -> void:
+    # Continuous pedestrian bands alongside each ring road, aligned to the asphalt.
+    var segments := 128
+    var sidewalk_mesh := BoxMesh.new()
+    sidewalk_mesh.size = Vector3(1.55, 0.18, 2.0 * 42.0 * sin(PI / segments) + 0.48)
+    var sidewalks := MultiMesh.new()
+    sidewalks.transform_format = MultiMesh.TRANSFORM_3D
+    sidewalks.mesh = sidewalk_mesh
+    sidewalks.instance_count = ring_radii.size() * segments * 2
+    var curb_mesh := BoxMesh.new()
+    curb_mesh.size = Vector3(0.16, 0.22, 2.0 * 42.0 * sin(PI / segments) + 0.48)
+    var curbs := MultiMesh.new()
+    curbs.transform_format = MultiMesh.TRANSFORM_3D
+    curbs.mesh = curb_mesh
+    curbs.instance_count = ring_radii.size() * segments * 2
+    var index := 0
+    var curb_index := 0
+    for radius in ring_radii:
+        for i in range(segments):
+            var angle := TAU * (float(i) + 0.5) / segments
+            var basis := Basis(Vector3.UP, -angle)
+            for side in [-1.0, 1.0]:
+                var center := Vector3(cos(angle) * radius, -0.06, sin(angle) * radius)
+                var sidewalk_offset := Vector3(side * 5.35, 0.0, 0.0)
+                sidewalks.set_instance_transform(index, Transform3D(basis, center + basis * sidewalk_offset))
+                index += 1
+                var curb_offset := Vector3(side * 4.62, -0.015, 0.0)
+                curbs.set_instance_transform(curb_index, Transform3D(basis, center + basis * curb_offset))
+                curb_index += 1
+    var sidewalk_instance := MultiMeshInstance3D.new()
+    sidewalk_instance.name = "RingSidewalkNetwork"
+    sidewalk_instance.multimesh = sidewalks
+    sidewalk_instance.material_override = sidewalk_mat
+    add_child(sidewalk_instance)
+    var curb_instance := MultiMeshInstance3D.new()
+    curb_instance.name = "RingRoadCurbs"
+    curb_instance.multimesh = curbs
+    curb_instance.material_override = trim_mat
+    add_child(curb_instance)
 
 func _build_radial_roads() -> void:
     var roads := MultiMesh.new()
@@ -336,20 +377,78 @@ func _add_roof_details(parent: Node3D, width: float, height: float, depth: float
     parapet.material_override = trim_mat
     parent.add_child(parapet)
 
+func _park_mesh(mesh: Mesh, position: Vector3, material: Material, node_name: String = "") -> MeshInstance3D:
+    var instance := MeshInstance3D.new()
+    instance.mesh = mesh
+    instance.position = position
+    instance.material_override = material
+    if not node_name.is_empty():
+        instance.name = node_name
+    add_child(instance)
+    return instance
+
 func _build_park(pos: Vector3, district: int) -> void:
-    var park_size := Vector3(15.0, 0.22, 18.0) if district == 2 else Vector3(11.0, 0.22, 13.0)
-    _box(self, park_size, pos + Vector3(0, 0.06, 0), park_mat)
-    for i in range(3):
-        var local := Vector3(rng.randf_range(-park_size.x * 0.32, park_size.x * 0.32), 0.0, rng.randf_range(-park_size.z * 0.32, park_size.z * 0.32))
-        _box(self, Vector3(0.24, 1.65, 0.24), pos + local + Vector3(0, 0.825, 0), trim_mat)
-        var crown := MeshInstance3D.new()
-        var crown_mesh := SphereMesh.new()
-        crown_mesh.radius = rng.randf_range(0.72, 0.98)
-        crown_mesh.height = crown_mesh.radius * 2.0
-        crown.mesh = crown_mesh
-        crown.position = pos + local + Vector3(0, 2.05, 0)
-        crown.material_override = tree_mat if i % 2 == 0 else foliage_light_mat
-        add_child(crown)
+    var park_size := Vector2(17.0, 20.0) if district == 2 else Vector2(13.0, 15.0)
+    # A thin grass inset sits directly on the terrain; paths and planting beds are flush.
+    var lawn := BoxMesh.new()
+    lawn.size = Vector3(park_size.x, 0.12, park_size.y)
+    _park_mesh(lawn, pos + Vector3(0.0, -0.09, 0.0), park_mat, "ParkLawn")
+    var path_material := StandardMaterial3D.new()
+    path_material.albedo_color = Color(0.62, 0.59, 0.52)
+    path_material.roughness = 0.94
+    var path_x := BoxMesh.new()
+    path_x.size = Vector3(1.35, 0.10, park_size.y - 0.6)
+    _park_mesh(path_x, pos + Vector3(0.0, -0.075, 0.0), path_material)
+    var path_z := BoxMesh.new()
+    path_z.size = Vector3(park_size.x - 0.6, 0.10, 1.35)
+    _park_mesh(path_z, pos + Vector3(0.0, -0.072, 0.0), path_material)
+    # Four varied trees with visible trunks and layered crowns rather than single spheres.
+    var tree_positions := [
+        Vector3(-park_size.x * 0.34, 0.0, -park_size.y * 0.34),
+        Vector3(park_size.x * 0.34, 0.0, -park_size.y * 0.34),
+        Vector3(-park_size.x * 0.34, 0.0, park_size.y * 0.34),
+        Vector3(park_size.x * 0.34, 0.0, park_size.y * 0.34)
+    ]
+    for tree_index in range(tree_positions.size()):
+        var tree_pos: Vector3 = pos + tree_positions[tree_index]
+        var trunk := CylinderMesh.new()
+        trunk.top_radius = 0.16
+        trunk.bottom_radius = 0.23
+        trunk.height = 2.7
+        _park_mesh(trunk, tree_pos + Vector3(0.0, 1.35, 0.0), trim_mat, "ParkTreeTrunk")
+        for crown_index in range(3):
+            var crown := SphereMesh.new()
+            crown.radius = 1.05 if crown_index == 0 else 0.78
+            crown.height = crown.radius * 2.0
+            var crown_material := tree_mat if (tree_index + crown_index) % 2 == 0 else foliage_light_mat
+            var crown_offset := Vector3(
+                float(crown_index - 1) * 0.43,
+                2.85 + (0.25 if crown_index == 1 else 0.0),
+                float((crown_index % 2) * 2 - 1) * 0.18
+            )
+            _park_mesh(crown, tree_pos + crown_offset, crown_material, "ParkTreeCanopy")
+    # Low clipped hedges define the planting beds and frame the walking paths.
+    for side in [-1.0, 1.0]:
+        for row in [-1.0, 1.0]:
+            var hedge := BoxMesh.new()
+            hedge.size = Vector3(2.8, 0.62, 0.48)
+            var hedge_material := StandardMaterial3D.new()
+            hedge_material.albedo_color = Color(0.075, 0.19, 0.105)
+            hedge_material.roughness = 1.0
+            _park_mesh(hedge, pos + Vector3(side * park_size.x * 0.25, 0.25, row * 1.55), hedge_material)
+    # Small flower clusters add scale and color without expensive particles.
+    for flower_index in range(12):
+        var flower := SphereMesh.new()
+        flower.radius = 0.11
+        flower.height = 0.22
+        var flower_material := StandardMaterial3D.new()
+        flower_material.albedo_color = [Color(0.78, 0.42, 0.31), Color(0.86, 0.72, 0.39), Color(0.68, 0.62, 0.78)][flower_index % 3]
+        var flower_pos := pos + Vector3(
+            rng.randf_range(-park_size.x * 0.39, park_size.x * 0.39),
+            0.12,
+            rng.randf_range(-park_size.y * 0.39, park_size.y * 0.39)
+        )
+        _park_mesh(flower, flower_pos, flower_material, "ParkFlower")
 
 func _build_central_plaza() -> void:
     _box(self, Vector3(46, 0.16, 46), Vector3(0, -0.07, 0), sidewalk_mat)
@@ -437,8 +536,11 @@ func _update_day_night() -> void:
 
 
 func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
+    # Return bounds in the imported root's parent space. This includes the root
+    # scale and all descendant transforms without double-applying the city transform.
     var combined := AABB()
     var has_bounds := false
+    var root_inverse := root_node.global_transform.affine_inverse()
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
     if root_node is MeshInstance3D:
         mesh_nodes.push_front(root_node)
@@ -447,8 +549,9 @@ func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
         mesh_instance.force_update_transform()
-        var world_bounds: AABB = mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
-        combined = world_bounds if not has_bounds else combined.merge(world_bounds)
+        var relative_transform: Transform3D = root_node.transform * root_inverse * mesh_instance.global_transform
+        var bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
+        combined = bounds if not has_bounds else combined.merge(bounds)
         has_bounds = true
     return combined
 
