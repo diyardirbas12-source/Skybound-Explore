@@ -53,6 +53,32 @@ func _run_tests() -> void:
         _fail("Main scene is missing Player or BuildingInterior.")
         return
 
+    # Verify a real rigged hero, facial assets, interchangeable outfit parts and baked locomotion clips.
+    var hero := player.get_node_or_null("RiggedCharacter") as Node3D
+    if hero == null or CharacterAssembler.find_skeleton(hero) == null:
+        _fail("The player is not using the imported rigged human GLB.")
+        return
+    var hero_animation := CharacterAssembler.find_animation_player(hero)
+    if hero_animation == null:
+        _fail("The rigged player has no imported AnimationPlayer.")
+        return
+    var has_walk := false
+    var has_run := false
+    for animation_name in hero_animation.get_animation_list():
+        has_walk = has_walk or animation_name.to_lower().contains("walk")
+        has_run = has_run or animation_name.to_lower().contains("run")
+    if not has_walk or not has_run:
+        _fail("The rigged player is missing walk or run animation clips.")
+        return
+    var hero_meshes := hero.find_children("*", "MeshInstance3D", true, false)
+    if hero_meshes.size() < 5:
+        _fail("The hero GLB or its skinned hair/clothing parts did not attach.")
+        return
+    var first_pedestrian: Node3D = crowd_manager.get("pedestrians")[0]
+    if first_pedestrian.get_node_or_null("RiggedPedestrian") == null:
+        _fail("Pedestrians are not using the shared rigged human GLB.")
+        return
+
     # Verify imported architecture is grounded at the street surface rather than hovering.
     for glb_root in glb_instances:
         # Use the same world-space bounds routine used by the city placement code.
