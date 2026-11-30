@@ -13,6 +13,7 @@ var driver: CharacterBody3D
 var speed: float = 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var vehicle_camera: Camera3D
+var ignore_interact_until_release: bool = false
 
 func _ready() -> void:
     _build_vehicle()
@@ -75,6 +76,7 @@ func enter_vehicle(player: CharacterBody3D) -> void:
     if driver != null or not is_instance_valid(player):
         return
     driver = player
+    ignore_interact_until_release = true
     player.set("active_vehicle", self)
     player.visible = false
     player.set_physics_process(false)
@@ -112,7 +114,10 @@ func _physics_process(delta: float) -> void:
         move_and_slide()
         return
 
-    if Input.is_action_just_pressed("interact"):
+    if ignore_interact_until_release:
+        if not Input.is_action_pressed("interact"):
+            ignore_interact_until_release = false
+    elif Input.is_action_just_pressed("interact"):
         exit_vehicle(driver)
         return
 
