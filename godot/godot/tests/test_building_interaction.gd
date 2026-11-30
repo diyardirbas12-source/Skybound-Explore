@@ -101,16 +101,24 @@ func _run_tests() -> void:
         _fail("Pedestrians are not using the shared rigged human GLB.")
         return
 
-    # Verify imported architecture is grounded in its parent-space street datum.
+    # Verify the actual rendered mesh bounds in world space. This catches nested GLB
+    # pivots/scales that can leave imported buildings visibly suspended above the terrain.
     for glb_root in glb_instances:
-        # City and building parents are at the street datum; use the same parent-space
-        # mesh-bounds calculation that the placement code uses to avoid global-transform
-        # update-order differences during headless scene construction.
         var glb_node := glb_root as Node3D
-        var visual_bounds: AABB = city_node.call("_get_local_mesh_bounds", glb_node)
-        var grounded_bottom_y: float = float(glb_node.position.y) + visual_bounds.position.y
-        if visual_bounds.size.length() > 0.01 and absf(grounded_bottom_y - (-0.15)) > 0.05:
-            _fail("Imported GLB building base does not meet the terrain surface at Y=-0.15: measured bottom Y=%s (root offset=%s, mesh datum=%s)" % [grounded_bottom_y, glb_node.position.y, visual_bounds.position.y])
+        var visual_bounds: AABB = city_node.call("_get_world_mesh_bounds", glb_node)
+        if visual_bounds.size.length() > 0.01 and absf(visual_bounds.position.y - (-0.15)) > 0.035:
+            _fail("Imported GLB building is not grounded: world-space bottom Y=%s (expected -0.15)" % visual_bounds.position.y)
+            return
+
+    # Procedural buildings must use the same terrain datum, not merely pass the GLB check.
+    var procedural_buildings := city_node.find_children("DetailedProceduralBuilding", "StaticBody3D", true, false)
+    if procedural_buildings.is_empty():
+        _fail("No detailed procedural buildings were generated.")
+        return
+    for building_root in procedural_buildings:
+        var building_bounds: AABB = city_node.call("_get_world_mesh_bounds", building_root)
+        if building_bounds.size.length() > 0.01 and absf(building_bounds.position.y - (-0.15)) > 0.035:
+            _fail("Procedural building is not grounded: world-space bottom Y=%s (expected -0.15)" % building_bounds.position.y)
             return
 
     # Physics, locomotion, save/load, adaptive quality and vehicle enter/exit regression checks.
