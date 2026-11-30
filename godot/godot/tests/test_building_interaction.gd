@@ -16,7 +16,7 @@ func _run_tests() -> void:
     var manager := world.get_node("BuildingInterior")
     var crowd_manager := world.get_node("PedestrianManager")
     var traffic_manager := world.get_node("TrafficManager")
-    if traffic_manager == null or not traffic_manager.has_method("set_traffic_limit") or traffic_manager.get_traffic_count() < 6:
+    if traffic_manager == null or not traffic_manager.has_method("set_traffic_limit") or traffic_manager.get_traffic_count() != 6:
         _fail("Traffic manager did not create its six ring-road vehicles.")
         return
     var traffic_car := traffic_manager.get_child(0) as CharacterBody3D
