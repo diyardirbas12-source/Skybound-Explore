@@ -8,6 +8,10 @@ on:
       - "godot/godot/**"
       - ".github/workflows/godot-android.yml"
 
+concurrency:
+  group: godot-android-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
