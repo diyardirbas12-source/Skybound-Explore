@@ -116,8 +116,10 @@ func _run_tests() -> void:
         city_node.force_update_transform()
         building_root.force_update_transform()
         shell.force_update_transform()
-        var shell_bounds: AABB = shell.mesh.get_aabb() * shell.global_transform
+        var shell_local_bounds: AABB = shell.mesh.get_aabb()
+        var shell_bounds: AABB = shell_local_bounds * shell.global_transform
         if shell_bounds.size.length() > 0.01 and absf(shell_bounds.position.y - (-0.15)) > 0.035:
+            print("GROUND_DIAG root_local=%s root_global=%s shell_local=%s shell_global=%s city_global=%s mesh_aabb=%s shell_transform=%s world_bounds=%s" % [building_root.position, building_root.global_position, shell.position, shell.global_position, city_node.global_position, shell_local_bounds, shell.global_transform, shell_bounds])
             _fail("Procedural building shell is not grounded: world-space bottom Y=%s (expected -0.15)" % shell_bounds.position.y)
             return
 
