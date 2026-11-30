@@ -316,7 +316,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
             var model_bounds := _get_local_mesh_bounds(model_instance)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
-                model_instance.position.y -= model_bounds.position.y
+                model_instance.position.y = -model_bounds.position.y
                 model_bounds = _get_local_mesh_bounds(model_instance)
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             var collision := CollisionShape3D.new()
@@ -609,9 +609,10 @@ func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
     return combined
 
 func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
-    # Include the imported root scale so the calculated ground offset matches the
-    # actual rendered GLB bounds after district-specific scaling.
-    return _collect_local_mesh_bounds(root_node, root_node, root_node.transform)
+    # Return mesh bounds in the imported root's local datum: preserve root rotation/scale,
+    # but exclude root translation. Placement then sets root.position.y to -bounds.position.y.
+    var root_basis_only := Transform3D(root_node.transform.basis, Vector3.ZERO)
+    return _collect_local_mesh_bounds(root_node, root_node, root_basis_only)
 
 func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform: Transform3D) -> AABB:
     var accumulated := parent_transform
