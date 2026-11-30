@@ -60,6 +60,17 @@ jobs:
           test "$(stat -c%s "$CHARACTER_DIR/clothing_jeans.glb")" -gt 100000
           test "$(stat -c%s "$CHARACTER_DIR/clothing_shoes.glb")" -gt 100000
 
+      - name: Generate modular urban GLB prop pack
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m pip install --user --quiet trimesh numpy
+          python .github/scripts/generate_urban_assets.py
+          test -s godot/godot/assets/urban_modular/street_bench.glb
+          test -s godot/godot/assets/urban_modular/street_bin.glb
+          test -s godot/godot/assets/urban_modular/street_lamp_modular.glb
+          test -s godot/godot/assets/urban_modular/bus_shelter.glb
+
       - name: Convert character GLBs for Godot compatibility
         shell: bash
         run: |
