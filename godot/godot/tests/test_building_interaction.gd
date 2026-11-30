@@ -116,11 +116,23 @@ func _run_tests() -> void:
         city_node.force_update_transform()
         building_root.force_update_transform()
         shell.force_update_transform()
-        var shell_local_bounds: AABB = shell.mesh.get_aabb()
-        var shell_bounds: AABB = shell_local_bounds * shell.global_transform
-        if shell_bounds.size.length() > 0.01 and absf(shell_bounds.position.y - (-0.15)) > 0.035:
-            print("GROUND_DIAG root_local=%s root_global=%s shell_local=%s shell_global=%s city_global=%s mesh_aabb=%s shell_transform=%s world_bounds=%s" % [building_root.position, building_root.global_position, shell.position, shell.global_position, city_node.global_position, shell_local_bounds, shell.global_transform, shell_bounds])
-            _fail("Procedural building shell is not grounded: world-space bottom Y=%s (expected -0.15)" % shell_bounds.position.y)
+        # Transform each local AABB corner through Node3D.to_global().
+        # AABB * Transform3D produced invalid bounds for rotated building roots
+        # in this engine build; point transforms give the exact world-space extent.
+        var local_bounds: AABB = shell.mesh.get_aabb()
+        var min_world_y := INF
+        var max_world_y := -INF
+        for corner_index in range(8):
+            var local_corner := local_bounds.position
+            local_corner.x += local_bounds.size.x if (corner_index & 1) != 0 else 0.0
+            local_corner.y += local_bounds.size.y if (corner_index & 2) != 0 else 0.0
+            local_corner.z += local_bounds.size.z if (corner_index & 4) != 0 else 0.0
+            var world_corner: Vector3 = shell.to_global(local_corner)
+            min_world_y = minf(min_world_y, world_corner.y)
+            max_world_y = maxf(max_world_y, world_corner.y)
+        if absf(min_world_y - (-0.15)) > 0.035:
+            print("GROUND_DIAG root_local=%s root_global=%s shell_local=%s shell_global=%s city_global=%s mesh_aabb=%s world_min_y=%s world_max_y=%s" % [building_root.position, building_root.global_position, shell.position, shell.global_position, city_node.global_position, local_bounds, min_world_y, max_world_y])
+            _fail("Procedural building shell is not grounded: world-space bottom Y=%s (expected -0.15)" % min_world_y)
             return
 
     # Physics, locomotion, save/load, adaptive quality and vehicle enter/exit regression checks.
