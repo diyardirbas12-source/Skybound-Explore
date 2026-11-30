@@ -44,6 +44,21 @@ jobs:
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/town-midrise-office-external-stair-building/7a5a89e592d4/glb.glb?dl=1" -o "godot/godot/assets/town_midrise_office.glb"
           test "$(stat -c%s godot/godot/assets/town_midrise_office.glb)" -gt 1000000
 
+          # Rigged human character and interchangeable CC0 MakeHuman-derived parts.
+          CHARACTER_BASE="https://raw.githubusercontent.com/kblood/CharacterCreator/852e48f316b90a0937234886630e4fb4cdfd1f78/output"
+          CHARACTER_DIR="godot/godot/assets/character"
+          mkdir -p "$CHARACTER_DIR"
+          curl --fail --location --retry 3 "$CHARACTER_BASE/base_body_anim.glb" -o "$CHARACTER_DIR/human_base_anim.glb"
+          curl --fail --location --retry 3 "$CHARACTER_BASE/hair_short02.glb" -o "$CHARACTER_DIR/hair_short02.glb"
+          curl --fail --location --retry 3 "$CHARACTER_BASE/clothing_tshirt.glb" -o "$CHARACTER_DIR/clothing_tshirt.glb"
+          curl --fail --location --retry 3 "$CHARACTER_BASE/clothing_jeans.glb" -o "$CHARACTER_DIR/clothing_jeans.glb"
+          curl --fail --location --retry 3 "$CHARACTER_BASE/clothing_shoes.glb" -o "$CHARACTER_DIR/clothing_shoes.glb"
+          test "$(stat -c%s "$CHARACTER_DIR/human_base_anim.glb")" -gt 7000000
+          test "$(stat -c%s "$CHARACTER_DIR/hair_short02.glb")" -gt 500000
+          test "$(stat -c%s "$CHARACTER_DIR/clothing_tshirt.glb")" -gt 100000
+          test "$(stat -c%s "$CHARACTER_DIR/clothing_jeans.glb")" -gt 100000
+          test "$(stat -c%s "$CHARACTER_DIR/clothing_shoes.glb")" -gt 100000
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
