@@ -3,7 +3,7 @@ extends Node3D
 
 const EXTERIOR_DOOR := Vector3(30.0, 0.0, -42.0)
 const ENTRY_POINT := Vector3(500.0, 1.05, 499.0)
-const EXIT_POINT := Vector3(500.0, 1.05, 494.0)
+const EXIT_POINT := Vector3(500.0, 1.05, 495.4)
 const INTERACTION_DISTANCE := 4.2
 
 var inside := false
@@ -62,7 +62,10 @@ func _build_room() -> void:
     metal.roughness = 0.42
 
     _box(Vector3(12.0, 0.3, 11.0), Vector3(0.0, 0.0, 0.0), floor_mat, true)
-    _box(Vector3(12.0, 5.5, 0.35), Vector3(0.0, 2.75, -5.35), plaster, true)
+    # Front wall is split around the doorway so the exit is physically traversable.
+    _box(Vector3(4.2, 5.5, 0.35), Vector3(-3.9, 2.75, -5.35), plaster, true)
+    _box(Vector3(4.2, 5.5, 0.35), Vector3(3.9, 2.75, -5.35), plaster, true)
+    _box(Vector3(3.6, 0.7, 0.35), Vector3(0.0, 5.15, -5.35), plaster, true)
     _box(Vector3(0.35, 5.5, 11.0), Vector3(-5.85, 2.75, 0.0), plaster, true)
     _box(Vector3(0.35, 5.5, 11.0), Vector3(5.85, 2.75, 0.0), plaster, true)
     _box(Vector3(12.0, 5.5, 0.35), Vector3(0.0, 2.75, 5.35), plaster, true)
@@ -82,7 +85,7 @@ func _build_room() -> void:
 
     var exit_sign := Label3D.new()
     exit_sign.text = "EXIT  •  PRESS E"
-    exit_sign.position = Vector3(0.0, 2.65, 4.7)
+    exit_sign.position = Vector3(0.0, 2.65, -4.85)
     exit_sign.font_size = 40
     exit_sign.pixel_size = 0.012
     exit_sign.modulate = Color(0.45, 1.0, 0.62)
