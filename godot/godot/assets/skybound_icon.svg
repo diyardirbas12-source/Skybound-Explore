@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#122b46"/>
+      <stop offset="1" stop-color="#287d88"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d69a"/>
+      <stop offset="1" stop-color="#c88a48"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="240" height="240" rx="54" fill="url(#sky)"/>
+  <circle cx="181" cy="69" r="25" fill="#f3d9a4" opacity=".95"/>
+  <path d="M25 193 L25 140 L57 140 L57 111 L88 111 L88 151 L112 151 L112 91 L148 91 L148 131 L174 131 L174 105 L203 105 L203 151 L231 151 L231 193 Z" fill="#102337"/>
+  <path d="M25 193 L25 174 L57 174 L57 146 L88 146 L88 168 L112 168 L112 124 L148 124 L148 157 L174 157 L174 139 L203 139 L203 169 L231 169 L231 193 Z" fill="#1d4353"/>
+  <path d="M0 194 Q63 181 128 194 T256 194 L256 256 L0 256 Z" fill="#0b1c2a"/>
+  <path d="M128 72 L140 121 L128 113 L116 121 Z" fill="url(#gold)"/>
+  <circle cx="128" cy="128" r="8" fill="#f6d69a"/>
+  <path d="M128 142 L128 213" stroke="#f6d69a" stroke-width="4" stroke-linecap="round" opacity=".9"/>
+  <path d="M93 214 L128 179 L163 214" fill="none" stroke="#f6d69a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
