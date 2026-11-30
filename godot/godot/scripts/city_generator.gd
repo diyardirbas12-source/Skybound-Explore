@@ -14,6 +14,8 @@ var world_environment: WorldEnvironment
 
 var rng := RandomNumberGenerator.new()
 var ground_mat := StandardMaterial3D.new()
+const TERRAIN_TOP_Y := -0.15
+
 var road_mat := StandardMaterial3D.new()
 var sidewalk_mat := StandardMaterial3D.new()
 var paving_mat := StandardMaterial3D.new()
@@ -71,7 +73,7 @@ func _setup_materials() -> void:
     ground_mat.albedo_texture = ground_noise_texture
     ground_mat.roughness_texture = ground_noise_texture
     ground_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
-    road_mat.albedo_color = Color(0.115, 0.125, 0.14)
+    road_mat.albedo_color = Color(0.16, 0.17, 0.18)
     road_mat.roughness = 0.96
     road_mat.metallic = 0.0
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
@@ -319,14 +321,14 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
             var model_bounds := _get_local_mesh_bounds(model_instance)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
-                model_instance.position.y = -model_bounds.position.y
+                model_instance.position.y = TERRAIN_TOP_Y - model_bounds.position.y
                 model_bounds = _get_local_mesh_bounds(model_instance)
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
             collision_shape.size = collision_size
             collision.shape = collision_shape
-            collision.position.y = collision_size.y * 0.5
+            collision.position.y = collision_size.y * 0.5 + TERRAIN_TOP_Y
             building_body.add_child(collision)
             return
         packed_model = null
@@ -344,7 +346,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     facade.uv1_scale = Vector3(2.0, 2.0, 2.0)
     facade.roughness = 0.86
     var body := StaticBody3D.new()
-    body.position = pos + Vector3(0, height * 0.5, 0)
+    body.position = pos + Vector3(0, height * 0.5 + TERRAIN_TOP_Y, 0)
     body.rotation.y = angle + rng.randf_range(-0.12, 0.12)
     var shell := MeshInstance3D.new()
     var shell_mesh := BoxMesh.new()
@@ -648,7 +650,7 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
     door_mat.albedo_color = Color(0.22, 0.13, 0.08)
     var building := Node3D.new()
     building.name = label_text.replace(" ", "") + "_Enterable"
-    building.position = origin
+    building.position = origin + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
     add_child(building)
     _box(building, Vector3(1.0, 7.0, 12.0), Vector3(-6.5, 3.5, 0.0), wall_mat, true)
     _box(building, Vector3(1.0, 7.0, 12.0), Vector3(6.5, 3.5, 0.0), wall_mat, true)
