@@ -15,6 +15,17 @@ func _run_tests() -> void:
     var player := world.get_node("Player") as CharacterBody3D
     var manager := world.get_node("BuildingInterior")
     var crowd_manager := world.get_node("PedestrianManager")
+    var traffic_manager := world.get_node("TrafficManager")
+    if traffic_manager == null or not traffic_manager.has_method("set_traffic_limit") or traffic_manager.get_traffic_count() < 6:
+        _fail("Traffic manager did not create its six ring-road vehicles.")
+        return
+    var traffic_car := traffic_manager.get_child(0) as CharacterBody3D
+    var traffic_start := traffic_car.global_position
+    for frame_index in range(8):
+        await physics_frame
+    if traffic_car.global_position.distance_to(traffic_start) < 0.1:
+        _fail("AI traffic vehicle did not move along its ring road.")
+        return
     if crowd_manager == null or not crowd_manager.has_method("set_crowd_limit"):
         _fail("PedestrianManager script did not load cleanly.")
         return
@@ -94,7 +105,7 @@ func _run_tests() -> void:
             _fail("Interior side wall has no collision for building index %d." % index)
             return
 
-    print("BUILDING_TESTS_OK: imported CC0 GLBs placed in city, pedestrian script loaded, 3 interiors, 3 entry/exit cycles, return positions, open doorways and solid walls.")
+    print("WORLD_TESTS_OK: CC0 GLBs imported and placed, traffic vehicles moving, pedestrian and traffic quality hooks loaded, 3 interiors with entry/exit, return positions and collision checks passed.")
     quit(0)
 
 func _fail(message: String) -> void:
