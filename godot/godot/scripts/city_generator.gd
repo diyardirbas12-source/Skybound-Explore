@@ -493,22 +493,22 @@ func _build_modular_urban_props() -> void:
     # Modular GLB street furniture is instanced, not duplicated as hand-built meshes.
     _place_urban_glb("res://assets/urban_modular/street_bench.glb", "PlazaBench", Vector3(0, 0.02, 0), 0.0, 1.0)
     for index in range(8):
-        var angle := TAU * float(index) / 8.0
-        var tangent := angle + PI * 0.5
-        var plaza_pos := Vector3(cos(angle) * 28.0, 0.02, sin(angle) * 28.0)
+        var bench_angle := TAU * float(index) / 8.0
+        var tangent := bench_angle + PI * 0.5
+        var plaza_pos := Vector3(cos(bench_angle) * 28.0, 0.02, sin(bench_angle) * 28.0)
         _place_urban_glb("res://assets/urban_modular/street_bench.glb", "PlazaBench_%02d" % index, plaza_pos, tangent, 1.0)
-        var bin_pos := Vector3(cos(angle) * 21.5, 0.02, sin(angle) * 21.5)
-        _place_urban_glb("res://assets/urban_modular/street_bin.glb", "PlazaBin_%02d" % index, bin_pos, angle, 1.0)
+        var bin_pos := Vector3(cos(bench_angle) * 21.5, 0.02, sin(bench_angle) * 21.5)
+        _place_urban_glb("res://assets/urban_modular/street_bin.glb", "PlazaBin_%02d" % index, bin_pos, bench_angle, 1.0)
 
     for index in range(8):
-        var angle := TAU * float(index) / 8.0
-        var stop_pos := Vector3(cos(angle) * 94.0, 0.02, sin(angle) * 94.0)
-        _place_urban_glb("res://assets/urban_modular/bus_shelter.glb", "BusShelter_%02d" % index, stop_pos, angle + PI * 0.5, 1.0)
+        var shelter_angle := TAU * float(index) / 8.0
+        var stop_pos := Vector3(cos(shelter_angle) * 94.0, 0.02, sin(shelter_angle) * 94.0)
+        _place_urban_glb("res://assets/urban_modular/bus_shelter.glb", "BusShelter_%02d" % index, stop_pos, shelter_angle + PI * 0.5, 1.0)
 
     for index in range(12):
-        var angle := TAU * float(index) / 12.0
-        var lamp_pos := Vector3(cos(angle) * 151.0, 0.02, sin(angle) * 151.0)
-        _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, angle, 1.0)
+        var lamp_angle := TAU * float(index) / 12.0
+        var lamp_pos := Vector3(cos(lamp_angle) * 151.0, 0.02, sin(lamp_angle) * 151.0)
+        _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
 
 
 func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
