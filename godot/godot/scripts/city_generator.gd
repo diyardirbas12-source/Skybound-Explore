@@ -209,7 +209,6 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
             building_body.force_update_transform()
             model_instance.force_update_transform()
             var model_bounds := _get_global_mesh_bounds(model_instance)
-            print("GLB_ALIGN_BEFORE ", model_path, " root=", model_instance.global_position, " bounds=", model_bounds.position, " size=", model_bounds.size)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
                 for correction_index in range(2):
@@ -217,7 +216,6 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
                     model_instance.force_update_transform()
                     model_bounds = _get_global_mesh_bounds(model_instance)
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
-                print("GLB_ALIGN_AFTER ", model_path, " root=", model_instance.global_position, " bounds=", model_bounds.position)
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
             collision_shape.size = collision_size
