@@ -70,6 +70,9 @@ jobs:
           test -s godot/godot/assets/urban_modular/street_bin.glb
           test -s godot/godot/assets/urban_modular/street_lamp_modular.glb
           test -s godot/godot/assets/urban_modular/bus_shelter.glb
+          # Bake source node offsets into mesh geometry and normalize the realistic
+          # CC0 office model to a centered, ground-level Y-up pivot before import.
+          python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
 
       - name: Convert character GLBs for Godot compatibility
         shell: bash
