@@ -113,6 +113,8 @@ func _run_tests() -> void:
         if shell == null or shell.mesh == null:
             _fail("Procedural building is missing its structural shell mesh.")
             return
+        city_node.force_update_transform()
+        building_root.force_update_transform()
         shell.force_update_transform()
         var shell_bounds: AABB = shell.mesh.get_aabb() * shell.global_transform
         if shell_bounds.size.length() > 0.01 and absf(shell_bounds.position.y - (-0.15)) > 0.035:
