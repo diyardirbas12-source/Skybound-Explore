@@ -106,6 +106,11 @@ func _unhandled_input(event: InputEvent) -> void:
         _rotate_camera(event.relative, touch_sensitivity)
     elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
         Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+    elif event is InputEventKey and event.pressed and not event.echo:
+        if event.keycode == KEY_F5:
+            _save_game()
+        elif event.keycode == KEY_F9:
+            _load_game()
 
 func _rotate_camera(relative: Vector2, sensitivity: float) -> void:
     rotate_y(-relative.x * sensitivity)
@@ -134,6 +139,18 @@ func _physics_process(delta: float) -> void:
 
     move_and_slide()
     _update_character_animation(running, moving)
+
+func _save_game() -> void:
+    var manager := get_node_or_null("/root/SkyboundExplorer/SaveManager")
+    var city := get_node_or_null("/root/SkyboundExplorer/City")
+    if manager != null and city != null:
+        manager.save_state(self, city)
+
+func _load_game() -> void:
+    var manager := get_node_or_null("/root/SkyboundExplorer/SaveManager")
+    var city := get_node_or_null("/root/SkyboundExplorer/City")
+    if manager != null and city != null:
+        manager.load_state(self, city)
 
 func _update_character_animation(running: bool, moving: bool) -> void:
     if not is_on_floor():
