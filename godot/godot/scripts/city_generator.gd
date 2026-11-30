@@ -69,10 +69,9 @@ func _setup_materials() -> void:
     ground_mat.albedo_texture = ground_noise_texture
     ground_mat.roughness_texture = ground_noise_texture
     ground_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
-    road_mat.albedo_color = Color(0.19, 0.20, 0.21)
-    road_mat.albedo_texture = ground_noise_texture
-    road_mat.roughness_texture = ground_noise_texture
-    road_mat.uv1_scale = Vector3(4.0, 4.0, 4.0)
+    road_mat.albedo_color = Color(0.115, 0.125, 0.14)
+    road_mat.roughness = 0.96
+    road_mat.metallic = 0.0
     sidewalk_mat.albedo_color = Color(0.72, 0.70, 0.64)
     sidewalk_mat.albedo_texture = facade_noise_texture
     sidewalk_mat.roughness_texture = facade_noise_texture
@@ -138,8 +137,7 @@ func _build_ring_roads() -> void:
         for i in range(segments):
             var mid := TAU * (float(i) + 0.5) / segments
             var basis := Basis(Vector3.UP, -mid)
-            var position := Vector3(cos(mid) * radius, -0.05, sin(mid) * radius)
-            position.y = -0.055
+            var position := Vector3(cos(mid) * radius, -0.095, sin(mid) * radius)
             roads.set_instance_transform(i, Transform3D(basis, position))
             if i % 8 == 0:
                 for side in [-1.0, 1.0]:
@@ -180,12 +178,11 @@ func _build_radial_roads() -> void:
     for ray in range(radial_roads):
         var angle := TAU * float(ray) / radial_roads
         var basis := Basis(Vector3.UP, -angle)
-        var center := Vector3.ZERO
-        center.y = 0.015
+        var center := Vector3(0.0, -0.08, 0.0)
         roads.set_instance_transform(road_index, Transform3D(basis, center))
         road_index += 1
         for side in [-1.0, 1.0]:
-            var offset := Vector3(sin(angle) * 5.4 * side, -0.015, -cos(angle) * 5.4 * side)
+            var offset := Vector3(sin(angle) * 5.4 * side, 0.02, -cos(angle) * 5.4 * side)
             sidewalks.set_instance_transform(sidewalk_index, Transform3D(basis, center + offset))
             sidewalk_index += 1
 
@@ -351,8 +348,9 @@ func _build_park(pos: Vector3, district: int) -> void:
         add_child(crown)
 
 func _build_central_plaza() -> void:
-    _box(self, Vector3(46, 0.25, 46), Vector3(0, 0.02, 0), sidewalk_mat)
-    _box(self, Vector3(18, 0.3, 18), Vector3(0, 0.20, 0), park_mat)
+    _box(self, Vector3(46, 0.16, 46), Vector3(0, -0.07, 0), sidewalk_mat)
+    # Flush grass inset: avoid the conspicuous raised square platform in the plaza.
+    _box(self, Vector3(18, 0.08, 18), Vector3(0, -0.03, 0), park_mat)
     for i in range(8):
         var angle := TAU * float(i) / 8.0
         _build_park(Vector3(cos(angle) * 19.0, 0.0, sin(angle) * 19.0), 2)
@@ -375,7 +373,7 @@ func _build_lighting() -> void:
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
     env.fog_light_color = Color(0.56, 0.66, 0.73)
-    env.fog_density = 0.0012
+    env.fog_density = 0.0007
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
