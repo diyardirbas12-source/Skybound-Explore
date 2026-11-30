@@ -35,7 +35,7 @@ func _spawn_traffic_vehicle(index: int) -> void:
     var direction := 1.0 if lane_slot % 2 == 0 else -1.0
     var lane_offset := -1.7 if direction > 0.0 else 1.7
     var radius: float = ring_radii[ring_index] + lane_offset
-    var angle := 0.55 + float(lane_slot) * PI
+    var angle := 0.55 + float(lane_slot) * TAU / 3.0
     var car := CharacterBody3D.new()
     car.name = "TrafficCar_%02d" % index
     car.set_script(TRAFFIC_VEHICLE_SCRIPT)
