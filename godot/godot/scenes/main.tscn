@@ -1,4 +1,4 @@
-[gd_scene load_steps=9 format=3]
+[gd_scene load_steps=10 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
@@ -6,6 +6,7 @@
 [ext_resource type="Script" path="res://scripts/save_manager.gd" id="4_save"]
 [ext_resource type="Script" path="res://scripts/vehicle_controller.gd" id="5_vehicle"]
 [ext_resource type="Script" path="res://scripts/pedestrian_manager.gd" id="6_pedestrians"]
+[ext_resource type="Script" path="res://scripts/adaptive_quality.gd" id="7_quality"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.38
@@ -53,3 +54,6 @@ script = ExtResource("3_hud")
 
 [node name="SaveManager" type="Node" parent="."]
 script = ExtResource("4_save")
+
+[node name="AdaptiveQuality" type="Node" parent="."]
+script = ExtResource("7_quality")
