@@ -53,6 +53,77 @@ func _run_tests() -> void:
         _fail("Main scene is missing Player or BuildingInterior.")
         return
 
+    # Verify imported architecture is grounded at the street surface rather than hovering.
+    for glb_root in glb_instances:
+        var visual_bounds := AABB()
+        var has_visual := false
+        for mesh_node in glb_root.find_children("*", "MeshInstance3D", true, false):
+            var mesh_instance := mesh_node as MeshInstance3D
+            if mesh_instance == null or mesh_instance.mesh == null:
+                continue
+            var mesh_bounds := mesh_instance.mesh.get_aabb() * mesh_instance.global_transform
+            visual_bounds = mesh_bounds if not has_visual else visual_bounds.merge(mesh_bounds)
+            has_visual = true
+        if has_visual and absf(visual_bounds.position.y) > 0.65:
+            _fail("Imported GLB building is not grounded: bottom Y=%s" % visual_bounds.position.y)
+            return
+
+    # Physics, locomotion, save/load, adaptive quality and vehicle enter/exit regression checks.
+    for frame_index in range(90):
+        await physics_frame
+    if not player.is_on_floor():
+        _fail("Player did not settle on the city ground after gravity simulation.")
+        return
+    var start_player_position := player.global_position
+    Input.action_press("move_forward")
+    for frame_index in range(24):
+        await physics_frame
+    Input.action_release("move_forward")
+    if player.global_position.distance_to(start_player_position) < 0.35:
+        _fail("Player movement input did not move the character.")
+        return
+
+    var save_manager := world.get_node("SaveManager")
+    var saved_position := Vector3(12.0, player.global_position.y, 18.0)
+    player.global_position = saved_position
+    city_node.set("day_phase", 0.73)
+    if not save_manager.save_state(player, city_node):
+        _fail("SaveManager failed to write a valid local save.")
+        return
+    player.global_position = Vector3(-12.0, player.global_position.y, -18.0)
+    city_node.set("day_phase", 0.12)
+    if not save_manager.load_state(player, city_node):
+        _fail("SaveManager failed to restore the saved game.")
+        return
+    if player.global_position.distance_to(saved_position) > 0.05 or absf(float(city_node.get("day_phase")) - 0.73) > 0.001:
+        _fail("Save/load did not restore player position and day phase.")
+        return
+
+    var quality := world.get_node("AdaptiveQuality")
+    quality.set("quality_tier", 0)
+    quality.call("_apply_quality")
+    if traffic_manager.get_traffic_count() != 3 or crowd_manager.get_child_count() != 6:
+        _fail("Adaptive low quality did not apply traffic/crowd limits.")
+        return
+    quality.set("quality_tier", 1)
+    quality.call("_apply_quality")
+    if traffic_manager.get_traffic_count() != 6 or crowd_manager.get_child_count() != 12:
+        _fail("Adaptive medium quality did not restore traffic/crowd limits.")
+        return
+
+    var vehicle := world.get_node("Vehicle") as DriveableVehicle
+    if vehicle == null:
+        _fail("Driveable player vehicle is missing.")
+        return
+    vehicle.enter_vehicle(player)
+    if vehicle.driver != player or player.visible:
+        _fail("Player could not enter the driveable vehicle cleanly.")
+        return
+    vehicle.exit_vehicle(player)
+    if vehicle.driver != null or not player.visible or player.is_physics_processing() == false:
+        _fail("Player could not exit the driveable vehicle cleanly.")
+        return
+
     for index in range(3):
         var door: Vector3 = manager.get_door_position(index)
         var original_position := door + Vector3(0.0, 1.05, -1.0)
