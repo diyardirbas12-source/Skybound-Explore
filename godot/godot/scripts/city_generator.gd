@@ -83,7 +83,7 @@ func _build_ring_roads() -> void:
     var marking_mesh := BoxMesh.new()
     marking_mesh.size = Vector3(0.13, 0.025, 2.25)
     markings.mesh = marking_mesh
-    markings.instance_count = ring_radii.size() * (segments / 8) * 2
+    markings.instance_count = ring_radii.size() * int(segments / 8) * 2
 
     var marking_index := 0
     for ring_index in range(ring_radii.size()):
