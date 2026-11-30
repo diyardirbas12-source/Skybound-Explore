@@ -119,6 +119,8 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
         "res://assets/kenney_city_kit/building-type-b.glb",
         "res://assets/kenney_city_kit/building-type-c.glb"
     ]
+    if district == 0 and rng.randf() < 0.18:
+        model_paths.append("res://assets/town_midrise_office.glb")
     var model_path: String = model_paths[rng.randi_range(0, model_paths.size() - 1)]
     var packed_model: PackedScene = load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
     if packed_model != null:
@@ -128,11 +130,16 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
         var model_instance := packed_model.instantiate() as Node3D
         if model_instance != null:
             model_instance.name = "CC0_GLTF_Building"
-            model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
+            var collision_size := Vector3(width, height, depth)
+            if model_path.ends_with("town_midrise_office.glb"):
+                model_instance.scale = Vector3(0.7, 0.6, 0.7)
+                collision_size = Vector3(10.3, 22.3, 10.7)
+            else:
+                model_instance.scale = Vector3(width / 10.0, height / 12.0, depth / 10.0)
             building_body.add_child(model_instance)
             var collision := CollisionShape3D.new()
             var collision_shape := BoxShape3D.new()
-            collision_shape.size = Vector3(width, height, depth)
+            collision_shape.size = collision_size
             collision.shape = collision_shape
             building_body.add_child(collision)
             add_child(building_body)
