@@ -1,11 +1,18 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
+[ext_resource type="Script" path="res://scripts/mobile_hud.gd" id="3_hud"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
+radius = 0.38
+height = 1.75
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
+radius = 0.38
+height = 1.75
 
 [node name="SkyboundExplorer" type="Node3D"]
-
-[node name="WorldEnvironment" type="WorldEnvironment" parent="."]
 
 [node name="City" type="Node3D" parent="."]
 script = ExtResource("1_city")
