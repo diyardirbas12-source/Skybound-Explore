@@ -23,6 +23,18 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Download pinned CC0 GLB building assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          ASSET_BASE="https://raw.githubusercontent.com/petroulacl/fps-buildings-env-kit/1dd8e932402deb82422920df2e7fd079391e55d3/buildings/kenney-city-kit-suburban/Models/GLB%20format"
+          TARGET="godot/godot/assets/kenney_city_kit"
+          mkdir -p "$TARGET"
+          for MODEL in a b c; do
+            curl --fail --location --retry 3 "$ASSET_BASE/building-type-$MODEL.glb" -o "$TARGET/building-type-$MODEL.glb"
+            test "$(stat -c%s "$TARGET/building-type-$MODEL.glb")" -gt 10000
+          done
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
