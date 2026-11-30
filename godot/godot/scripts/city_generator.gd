@@ -314,7 +314,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
             var model_bounds := _get_world_mesh_bounds(model_instance)
             var collision_size := Vector3(width, height, depth)
             if model_bounds.size.length() > 0.01:
-                model_instance.position.y -= model_bounds.position.y
+                model_instance.position.y -= model_bounds.position.y - building_body.global_position.y
                 model_instance.force_update_transform()
                 model_bounds = _get_world_mesh_bounds(model_instance)
                 collision_size = Vector3(maxf(model_bounds.size.x, 3.0), maxf(model_bounds.size.y, 4.0), maxf(model_bounds.size.z, 3.0))
@@ -587,11 +587,12 @@ func _update_day_night() -> void:
 
 
 func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
-    # Return bounds in the imported root's parent space. This includes the root
-    # scale and all descendant transforms without double-applying the city transform.
+    # Return a true world-space AABB. Each mesh's global transform already
+    # contains the imported root scale/offset, parent rotation and city position.
+    # Do not multiply by the root transform a second time.
+    root_node.force_update_transform()
     var combined := AABB()
     var has_bounds := false
-    var root_inverse := root_node.global_transform.affine_inverse()
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
     if root_node is MeshInstance3D:
         mesh_nodes.push_front(root_node)
@@ -600,9 +601,9 @@ func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
         mesh_instance.force_update_transform()
-        var relative_transform: Transform3D = root_node.transform * root_inverse * mesh_instance.global_transform
-        var bounds: AABB = mesh_instance.mesh.get_aabb() * relative_transform
-        combined = bounds if not has_bounds else combined.merge(bounds)
+        var world_transform: Transform3D = mesh_instance.global_transform
+        var world_bounds: AABB = mesh_instance.mesh.get_aabb() * world_transform
+        combined = world_bounds if not has_bounds else combined.merge(world_bounds)
         has_bounds = true
     return combined
 
