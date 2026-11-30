@@ -15,6 +15,8 @@ func _ready() -> void:
     _add_action_button(layer, "→", "move_right", Vector2(viewport_size.x * 0.205, viewport_size.y * 0.81), Vector2(62, 58))
     _add_action_button(layer, "RUN", "sprint", Vector2(viewport_size.x * 0.88, viewport_size.y * 0.84), Vector2(92, 58))
     _add_action_button(layer, "JUMP", "jump", Vector2(viewport_size.x * 0.79, viewport_size.y * 0.70), Vector2(88, 58))
+    _add_action_button(layer, "SAVE", "save_game", Vector2(viewport_size.x * 0.88, viewport_size.y * 0.12), Vector2(82, 48))
+    _add_action_button(layer, "LOAD", "load_game", Vector2(viewport_size.x * 0.77, viewport_size.y * 0.12), Vector2(82, 48))
     var hint := Label.new()
     hint.text = "اسحب يمين الشاشة لتحريك الكاميرا"
     hint.position = Vector2(16, 16)
