@@ -5,6 +5,7 @@ config_version=5
 [application]
 config/name="Skybound Explorer"
 run/main_scene="res://scenes/main.tscn"
+config/icon="res://assets/skybound_icon.svg"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 config/description="Free-roam third-person urban exploration prototype."
 
