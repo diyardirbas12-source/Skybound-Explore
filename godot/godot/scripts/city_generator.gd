@@ -292,41 +292,8 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     var width := rng.randf_range(10.0, 14.0)
     var depth := rng.randf_range(10.0, 16.0)
 
-    # Keep a small number of authored CC0 office landmarks for silhouette variety.
-    # Most blocks use the detailed modular architecture below instead of repeated low-poly kits.
-    if district == 0 and rng.randf() < 0.16:
-        var office_path := "res://assets/town_midrise_office.glb"
-        var office_scene := load(office_path) as PackedScene if ResourceLoader.exists(office_path) else null
-        if office_scene != null:
-            var office_body := StaticBody3D.new()
-            office_body.position = pos
-            office_body.rotation.y = angle
-            add_child(office_body)
-            var office := office_scene.instantiate() as Node3D
-            if office != null:
-                office.name = "CC0_GLTF_Building"
-                office.scale = Vector3(0.7, 0.6, 0.7)
-                office_body.add_child(office)
-                # Imported GLBs can carry a large root translation in their scene tree.
-                # Measure the complete mesh hierarchy in the instance's local datum, then
-                # set the instance origin from that stable bound before adding collision.
-                office.force_update_transform()
-                var office_local_bounds := _get_local_mesh_bounds(office)
-                if office_local_bounds.size.length() > 0.01:
-                    office.position.y = TERRAIN_TOP_Y - office_local_bounds.position.y
-                office.force_update_transform()
-                office_body.force_update_transform()
-                var office_world_bounds := _get_world_mesh_bounds(office)
-                var collision_size := Vector3(maxf(office_world_bounds.size.x, 4.0), maxf(office_world_bounds.size.y, 5.0), maxf(office_world_bounds.size.z, 4.0))
-                var collision := CollisionShape3D.new()
-                var collision_shape := BoxShape3D.new()
-                collision_shape.size = collision_size
-                collision.shape = collision_shape
-                collision.position.y = collision_size.y * 0.5 + TERRAIN_TOP_Y
-                office_body.add_child(collision)
-                if absf(office_world_bounds.position.y - TERRAIN_TOP_Y) > 0.035:
-                    push_error("GLB building failed world-space grounding: %s" % office_world_bounds.position.y)
-                return
+    # The imported office asset remains available in the project, but is not
+    # placed as a landmark until its source pivot/transform is corrected upstream.
 
     var palettes := [
         [Color(0.40, 0.43, 0.44), Color(0.48, 0.47, 0.43), Color(0.34, 0.39, 0.42)],
