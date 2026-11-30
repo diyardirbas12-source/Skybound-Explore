@@ -73,19 +73,34 @@ func _build_room(index: int) -> void:
 
     var plaster := StandardMaterial3D.new()
     plaster.albedo_color = [Color(0.72, 0.68, 0.58), Color(0.66, 0.63, 0.55), Color(0.70, 0.66, 0.59)][index]
-    plaster.roughness = 0.92
+    plaster.roughness = 0.94
+    var plaster_noise := FastNoiseLite.new()
+    plaster_noise.seed = 420 + index
+    plaster_noise.frequency = 0.055
+    plaster_noise.fractal_octaves = 3
+    var plaster_texture := NoiseTexture2D.new()
+    plaster_texture.width = 192
+    plaster_texture.height = 192
+    plaster_texture.seamless = true
+    plaster_texture.noise = plaster_noise
+    plaster.albedo_texture = plaster_texture
+    plaster.uv1_scale = Vector3(2.0, 2.0, 2.0)
     var floor_mat := StandardMaterial3D.new()
     floor_mat.albedo_color = Color(0.31, 0.27, 0.22)
-    floor_mat.roughness = 0.84
+    floor_mat.roughness = 0.88
+    floor_mat.albedo_texture = plaster_texture
+    floor_mat.uv1_scale = Vector3(3.0, 3.0, 3.0)
     var wood := StandardMaterial3D.new()
     wood.albedo_color = Color(0.24, 0.14, 0.08)
-    wood.roughness = 0.72
+    wood.roughness = 0.68
+    wood.metallic = 0.02
     var metal := StandardMaterial3D.new()
     metal.albedo_color = Color(0.16, 0.19, 0.20)
     metal.metallic = 0.48
     metal.roughness = 0.42
 
     _box(Vector3(12.0, 0.3, 11.0), Vector3(0.0, 0.0, 0.0), floor_mat, true)
+    _box(Vector3(12.0, 0.24, 11.0), Vector3(0.0, 5.58, 0.0), plaster, true)
     # Split front wall creates a physically open exit aperture.
     _box(Vector3(4.2, 5.5, 0.35), Vector3(-3.9, 2.75, -5.35), plaster, true)
     _box(Vector3(4.2, 5.5, 0.35), Vector3(3.9, 2.75, -5.35), plaster, true)
@@ -100,13 +115,43 @@ func _build_room(index: int) -> void:
     _box(Vector3(2.8, 0.38, 0.72), Vector3(2.2, 0.42, 1.4), wood)
     _box(Vector3(1.1, 0.8, 0.8), Vector3(-4.3, 0.55, -3.4), wood)
     _box(Vector3(2.0, 1.2, 0.3), Vector3(0.0, 2.6, -5.05), metal)
+    # Layered shelves, reception counter, wall panels and seating create a legible interior.
+    _box(Vector3(0.38, 2.5, 2.6), Vector3(-5.35, 1.35, 1.5), wood)
+    _box(Vector3(0.38, 2.5, 2.6), Vector3(5.35, 1.35, 1.5), wood)
+    for shelf_y in [0.65, 1.35, 2.05]:
+        _box(Vector3(0.55, 0.08, 2.35), Vector3(-5.0, shelf_y, 1.5), wood)
+        _box(Vector3(0.55, 0.08, 2.35), Vector3(5.0, shelf_y, 1.5), wood)
+    _box(Vector3(3.8, 1.05, 0.8), Vector3(0.0, 0.55, 3.25), wood)
+    _box(Vector3(3.3, 0.12, 0.18), Vector3(0.0, 2.4, 5.12), metal)
+    _box(Vector3(2.4, 1.45, 0.12), Vector3(-3.1, 2.9, 5.12), wood)
+    _box(Vector3(2.4, 1.45, 0.12), Vector3(3.1, 2.9, 5.12), wood)
+    # Side-wall window-like glazed panels and metal frames.
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.12, 0.24, 0.30)
+    glass.metallic = 0.62
+    glass.roughness = 0.12
+    glass.emission_enabled = true
+    glass.emission = Color(0.08, 0.14, 0.18)
+    glass.emission_energy_multiplier = 0.22
+    for side in [-1.0, 1.0]:
+        _box(Vector3(0.08, 1.45, 2.0), Vector3(side * 5.58, 3.25, -2.0), glass)
+        _box(Vector3(0.16, 0.10, 2.15), Vector3(side * 5.55, 4.02, -2.0), metal)
+        _box(Vector3(0.16, 0.10, 2.15), Vector3(side * 5.55, 2.48, -2.0), metal)
 
     var ceiling_light := OmniLight3D.new()
     ceiling_light.position = Vector3(0.0, 4.7, 0.0)
     ceiling_light.light_color = Color(1.0, 0.82, 0.61)
     ceiling_light.light_energy = 1.15
     ceiling_light.omni_range = 12.0
+    ceiling_light.shadow_enabled = false
     interior_root.add_child(ceiling_light)
+    var wall_light := OmniLight3D.new()
+    wall_light.position = Vector3(-4.9, 3.8, -0.2)
+    wall_light.light_color = Color(1.0, 0.73, 0.48)
+    wall_light.light_energy = 0.55
+    wall_light.omni_range = 7.0
+    wall_light.shadow_enabled = false
+    interior_root.add_child(wall_light)
 
     var exit_sign := Label3D.new()
     exit_sign.text = "EXIT  •  PRESS E"
