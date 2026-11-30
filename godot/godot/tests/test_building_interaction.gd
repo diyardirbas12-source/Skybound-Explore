@@ -44,6 +44,31 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(urban_path) or not (load(urban_path) is PackedScene):
             _fail("Modular urban GLB failed to import: " + urban_path)
             return
+    var imported_offices := city_node.find_children("ImportedGLBOfficeBuilding", "Node3D", true, false)
+    if imported_offices.size() != 1:
+        _fail("The normalized realistic office GLB was not placed exactly once.")
+        return
+    var office_root := imported_offices[0] as Node3D
+    var office_meshes := office_root.find_children("*", "MeshInstance3D", true, false)
+    var office_min_y := INF
+    for office_mesh_node in office_meshes:
+        var office_mesh_instance := office_mesh_node as MeshInstance3D
+        if office_mesh_instance == null or office_mesh_instance.mesh == null:
+            continue
+        var office_bounds := office_mesh_instance.mesh.get_aabb()
+        for corner_index in range(8):
+            var local_corner := office_bounds.position
+            local_corner.x += office_bounds.size.x if (corner_index & 1) != 0 else 0.0
+            local_corner.y += office_bounds.size.y if (corner_index & 2) != 0 else 0.0
+            local_corner.z += office_bounds.size.z if (corner_index & 4) != 0 else 0.0
+            office_min_y = minf(office_min_y, office_mesh_instance.to_global(local_corner).y)
+    if office_min_y == INF or absf(office_min_y - (-0.15)) > 0.04:
+        _fail("Normalized office GLB is not grounded: world-space bottom Y=%s." % office_min_y)
+        return
+    if office_meshes.size() < 5:
+        _fail("Normalized office GLB lost its detailed mesh components during transform baking.")
+        return
+
     if city_node.find_children("PlazaBench_*", "Node3D", true, false).size() != 8:
         _fail("The eight modular plaza benches were not instanced.")
         return
