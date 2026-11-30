@@ -115,7 +115,8 @@ func _discover_animations() -> void:
         return
     animation_player = _find_animation_player(character_visual)
     if animation_player == null:
-        push_warning("Rigged character has no AnimationPlayer; movement works without clips.")
+        if character_model_scene != null:
+            push_warning("Imported character has no AnimationPlayer; movement works without clips.")
         return
     var names := animation_player.get_animation_list()
     if idle_animation_name == &"":
