@@ -24,7 +24,7 @@ height = 1.75
 script = ExtResource("1_city")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 1.2, -15)
+position = Vector3(0, 1.2, 30)
 script = ExtResource("2_player")
 collision_mask = 3
 
@@ -38,12 +38,12 @@ mesh = SubResource("CapsuleMesh_player")
 position = Vector3(0, 1.45, 0)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
-spring_length = 5.0
+spring_length = 6.2
 collision_mask = 1
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
 current = true
-fov = 72.0
+fov = 68.0
 
 [node name="Vehicle" type="CharacterBody3D" parent="."]
 position = Vector3(4, 0.15, -20)
