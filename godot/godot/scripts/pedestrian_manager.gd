@@ -20,10 +20,13 @@ var pedestrians: Array[Node3D] = []
 var destinations: Array[Vector3] = []
 var speeds: Array[float] = []
 var player: Node3D
+var character_scene: PackedScene
+var npc_animations: Dictionary = {}
 
 func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
+    character_scene = load("res://assets/character/human_base_anim.glb") as PackedScene if ResourceLoader.exists("res://assets/character/human_base_anim.glb") else null
     for index in range(pedestrian_count):
         _spawn_pedestrian(index)
 
@@ -98,6 +101,9 @@ func _process(delta: float) -> void:
             person.global_position += desired_direction * pace * delta
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
             person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, delta * 5.0))
+            _play_npc_animation(person, true)
+        else:
+            _play_npc_animation(person, false)
 
 func _spawn_pedestrian(index: int) -> void:
     var person := Node3D.new()
@@ -167,11 +173,46 @@ func _spawn_pedestrian(index: int) -> void:
         shoe.material_override = footwear
         person.add_child(shoe)
 
+    if character_scene != null:
+        for child in person.get_children():
+            if child is MeshInstance3D:
+                (child as MeshInstance3D).visible = false
+        var character_instance := character_scene.instantiate() as Node3D
+        if character_instance != null:
+            character_instance.name = "RiggedPedestrian"
+            character_instance.scale = Vector3.ONE * 0.9
+            person.add_child(character_instance)
+            CharacterAssembler.attach_skinned_parts(character_instance, PackedStringArray([
+                "res://assets/character/hair_short02.glb",
+                "res://assets/character/clothing_tshirt.glb",
+                "res://assets/character/clothing_jeans.glb",
+                "res://assets/character/clothing_shoes.glb"
+            ]))
+            var npc_anim := CharacterAssembler.find_animation_player(character_instance)
+            if npc_anim != null:
+                npc_animations[person.get_instance_id()] = npc_anim
     add_child(person)
     pedestrians.append(person)
     speeds.append(rng.randf_range(walk_speed_min, walk_speed_max))
     destinations.append(Vector3.ZERO)
     _choose_next_destination(index)
+
+func _play_npc_animation(person: Node3D, moving: bool) -> void:
+    var anim := npc_animations.get(person.get_instance_id()) as AnimationPlayer
+    if anim == null:
+        return
+    var desired := ""
+    for animation_name in anim.get_animation_list():
+        var lowered := animation_name.to_lower()
+        if moving and lowered.contains("walk"):
+            desired = animation_name
+            break
+        if not moving and (lowered.contains("idle") or lowered.contains("stand")):
+            desired = animation_name
+            break
+    if desired != "" and anim.current_animation != desired:
+        anim.play(desired, 0.2)
+
 
 func _choose_next_destination(index: int) -> void:
     var person := pedestrians[index]
@@ -224,6 +265,7 @@ func set_crowd_limit(target_count: int) -> void:
     while pedestrians.size() > safe_count:
         var person: Node3D = pedestrians.pop_back()
         if is_instance_valid(person):
+            npc_animations.erase(person.get_instance_id())
             person.queue_free()
         destinations.pop_back()
         speeds.pop_back()
