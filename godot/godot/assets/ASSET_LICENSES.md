@@ -12,3 +12,12 @@
 
 ## Other source collection materials
 The upstream collection README identifies Quaternius vegetation, Poly Haven HDRIs and ambientCG PBR ground textures as CC0. They are not claimed as integrated unless files are explicitly added to the project.
+
+
+## Town Midrise Office External Stair Building
+- Integrated asset: `town_midrise_office.glb`.
+- Source: https://3d.freegameui.net/en/models/town-midrise-office-external-stair-building
+- License: CC0 1.0 (the asset page explicitly identifies the model as CC0/public domain and permits commercial use, modification and redistribution).
+- Format and reported size: GLB, approximately 5.5 MB; 36,504 triangles, 16 textures up to 2K.
+- The model is described by its source as a realistic mid-rise office / tenant building.
+- Download URL is pinned to the asset's immutable file identifier in the CI workflow.
