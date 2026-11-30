@@ -57,8 +57,8 @@ func _run_tests() -> void:
     for glb_root in glb_instances:
         # Use the same world-space bounds routine used by the city placement code.
         # This avoids stale child transforms in a headless test immediately after instantiation.
-        var visual_bounds: AABB = city_node.call("_get_global_mesh_bounds", glb_root)
-        if visual_bounds.size.length() > 0.01 and absf(visual_bounds.position.y) > 0.65:
+        var visual_bounds: AABB = city_node.call("_get_local_mesh_bounds", glb_root)
+        if visual_bounds.size.length() > 0.01 and absf(visual_bounds.position.y + glb_root.position.y) > 0.65:
             _fail("Imported GLB building is not grounded: bottom Y=%s" % visual_bounds.position.y)
             return
 
