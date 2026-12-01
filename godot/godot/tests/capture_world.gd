@@ -31,8 +31,8 @@ func _capture_world() -> void:
 
     # Face the western derelict block so its damaged shells, hanging vines and rubble
     # are visible in a separate real-game capture.
-    player.global_position = Vector3(-118.0, 1.2, 0.0)
-    player.rotation.y = PI * 0.5
+    player.global_position = Vector3(-90.0, 1.2, -80.0)
+    player.rotation.y = 2.43
     for frame_index in range(3):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
@@ -41,8 +41,8 @@ func _capture_world() -> void:
 
     # Face east from the outer road to frame the modern residential waterfront
     # with the promenade, seawall and sea behind the buildings.
-    player.global_position = Vector3(190.0, 1.2, 0.0)
-    player.rotation.y = -PI * 0.5
+    player.global_position = Vector3(175.0, 1.2, -85.0)
+    player.rotation.y = -2.55
     for frame_index in range(3):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Waterfront.png"):
