@@ -9,12 +9,15 @@ extends Node
 var sample_timer: float = 0.0
 var low_samples: int = 0
 var high_samples: int = 0
-var quality_tier: int = 1
+var quality_tier: int = 0
 var city: Node
 var crowd: Node
 var traffic: Node
 
 func _ready() -> void:
+    # The target Infinix HOT 60i has 4 GB physical RAM; begin conservatively
+    # on Android and allow the governor to raise quality after sustained headroom.
+    quality_tier = 0 if OS.has_feature("mobile") else 1
     city = get_parent().get_node_or_null("City")
     crowd = get_parent().get_node_or_null("PedestrianManager")
     traffic = get_parent().get_node_or_null("TrafficManager")
