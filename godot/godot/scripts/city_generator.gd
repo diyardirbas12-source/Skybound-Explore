@@ -1295,7 +1295,10 @@ func _build_lighting() -> void:
     sun_light = DirectionalLight3D.new()
     sun_light.rotation_degrees = Vector3(-48, -32, 0)
     sun_light.shadow_enabled = true
-    sun_light.directional_shadow_max_distance = 85.0
+    sun_light.directional_shadow_max_distance = 120.0
+    sun_light.directional_shadow_blend_splits = true
+    sun_light.shadow_bias = 0.07
+    sun_light.shadow_normal_bias = 1.35
     add_child(sun_light)
     var env := Environment.new()
     var sky := Sky.new()
@@ -1314,14 +1317,18 @@ func _build_lighting() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.tonemap_exposure = 1.0
     env.tonemap_white = 6.0
+    env.adjustment_enabled = true
+    env.adjustment_brightness = 1.02
+    env.adjustment_contrast = 1.06
+    env.adjustment_saturation = 1.08
     env.background_color = Color(0.48, 0.62, 0.72)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
     env.ambient_light_color = Color(0.55, 0.62, 0.72)
-    env.ambient_light_energy = 0.55
+    env.ambient_light_energy = 0.78
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
     env.fog_light_color = Color(0.62, 0.70, 0.75)
-    env.fog_density = 0.0007
+    env.fog_density = 0.00045
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
@@ -1367,13 +1374,13 @@ func _update_day_night() -> void:
     var daylight := clampf((sin(solar_angle) + 0.12) / 0.82, 0.0, 1.0)
     var warm_factor := 1.0 - clampf(abs(sin(solar_angle)) * 2.5, 0.0, 1.0)
     sun_light.rotation_degrees = Vector3(-sin(solar_angle) * 78.0, -32.0, 0.0)
-    sun_light.light_energy = lerpf(0.035, 1.15, daylight)
+    sun_light.light_energy = lerpf(0.06, 1.05, daylight)
     sun_light.light_color = Color(1.0, 0.72, 0.52).lerp(Color(1.0, 0.96, 0.88), daylight)
     window_mat.emission_energy_multiplier = lerpf(0.0, 0.85, 1.0 - daylight)
     for lamp in street_lights:
         lamp.light_energy = lerpf(0.0, 1.35, 1.0 - daylight)
     var env: Environment = world_environment.environment
-    env.ambient_light_energy = lerpf(0.12, 0.62, daylight)
+    env.ambient_light_energy = lerpf(0.28, 0.82, daylight)
     env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
     env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.42, 0.57, 0.72), daylight)
     if sky_material != null:
