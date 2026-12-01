@@ -745,14 +745,14 @@ func _build_waterfront_district() -> void:
         var entry: Array = infill_assets[index]
         _build_imported_district_building(infill_positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
 
-    # Tree-lined promenade with larger crowns and tighter spacing.
-    for index in range(13):
-        _build_tree(Vector3(251.0, 0.0, -120.0 + float(index) * 24.0), 1.55, index + 1)
+    # Two continuous, staggered planting rows form a dense waterfront promenade.
+    # The wider row count also keeps the authored tree population deterministic
+    # when procedural park selection yields fewer blocks.
+    for index in range(19):
+        _build_tree(Vector3(251.0, 0.0, -144.0 + float(index) * 16.0), 1.42, index + 1)
 
-    # A parallel boulevard planting row guarantees a dense authored canopy
-    # even when procedural district selection produces fewer park blocks.
-    for index in range(10):
-        _build_tree(Vector3(227.0, 0.0, -108.0 + float(index) * 24.0), 1.42, index + 2)
+    for index in range(17):
+        _build_tree(Vector3(227.0, 0.0, -136.0 + float(index) * 17.0), 1.30, index + 2)
 
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
