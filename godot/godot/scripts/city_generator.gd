@@ -108,47 +108,6 @@ func _setup_materials() -> void:
     road_mat.normal_texture = asphalt_normal_texture
     road_mat.normal_scale = 0.04
 
-    # Replace synthetic grain with real CC0 PBR maps when the CI asset pack is present.
-    var asphalt_color_map := load("res://assets/pbr/asphalt_color.jpg") as Texture2D
-    var asphalt_normal_map := load("res://assets/pbr/asphalt_normal.jpg") as Texture2D
-    var asphalt_roughness_map := load("res://assets/pbr/asphalt_roughness.jpg") as Texture2D
-    if asphalt_color_map != null and asphalt_normal_map != null and asphalt_roughness_map != null:
-        road_mat.albedo_color = Color.WHITE
-        road_mat.albedo_texture = asphalt_color_map
-        road_mat.normal_enabled = true
-        road_mat.normal_texture = asphalt_normal_map
-        road_mat.normal_scale = 0.42
-        road_mat.roughness_texture = asphalt_roughness_map
-        road_mat.roughness = 0.96
-        road_mat.ao_enabled = true
-        road_mat.uv1_triplanar = true
-        road_mat.uv1_scale = Vector3(0.58, 0.58, 0.58)
-
-    var concrete_color_map := load("res://assets/pbr/concrete_color.jpg") as Texture2D
-    var concrete_normal_map := load("res://assets/pbr/concrete_normal.jpg") as Texture2D
-    var concrete_roughness_map := load("res://assets/pbr/concrete_roughness.jpg") as Texture2D
-    if concrete_color_map != null and concrete_normal_map != null and concrete_roughness_map != null:
-        sidewalk_mat.albedo_color = Color(0.92, 0.92, 0.90)
-        sidewalk_mat.albedo_texture = concrete_color_map
-        sidewalk_mat.normal_enabled = true
-        sidewalk_mat.normal_texture = concrete_normal_map
-        sidewalk_mat.normal_scale = 0.30
-        sidewalk_mat.roughness_texture = concrete_roughness_map
-        sidewalk_mat.roughness = 0.94
-        sidewalk_mat.ao_enabled = true
-        sidewalk_mat.uv1_triplanar = true
-        sidewalk_mat.uv1_scale = Vector3(0.72, 0.72, 0.72)
-        paving_mat.albedo_color = Color(0.98, 0.96, 0.90)
-        paving_mat.albedo_texture = concrete_color_map
-        paving_mat.normal_enabled = true
-        paving_mat.normal_texture = concrete_normal_map
-        paving_mat.normal_scale = 0.24
-        paving_mat.roughness_texture = concrete_roughness_map
-        paving_mat.roughness = 0.96
-        paving_mat.ao_enabled = true
-        paving_mat.uv1_triplanar = true
-        paving_mat.uv1_scale = Vector3(0.90, 0.90, 0.90)
-
     leaf_card_texture = _create_leaf_card_texture()
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
     # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
