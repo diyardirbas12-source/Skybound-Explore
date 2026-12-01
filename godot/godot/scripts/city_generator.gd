@@ -511,27 +511,47 @@ func _add_facade_architecture(parent: Node3D, width: float, height: float, depth
     canopy.material_override = dark_metal
     parent.add_child(canopy)
 
-    # Recessed balcony rails on selected residential floors.
+    # Recessed residential balconies with slab, top rail and batched vertical balusters.
     if district > 0:
         var balcony_count := maxi(1, int(width / 3.0))
+        var balcony_bar_mesh := BoxMesh.new()
+        balcony_bar_mesh.size = Vector3(0.045, 0.48, 0.045)
+        var balcony_bars := MultiMesh.new()
+        balcony_bars.transform_format = MultiMesh.TRANSFORM_3D
+        balcony_bars.mesh = balcony_bar_mesh
+        var balcony_bar_count := int(ceil(float(floor_count) * 0.5)) * balcony_count * 5
+        balcony_bars.instance_count = balcony_bar_count
+        var balcony_bar_index := 0
         for floor_index in range(1, floor_count, 2):
             var y := -height * 0.5 + float(floor_index) * (height / float(floor_count)) + 0.48
             for balcony_index in range(balcony_count):
                 var x := (float(balcony_index) - float(balcony_count - 1) * 0.5) * (width / float(balcony_count))
+                var balcony_width := width / float(balcony_count) * 0.76
                 var slab := MeshInstance3D.new()
                 var slab_mesh := BoxMesh.new()
-                slab_mesh.size = Vector3(width / float(balcony_count) * 0.78, 0.10, 0.62)
+                slab_mesh.size = Vector3(balcony_width * 1.03, 0.10, 0.62)
                 slab.mesh = slab_mesh
                 slab.position = Vector3(x, y, depth * 0.5 + 0.30)
                 slab.material_override = concrete
                 parent.add_child(slab)
                 var rail := MeshInstance3D.new()
                 var rail_mesh := BoxMesh.new()
-                rail_mesh.size = Vector3(width / float(balcony_count) * 0.76, 0.055, 0.055)
+                rail_mesh.size = Vector3(balcony_width, 0.055, 0.055)
                 rail.mesh = rail_mesh
                 rail.position = Vector3(x, y + 0.52, depth * 0.5 + 0.58)
                 rail.material_override = dark_metal
                 parent.add_child(rail)
+                for bar_index in range(5):
+                    var bar_x := x + (float(bar_index) - 2.0) * balcony_width / 5.0
+                    var bar_transform := Transform3D(Basis.IDENTITY, Vector3(bar_x, y + 0.27, depth * 0.5 + 0.58))
+                    balcony_bars.set_instance_transform(balcony_bar_index, bar_transform)
+                    balcony_bar_index += 1
+        balcony_bars.instance_count = balcony_bar_index
+        var balcony_bar_instance := MultiMeshInstance3D.new()
+        balcony_bar_instance.name = "BalconyVerticalBalusters"
+        balcony_bar_instance.multimesh = balcony_bars
+        balcony_bar_instance.material_override = dark_metal
+        parent.add_child(balcony_bar_instance)
 
 
 func _create_leaf_card_texture() -> Texture2D:
