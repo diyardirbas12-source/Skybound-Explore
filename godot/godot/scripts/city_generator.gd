@@ -686,6 +686,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
             imported_tree.name = "ImportedTreeModel"
             _refine_imported_tree_materials(imported_tree)
             imported_root.add_child(imported_tree)
+            _add_imported_tree_canopy_fill(imported_root, variant)
             add_child(imported_root)
             return
 
@@ -788,6 +789,42 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_instance.material_override = canopy_material
     root_node.add_child(canopy_instance)
 
+func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
+    # Preserve the authored trunk/branch geometry, then add a restrained
+    # volumetric leaf layer to restore canopy density on mobile alpha-cutout renderers.
+    var palette := [
+        Color(0.13, 0.29, 0.105),
+        Color(0.18, 0.35, 0.13),
+        Color(0.22, 0.39, 0.16)
+    ]
+    var leaf_material := StandardMaterial3D.new()
+    leaf_material.albedo_color = palette[posmod(variant, palette.size())]
+    leaf_material.roughness = 1.0
+    var leaf_mesh := SphereMesh.new()
+    leaf_mesh.radial_segments = 10
+    leaf_mesh.rings = 6
+    var leaf_multimesh := MultiMesh.new()
+    leaf_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    leaf_multimesh.mesh = leaf_mesh
+    leaf_multimesh.instance_count = 11
+    var positions := [
+        Vector3(0.0, 8.0, 0.0), Vector3(1.7, 7.8, 0.0),
+        Vector3(-1.7, 7.9, 0.1), Vector3(0.1, 7.7, 1.7),
+        Vector3(-0.1, 7.9, -1.7), Vector3(1.1, 8.9, 1.0),
+        Vector3(-1.1, 8.8, 1.0), Vector3(1.1, 8.8, -1.0),
+        Vector3(-1.1, 8.9, -1.0), Vector3(0.0, 9.5, 0.0),
+        Vector3(0.0, 6.8, 0.0)
+    ]
+    for index in range(leaf_multimesh.instance_count):
+        var lobe_scale := Vector3(rng.randf_range(1.25, 1.75), rng.randf_range(0.95, 1.30), rng.randf_range(1.25, 1.75))
+        leaf_multimesh.set_instance_transform(index, Transform3D(Basis.from_scale(lobe_scale), positions[index]))
+    var foliage := MultiMeshInstance3D.new()
+    foliage.name = "ImportedTreeCanopyFill"
+    foliage.multimesh = leaf_multimesh
+    foliage.material_override = leaf_material
+    tree_root.add_child(foliage)
+
+
 func _refine_imported_tree_materials(root_node: Node3D) -> void:
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
     if root_node is MeshInstance3D:
@@ -801,7 +838,6 @@ func _refine_imported_tree_materials(root_node: Node3D) -> void:
             if source_material == null:
                 continue
             var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
-            print("TREE_MATERIAL_DIAG mesh=%s material=%s transparency=%s alpha=%s texture=%s" % [mesh_instance.name, source_material.resource_name, source_material.transparency, source_material.albedo_color.a, source_material.albedo_texture])
             if material_label.contains("leaf") or material_label.contains("leaves") or source_material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
                 var refined := source_material.duplicate(true) as StandardMaterial3D
                 if refined == null:
