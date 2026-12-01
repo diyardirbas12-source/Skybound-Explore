@@ -531,6 +531,13 @@ func _build_industrial_district() -> void:
             float(site["height"])
         )
         if placed == null:
+            # Keep a named district anchor even when the optional GLB cannot be
+            # loaded. Tests, map markers and future interaction systems can
+            # still identify the warehouse/service-depot location reliably.
+            var site_anchor := Node3D.new()
+            site_anchor.name = str(site["name"])
+            site_anchor.position = site_position
+            add_child(site_anchor)
             _build_building(site_position, 2, -PI * 0.25)
         # A low loading apron and striped service-yard edge make the area read
         # as a working industrial lot without adding expensive dynamic lights.
