@@ -669,6 +669,35 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     foliage.material_override = leaf_material
     root_node.add_child(foliage)
 
+    # Volumetric low-poly foliage lobes soften the leaf-card silhouette at distance.
+    var canopy_material := StandardMaterial3D.new()
+    var canopy_colors := [Color(0.13, 0.29, 0.105), Color(0.18, 0.35, 0.13), Color(0.22, 0.39, 0.16), Color(0.16, 0.32, 0.12)]
+    canopy_material.albedo_color = canopy_colors[posmod(variant, canopy_colors.size())]
+    canopy_material.roughness = 1.0
+    var canopy_mesh := SphereMesh.new()
+    canopy_mesh.radial_segments = 10
+    canopy_mesh.rings = 6
+    var canopy_lobes := MultiMesh.new()
+    canopy_lobes.transform_format = MultiMesh.TRANSFORM_3D
+    canopy_lobes.mesh = canopy_mesh
+    canopy_lobes.instance_count = 11
+    var canopy_layout := [
+        Vector3(0.0, 4.65, 0.0), Vector3(1.05, 4.55, 0.0),
+        Vector3(-1.0, 4.62, 0.12), Vector3(0.15, 4.55, 1.05),
+        Vector3(-0.12, 4.70, -1.02), Vector3(0.72, 5.18, 0.62),
+        Vector3(-0.78, 5.12, 0.55), Vector3(0.76, 5.08, -0.62),
+        Vector3(-0.72, 5.20, -0.62), Vector3(0.0, 5.48, 0.0),
+        Vector3(0.0, 3.95, 0.0)
+    ]
+    for lobe_index in range(canopy_lobes.instance_count):
+        var lobe_scale := Vector3(rng.randf_range(0.78, 1.12), rng.randf_range(0.62, 0.92), rng.randf_range(0.78, 1.10))
+        canopy_lobes.set_instance_transform(lobe_index, Transform3D(Basis.from_scale(lobe_scale), canopy_layout[lobe_index]))
+    var canopy_instance := MultiMeshInstance3D.new()
+    canopy_instance.name = "VolumetricLeafCanopy"
+    canopy_instance.multimesh = canopy_lobes
+    canopy_instance.material_override = canopy_material
+    root_node.add_child(canopy_instance)
+
 func _add_tree_branch(parent: Node3D, start: Vector3, finish: Vector3, radius: float, material: Material) -> void:
     var direction := finish - start
     var branch := MeshInstance3D.new()
