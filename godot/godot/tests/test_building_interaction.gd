@@ -161,17 +161,24 @@ func _run_tests() -> void:
 
     # All buildings actually placed in the city are checked below in world space.
     # Procedural buildings must use the same terrain datum, not merely pass the GLB check.
+    var tree_model_paths := [
+        "res://assets/trees/beech_tree.glb",
+        "res://assets/trees/sugar_maple.glb",
+        "res://assets/trees/plane_tree.glb"
+    ]
+    for tree_model_path in tree_model_paths:
+        if not ResourceLoader.exists(tree_model_path) or not (load(tree_model_path) is PackedScene):
+            _fail("Detailed broadleaf tree GLB failed to import: " + tree_model_path)
+            return
     var natural_trees := city_node.find_children("NaturalBroadleafTree", "Node3D", true, false)
     if natural_trees.is_empty():
         _fail("No natural broadleaf trees were generated.")
         return
-    var trees_with_volume := 0
     for tree_node in natural_trees:
-        if tree_node.get_node_or_null("VolumetricLeafCanopy") != null:
-            trees_with_volume += 1
-    if trees_with_volume != natural_trees.size():
-        _fail("Some trees are missing their volumetric foliage canopy.")
-        return
+        var imported_tree := tree_node.get_node_or_null("ImportedTreeModel") as Node3D
+        if imported_tree == null or imported_tree.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("A park tree is missing its authored species GLB mesh: " + tree_node.name)
+            return
 
     var procedural_buildings := city_node.find_children("DetailedProceduralBuilding", "StaticBody3D", true, false)
     if procedural_buildings.is_empty():
