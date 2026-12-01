@@ -94,8 +94,10 @@ func _run_tests() -> void:
     if city_node.find_children("WaterfrontResidentialInfill_*", "Node3D", true, false).size() != 4:
         _fail("The waterfront skyline is missing four secondary residential buildings.")
         return
-    if city_node.find_children("NaturalBroadleafTree", "Node3D", true, false).size() < 30:
-        _fail("The city must include a dense, authored tree population in its parks and themed districts.")
+    var authored_tree_count := get_nodes_in_group("city_trees").size()
+    print("Authored city tree count: ", authored_tree_count)
+    if authored_tree_count < 30:
+        _fail("The city must include at least 30 authored trees; found %d." % authored_tree_count)
         return
     if city_node.find_children("RuinsVine_*", "Node3D", true, false).size() != 12:
         _fail("The derelict district must place three hanging vine GLBs on each ruined landmark.")
