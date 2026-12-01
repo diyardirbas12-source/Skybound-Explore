@@ -743,7 +743,7 @@ func _build_waterfront_district() -> void:
         _build_imported_district_building(infill_positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
 
     # Tree-lined promenade with larger crowns and tighter spacing.
-    for index in range(11):
+    for index in range(13):
         _build_tree(Vector3(251.0, 0.0, -120.0 + float(index) * 24.0), 1.55, index + 1)
 
 
