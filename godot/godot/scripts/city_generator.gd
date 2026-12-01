@@ -511,13 +511,13 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
 
 
 func _build_ruined_district() -> void:
-    # A dedicated post-disaster block on the west side, using authored damaged
-    # apartment, hospital, factory and exposed-concrete ruin geometry.
+    # A dedicated post-disaster block on the west side. The same scanned shell
+    # is reused at two scales; warehouse and fuel station add different silhouettes.
     var ruin_assets := [
-        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell", 13.16],
-        ["res://assets/ruins/abandoned_apartment_block.glb", "RuinedDistrictBuilding_Apartments", 14.86],
-        ["res://assets/ruins/abandoned_hospital.glb", "RuinedDistrictBuilding_Hospital", 12.21],
-        ["res://assets/ruins/abandoned_factory.glb", "RuinedDistrictBuilding_Factory", 18.97]
+        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_A", 13.16],
+        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_B", 15.2],
+        ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 12.0],
+        ["res://assets/ruins/abandoned_fuel_station.glb", "RuinedDistrictBuilding_FuelStation", 8.5]
     ]
     var positions := [
         Vector3(-158.0, 0.0, -82.0),
@@ -526,31 +526,64 @@ func _build_ruined_district() -> void:
         Vector3(-158.0, 0.0, 84.0)
     ]
     var placed: Array[Node3D] = []
+    var hanging_vine_scene := load("res://assets/ruins/long_hanging_vine.glb") as PackedScene
+    var creeping_ivy_scene := load("res://assets/ruins/creeping_ivy.glb") as PackedScene
     for index in range(ruin_assets.size()):
         var entry: Array = ruin_assets[index]
         var building := _build_imported_district_building(positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
-        if building != null:
-            placed.append(building)
-    # Ivy-covered wall modules dress the exposed street-facing elevations.
-    var ivy_scene := load("res://assets/ruins/ivy_covered_wall.glb") as PackedScene
-    if ivy_scene != null:
-        for index in range(placed.size()):
-            var building := placed[index]
-            var local_bounds := _get_local_mesh_bounds(building)
-            var ivy := ivy_scene.instantiate() as Node3D
-            if ivy == null:
+        if building == null:
+            continue
+        placed.append(building)
+        var building_bounds := _get_local_mesh_bounds(building)
+        if hanging_vine_scene != null:
+            var vine_probe := hanging_vine_scene.instantiate() as Node3D
+            if vine_probe != null:
+                var vine_height := _get_local_mesh_bounds(vine_probe).size.y * 1.05
+                vine_probe.free()
+                for vine_index in range(2):
+                    var vine := hanging_vine_scene.instantiate() as Node3D
+                    if vine == null:
+                        continue
+                    vine.name = "RuinsVine_%02d_%02d" % [index, vine_index]
+                    vine.scale = Vector3.ONE * 1.05
+                    vine.rotation.y = PI * 0.5
+                    var z_offset := (float(vine_index) - 0.5) * 5.2
+                    vine.position = building.position + Vector3(building_bounds.size.z * 0.5 + 0.16, building_bounds.size.y - vine_height, z_offset)
+                    add_child(vine)
+        if creeping_ivy_scene != null:
+            for patch_index in range(3):
+                var patch := creeping_ivy_scene.instantiate() as Node3D
+                if patch == null:
+                    continue
+                patch.name = "RuinsGroundIvy_%02d_%02d" % [index, patch_index]
+                patch.scale = Vector3.ONE * 1.8
+                patch.rotation.y = float(patch_index) * 0.9
+                var z_offset := (float(patch_index) - 1.0) * 2.8
+                patch.position = building.position + Vector3(building_bounds.size.z * 0.5 + 1.0, 0.015, z_offset)
+                add_child(patch)
+
+    var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
+    if rubble_scene != null:
+        var rubble_positions := [
+            Vector3(-145.0, 0.0, -112.0),
+            Vector3(-145.0, 0.0, -52.0),
+            Vector3(-145.0, 0.0, 8.0),
+            Vector3(-145.0, 0.0, 68.0)
+        ]
+        for index in range(rubble_positions.size()):
+            var rubble := rubble_scene.instantiate() as Node3D
+            if rubble == null:
                 continue
-            ivy.name = "RuinsIvy_%02d" % index
-            ivy.scale = Vector3(1.45, 1.45, 1.45)
-            ivy.rotation.y = PI * 0.5
-            var forward_depth := local_bounds.size.z
-            ivy.position = building.position + Vector3(forward_depth * 0.5 + 0.32, 0.0, 0.0)
-            add_child(ivy)
+            rubble.name = "RuinsRubble_%02d" % index
+            rubble.scale = Vector3.ONE * (0.78 + float(index % 2) * 0.16)
+            rubble.rotation.y = float(index) * 0.71
+            rubble.position = rubble_positions[index] + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+            add_child(rubble)
 
 
 func _build_waterfront_district() -> void:
     # Water lies beyond the east edge of the city; the quay and promenade
-    # connect the residential blocks to the shoreline without covering roads.
+    # connect three distinct modern residential blocks to the shoreline.
     var water := MeshInstance3D.new()
     water.name = "WaterfrontSea"
     var water_mesh := PlaneMesh.new()
@@ -584,9 +617,9 @@ func _build_waterfront_district() -> void:
     add_child(seawall)
 
     var waterfront_assets := [
-        ["res://assets/waterfront/balcony_apartment_building.glb", "WaterfrontBuilding_Balcony", 23.75],
-        ["res://assets/waterfront/stepped_terrace_apartments.glb", "WaterfrontBuilding_Terrace", 18.90],
-        ["res://assets/waterfront/modern_apartment_building.glb", "WaterfrontBuilding_Modern", 25.16]
+        ["res://assets/waterfront/apartment_block.glb", "WaterfrontBuilding_ApartmentBlock", 22.0],
+        ["res://assets/waterfront/korean_apartment_tower.glb", "WaterfrontBuilding_Tower", 34.0],
+        ["res://assets/waterfront/mixed_tenant_block.glb", "WaterfrontBuilding_MixedTenant", 24.0]
     ]
     var positions := [
         Vector3(232.0, 0.0, -62.0),
@@ -597,9 +630,9 @@ func _build_waterfront_district() -> void:
         var entry: Array = waterfront_assets[index]
         _build_imported_district_building(positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
 
-    # A restrained line of authored trees softens the promenade without hiding facades.
     for index in range(5):
         _build_tree(Vector3(251.0, 0.0, -96.0 + float(index) * 48.0), 0.82, index + 1)
+
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var packed := load("res://assets/town_midrise_office.glb") as PackedScene
