@@ -29,6 +29,10 @@ if len(sys.argv) not in (2, 3):
     raise SystemExit("usage: normalize_grounded_glb.py MODEL.glb [MINIMUM_HEIGHT]")
 path = Path(sys.argv[1])
 minimum_height = float(sys.argv[2]) if len(sys.argv) == 3 else 2.0
+before = read_glb_json(path)
+before_materials = len(before.get("materials", []))
+before_textures = len(before.get("textures", []))
+before_images = len(before.get("images", []))
 centered_path = path.with_name(path.stem + ".centered.glb")
 
 # glTF-Transform's center transform preserves the source scene graph, PBR
