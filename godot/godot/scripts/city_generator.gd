@@ -667,6 +667,28 @@ func _create_leaf_card_texture() -> Texture2D:
 
 
 func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
+    # Prefer authored species models: beech, sugar maple and plane tree each
+    # carry a distinct branching pattern, trunk and leaf silhouette.
+    var tree_model_paths := [
+        "res://assets/trees/beech_tree.glb",
+        "res://assets/trees/sugar_maple.glb",
+        "res://assets/trees/plane_tree.glb"
+    ]
+    var selected_tree_path: String = tree_model_paths[posmod(variant, tree_model_paths.size())]
+    var selected_tree_scene := load(selected_tree_path) as PackedScene
+    if selected_tree_scene != null:
+        var imported_root := Node3D.new()
+        imported_root.name = "NaturalBroadleafTree"
+        imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+        imported_root.scale = Vector3.ONE * tree_scale * 0.58
+        var imported_tree := selected_tree_scene.instantiate() as Node3D
+        if imported_tree != null:
+            imported_tree.name = "ImportedTreeModel"
+            imported_root.add_child(imported_tree)
+            add_child(imported_root)
+            return
+
+    # Procedural fallback remains available for offline editor runs without CI assets.
     var root_node := Node3D.new()
     root_node.name = "NaturalBroadleafTree"
     root_node.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
