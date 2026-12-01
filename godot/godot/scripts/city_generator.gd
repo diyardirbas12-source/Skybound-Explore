@@ -684,6 +684,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         var imported_tree := selected_tree_scene.instantiate() as Node3D
         if imported_tree != null:
             imported_tree.name = "ImportedTreeModel"
+            _refine_imported_tree_materials(imported_tree)
             imported_root.add_child(imported_tree)
             add_child(imported_root)
             return
@@ -786,6 +787,33 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_instance.multimesh = canopy_lobes
     canopy_instance.material_override = canopy_material
     root_node.add_child(canopy_instance)
+
+func _refine_imported_tree_materials(root_node: Node3D) -> void:
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
+    for node in mesh_nodes:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        for surface_index in range(mesh_instance.mesh.get_surface_count()):
+            var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+            if source_material == null:
+                continue
+            var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
+            if material_label.contains("leaf") or material_label.contains("leaves") or source_material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+                var refined := source_material.duplicate(true) as StandardMaterial3D
+                if refined == null:
+                    continue
+                # GLB alpha-mask foliage needs a permissive cutout threshold and
+                # double-sided cards in Godot's mobile GL Compatibility renderer.
+                refined.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+                refined.alpha_scissor_threshold = 0.12
+                refined.cull_mode = BaseMaterial3D.CULL_DISABLED
+                refined.albedo_color.a = 1.0
+                refined.roughness = 1.0
+                mesh_instance.set_surface_override_material(surface_index, refined)
+
 
 func _add_tree_branch(parent: Node3D, start: Vector3, finish: Vector3, radius: float, material: Material) -> void:
     var direction := finish - start
