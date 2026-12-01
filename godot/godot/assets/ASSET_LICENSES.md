@@ -56,3 +56,14 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - CI downloads glTF at 2K, bundles dependencies into self-contained GLB files, caps textures at 1K, and simplifies the hero tree for mobile use. The street lamp retains its authored geometry.
 - Placement: six high-detail street lamps are used among the outer-ring fixtures; Poly Haven Tree Small 02 is one of the park tree variants. The lighter existing broadleaf models remain as additional species.
 - The tree is simplified for Android. It is not shipped at its original 5M-triangle source density.
+
+
+## Post-apocalyptic district GLBs
+- `ruined_apartment_shell.glb` — Ruined Apartment Shell, tevy, v2 LOD1, pinned source: https://tevy.dev/models/ruined-apartment-shell/v2/lod1.glb
+- `abandoned_apartment_block.glb`, `abandoned_hospital.glb`, `abandoned_factory.glb`, `ivy_covered_wall.glb` — vinish.dev authored models, source library: https://vinish.dev/free-3d-models/abandoned-buildings and https://vinish.dev/free-3d-models/vines-and-ivy
+- tevy model license: CC0 1.0. vinish.dev models: CC BY 4.0; required credit: "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". Models are optimized for Android and normalized to grounded Y-up pivots during CI.
+
+## Modern waterfront district GLBs
+- `balcony_apartment_building.glb`, `stepped_terrace_apartments.glb`, `modern_apartment_building.glb` — vinish.dev, https://vinish.dev/free-3d-models/apartment-buildings
+- License: CC BY 4.0; required credit: "Apartment building models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0".
+- All imported models are optimized to 1K maximum texture resolution, grounded at Y=0, placed in the eastern waterfront district and given simple static collision proxies. The district includes a water plane, promenade and seawall.
