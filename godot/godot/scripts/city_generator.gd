@@ -809,6 +809,17 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
+    # Match the imported mesh bounds with a single low-cost collision volume so
+    # the expanded outer districts cannot be walked or driven through.
+    var collision_body := StaticBody3D.new()
+    collision_body.name = "ImportedBuildingCollision"
+    var collision := CollisionShape3D.new()
+    var collision_box := BoxShape3D.new()
+    collision_box.size = local_bounds.size
+    collision.shape = collision_box
+    collision.position = local_bounds.position + local_bounds.size * 0.5
+    collision_body.add_child(collision)
+    building.add_child(collision_body)
     add_child(building)
     return true
 
