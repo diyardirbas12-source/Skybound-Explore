@@ -398,13 +398,13 @@ func _build_district_blocks() -> void:
             if ring_index == 0 and i == 3:
                 if not _build_imported_office_building(block_position, angle, 24.0):
                     _build_building(block_position, ring_index, angle)
-            elif ring_index == 0 and i == 20:
+            elif ring_index == 0 and i == 7:
                 if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
                     _build_building(block_position, ring_index, angle)
-            elif ring_index == 1 and i % 18 == 0:
+            elif ring_index == 1 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "office_building", 15.0):
                     _build_building(block_position, ring_index, angle)
-            elif ring_index == 2 and i % 18 == 0:
+            elif ring_index == 2 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "mixed_use_building", 12.0):
                     _build_building(block_position, ring_index, angle)
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
@@ -1022,7 +1022,6 @@ func _build_lighting() -> void:
     sky.sky_material = sky_material
     env.background_mode = Environment.BG_SKY
     env.sky = sky
-    env.sky_energy_multiplier = 0.9
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
     env.tonemap_exposure = 1.0
     env.tonemap_white = 6.0
