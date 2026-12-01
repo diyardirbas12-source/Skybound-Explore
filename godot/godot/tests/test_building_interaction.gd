@@ -332,6 +332,12 @@ func _run_tests() -> void:
         if imported_tree == null or imported_tree.find_children("*", "MeshInstance3D", true, false).is_empty():
             _fail("A park tree is missing its authored species GLB mesh: " + tree_node.name)
             return
+        var tree_meshes := imported_tree.find_children("*", "MeshInstance3D", true, false)
+        for tree_mesh_node in tree_meshes:
+            var tree_mesh := tree_mesh_node as MeshInstance3D
+            if tree_mesh == null or tree_mesh.visibility_range_end < 220.0 or tree_mesh.visibility_range_end > 260.0:
+                _fail("An imported tree is missing its mobile visibility LOD: " + tree_node.name)
+                return
         var canopy_nodes := tree_node.find_children("ImportedTreeCanopyFill", "MultiMeshInstance3D", true, false)
         if not canopy_nodes.is_empty():
             _fail("An authored tree has redundant procedural foliage layered over its GLB canopy: " + tree_node.name)
@@ -399,6 +405,11 @@ func _run_tests() -> void:
         return
     if player.global_position.distance_to(saved_position) > 0.05 or absf(float(city_node.get("day_phase")) - 0.73) > 0.001:
         _fail("Save/load did not restore player position and day phase.")
+        return
+
+    var city_environment_interval := float(city_node.get("environment_update_interval"))
+    if city_environment_interval < 0.05 or city_environment_interval > 0.25:
+        _fail("City environment updates are not throttled for mobile performance.")
         return
 
     var quality := world.get_node("AdaptiveQuality")
