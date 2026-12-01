@@ -55,6 +55,16 @@ jobs:
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
 
+          # Species-specific broadleaf trees with real branching silhouettes and leaf meshes.
+          TREE_DIR="godot/godot/assets/trees"
+          mkdir -p "$TREE_DIR"
+          curl --fail --location --retry 3 "https://vinish-models.pages.dev/broadleaf-trees/beech-tree.glb" -o "$TREE_DIR/beech_tree.glb"
+          curl --fail --location --retry 3 "https://vinish-models.pages.dev/broadleaf-trees/sugar-maple.glb" -o "$TREE_DIR/sugar_maple.glb"
+          curl --fail --location --retry 3 "https://vinish-models.pages.dev/broadleaf-trees/plane-tree.glb" -o "$TREE_DIR/plane_tree.glb"
+          test "$(stat -c%s "$TREE_DIR/beech_tree.glb")" -gt 300000
+          test "$(stat -c%s "$TREE_DIR/sugar_maple.glb")" -gt 300000
+          test "$(stat -c%s "$TREE_DIR/plane_tree.glb")" -gt 300000
+
           # Rigged human character and interchangeable CC0 MakeHuman-derived parts.
           CHARACTER_BASE="https://raw.githubusercontent.com/kblood/CharacterCreator/852e48f316b90a0937234886630e4fb4cdfd1f78/output"
           CHARACTER_DIR="godot/godot/assets/character"
