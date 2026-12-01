@@ -596,7 +596,10 @@ func _build_ruined_district() -> void:
         Vector3(-190.0, 0.0, 122.0),
         Vector3(-130.0, 0.0, -118.0), Vector3(-130.0, 0.0, -78.0),
         Vector3(-130.0, 0.0, -38.0), Vector3(-130.0, 0.0, 42.0),
-        Vector3(-130.0, 0.0, 82.0), Vector3(-130.0, 0.0, 122.0)
+        Vector3(-130.0, 0.0, 82.0), Vector3(-130.0, 0.0, 122.0),
+        Vector3(-160.0, 0.0, -100.0), Vector3(-160.0, 0.0, -64.0),
+        Vector3(-160.0, 0.0, -28.0), Vector3(-160.0, 0.0, 8.0),
+        Vector3(-160.0, 0.0, 44.0), Vector3(-160.0, 0.0, 80.0)
     ]
     for index in range(ruin_tree_positions.size()):
         _build_tree(ruin_tree_positions[index], 1.75, index + 2)
