@@ -43,6 +43,7 @@ func _ready() -> void:
     _build_ring_roads()
     _build_ring_sidewalks()
     _build_radial_roads()
+    _build_road_surface_details()
     _build_district_blocks()
     _build_enterable_building()
     _build_central_plaza()
@@ -377,6 +378,61 @@ func _build_radial_roads() -> void:
     crossing_instance.multimesh = crossings
     crossing_instance.material_override = road_line_mat
     add_child(crossing_instance)
+
+func _build_road_surface_details() -> void:
+    var dash_mesh := BoxMesh.new()
+    dash_mesh.size = Vector3(0.16, 0.025, 3.1)
+    var dash_multimesh := MultiMesh.new()
+    dash_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    dash_multimesh.mesh = dash_mesh
+    var dashes_per_side := 11
+    dash_multimesh.instance_count = 8 * 2 * dashes_per_side
+    var dash_index := 0
+    for road_index in range(8):
+        var angle := TAU * float(road_index) / 8.0
+        var forward := Vector3(sin(angle), 0.0, cos(angle))
+        var right := Vector3(cos(angle), 0.0, -sin(angle))
+        for dash_number in range(dashes_per_side):
+            var radius := 34.0 + float(dash_number) * 17.0
+            for lane_offset in [-3.7, 3.7]:
+                var position := forward * radius + right * lane_offset
+                dash_multimesh.set_instance_transform(dash_index, Transform3D(Basis(Vector3.UP, angle), Vector3(position.x, TERRAIN_TOP_Y + 0.018, position.z)))
+                dash_index += 1
+    var dash_material := StandardMaterial3D.new()
+    dash_material.albedo_color = Color(0.88, 0.87, 0.78)
+    dash_material.roughness = 0.92
+    var dash_instance := MultiMeshInstance3D.new()
+    dash_instance.name = "RadialRoadLaneDashes"
+    dash_instance.multimesh = dash_multimesh
+    dash_instance.material_override = dash_material
+    add_child(dash_instance)
+
+    var cover_mesh := CylinderMesh.new()
+    cover_mesh.top_radius = 0.52
+    cover_mesh.bottom_radius = 0.52
+    cover_mesh.height = 0.035
+    cover_mesh.radial_segments = 20
+    var cover_multimesh := MultiMesh.new()
+    cover_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    cover_multimesh.mesh = cover_mesh
+    cover_multimesh.instance_count = 32
+    var cover_index := 0
+    for ring_radius in [48.0, 96.0, 148.0, 204.0]:
+        for road_index in range(8):
+            var angle := TAU * (float(road_index) + 0.35) / 8.0
+            var position := Vector3(sin(angle) * ring_radius, TERRAIN_TOP_Y + 0.012, cos(angle) * ring_radius)
+            cover_multimesh.set_instance_transform(cover_index, Transform3D(Basis.IDENTITY, position))
+            cover_index += 1
+    var cover_material := StandardMaterial3D.new()
+    cover_material.albedo_color = Color(0.19, 0.21, 0.22)
+    cover_material.roughness = 0.88
+    cover_material.metallic = 0.28
+    var cover_instance := MultiMeshInstance3D.new()
+    cover_instance.name = "RoadManholeCovers"
+    cover_instance.multimesh = cover_multimesh
+    cover_instance.material_override = cover_material
+    add_child(cover_instance)
+
 
 func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
@@ -802,23 +858,24 @@ func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
     leaf_material.albedo_color = palette[posmod(variant, palette.size())]
     leaf_material.roughness = 1.0
     var leaf_mesh := SphereMesh.new()
-    leaf_mesh.radial_segments = 10
-    leaf_mesh.rings = 6
+    leaf_mesh.radial_segments = 8
+    leaf_mesh.rings = 5
     var leaf_multimesh := MultiMesh.new()
     leaf_multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    leaf_multimesh.use_colors = true
     leaf_multimesh.mesh = leaf_mesh
-    leaf_multimesh.instance_count = 11
-    var positions := [
-        Vector3(0.0, 8.0, 0.0), Vector3(1.7, 7.8, 0.0),
-        Vector3(-1.7, 7.9, 0.1), Vector3(0.1, 7.7, 1.7),
-        Vector3(-0.1, 7.9, -1.7), Vector3(1.1, 8.9, 1.0),
-        Vector3(-1.1, 8.8, 1.0), Vector3(1.1, 8.8, -1.0),
-        Vector3(-1.1, 8.9, -1.0), Vector3(0.0, 9.5, 0.0),
-        Vector3(0.0, 6.8, 0.0)
-    ]
+    leaf_multimesh.instance_count = 24
     for index in range(leaf_multimesh.instance_count):
-        var lobe_scale := Vector3(rng.randf_range(1.25, 1.75), rng.randf_range(0.95, 1.30), rng.randf_range(1.25, 1.75))
-        leaf_multimesh.set_instance_transform(index, Transform3D(Basis.from_scale(lobe_scale), positions[index]))
+        var angle := TAU * float(index) / float(leaf_multimesh.instance_count)
+        var vertical_wave := sin(float(index) * 1.73) * 1.15
+        var radial_wave := 3.0 + cos(float(index) * 2.31) * 0.35
+        var position := Vector3(cos(angle) * radial_wave, 9.0 + vertical_wave, sin(angle) * radial_wave)
+        var lobe_scale := Vector3(rng.randf_range(0.82, 1.16), rng.randf_range(0.70, 0.98), rng.randf_range(0.82, 1.16))
+        leaf_multimesh.set_instance_transform(index, Transform3D(Basis.from_scale(lobe_scale), position))
+        var tint := palette[posmod(index + variant, palette.size())].lightened(rng.randf_range(0.0, 0.12))
+        leaf_multimesh.set_instance_color(index, tint)
+    leaf_material.albedo_color = Color.WHITE
+    leaf_material.vertex_color_use_as_albedo = true
     var foliage := MultiMeshInstance3D.new()
     foliage.name = "ImportedTreeCanopyFill"
     foliage.multimesh = leaf_multimesh
