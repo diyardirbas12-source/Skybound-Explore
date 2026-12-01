@@ -92,19 +92,23 @@ func _refine_character_materials(root_node: Node3D) -> void:
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.18
             elif material_label.contains("skin") or material_label.contains("body") or material_label.contains("face"):
-                refined.roughness = 0.66
+                refined.roughness = 0.72
                 refined.metallic = 0.0
-                refined.specular = 0.42
+                refined.specular = 0.38
                 refined.subsurf_scatter_enabled = true
-                refined.subsurf_scatter_strength = 0.035
+                refined.subsurf_scatter_strength = 0.05
                 refined.subsurf_scatter_transmittance_color = Color(0.82, 0.48, 0.34)
             elif material_label.contains("hair"):
-                refined.roughness = 0.82
+                refined.roughness = 0.68
                 refined.metallic = 0.0
-                refined.specular = 0.22
+                refined.specular = 0.30
+                refined.anisotropy_enabled = true
+                refined.anisotropy = 0.18
             else:
-                refined.roughness = maxf(refined.roughness, 0.68)
-                refined.metallic = minf(refined.metallic, 0.08)
+                refined.roughness = maxf(refined.roughness, 0.76)
+                refined.metallic = minf(refined.metallic, 0.06)
+                refined.clearcoat_enabled = true
+                refined.clearcoat = 0.04
             mesh_instance.set_surface_override_material(surface_index, refined)
 
 func _build_fallback_humanoid() -> void:
