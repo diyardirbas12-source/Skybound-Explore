@@ -76,6 +76,7 @@ func _refine_character_materials(root_node: Node3D) -> void:
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
         mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        mesh_instance.extra_cull_margin = 0.35
         for surface_index in range(mesh_instance.mesh.get_surface_count()):
             var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
             if source_material == null:
@@ -85,16 +86,19 @@ func _refine_character_materials(root_node: Node3D) -> void:
                 continue
             var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
             if material_label.contains("eye"):
-                refined.roughness = 0.2
-                refined.metallic = 0.02
-                refined.specular = 0.58
+                refined.roughness = 0.16
+                refined.metallic = 0.0
+                refined.specular = 0.62
+                refined.clearcoat_enabled = true
+                refined.clearcoat = 0.18
             elif material_label.contains("skin") or material_label.contains("body") or material_label.contains("face"):
-                refined.roughness = 0.72
+                refined.roughness = 0.66
                 refined.metallic = 0.0
-                refined.specular = 0.38
+                refined.specular = 0.42
             elif material_label.contains("hair"):
-                refined.roughness = 0.78
+                refined.roughness = 0.82
                 refined.metallic = 0.0
+                refined.specular = 0.22
             else:
                 refined.roughness = maxf(refined.roughness, 0.68)
                 refined.metallic = minf(refined.metallic, 0.08)
