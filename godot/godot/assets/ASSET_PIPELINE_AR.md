@@ -71,3 +71,11 @@
 - مصدر النسخ المثبت: https://github.com/petroulacl/fps-buildings-env-kit/tree/1dd8e932402deb82422920df2e7fd079391e55d3/buildings/kenney-city-kit-suburban/Models/GLB%20format
 - يتم تنزيلها في GitHub Actions إلى `assets/kenney_city_kit/` قبل استيراد Godot وتصدير Android.
 - الطراز بصري مبسط منخفض التفاصيل؛ لا يُسوّق على أنه photorealistic.
+
+
+## Poly Haven CC0 high-detail GLB integration
+- The Android CI retrieves `street_lamp_01` and `tree_small_02` through the official Poly Haven files API at 2K.
+- External glTF buffer and image dependencies are bundled into self-contained GLB files.
+- Texture maps are capped at 1K for Android. The 31k-triangle street lamp keeps its source geometry; the 5M-triangle scanned tree is simplified with meshoptimizer before import.
+- The city uses six Poly Haven street lamps as detailed hero fixtures and includes the Poly Haven tree as an additional park species. The existing lightweight tree/lamp variants remain for density and performance.
+- Every asset is checked for valid source metadata, CC0 provenance, complete external dependencies, normalized Y-up ground bounds, successful Godot import and expected runtime instance counts.
