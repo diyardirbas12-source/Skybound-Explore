@@ -78,6 +78,23 @@ func _run_tests() -> void:
             _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
             return
 
+    var lane_marking_nodes := city_node.find_children("RadialRoadLaneDashes", "MultiMeshInstance3D", true, false)
+    if lane_marking_nodes.size() != 1:
+        _fail("Radial road lane markings are missing.")
+        return
+    var lane_markings := lane_marking_nodes[0] as MultiMeshInstance3D
+    if lane_markings.multimesh == null or lane_markings.multimesh.instance_count != 176:
+        _fail("Radial road lane marking layout is incomplete.")
+        return
+    var manhole_nodes := city_node.find_children("RoadManholeCovers", "MultiMeshInstance3D", true, false)
+    if manhole_nodes.size() != 1:
+        _fail("Road manhole covers are missing.")
+        return
+    var manholes := manhole_nodes[0] as MultiMeshInstance3D
+    if manholes.multimesh == null or manholes.multimesh.instance_count != 32:
+        _fail("Road manhole cover layout is incomplete.")
+        return
+
     var imported_offices := city_node.find_children("ImportedGLBOfficeBuilding", "Node3D", true, false)
     if imported_offices.size() != 1:
         _fail("The normalized realistic office GLB was not placed exactly once.")
