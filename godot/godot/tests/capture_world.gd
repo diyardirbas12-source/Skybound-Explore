@@ -23,36 +23,33 @@ func _capture_world() -> void:
         quit(3)
         return
 
-    # Freeze the player controller after the baseline capture. The camera remains
-    # parented to the player, so teleporting the body updates the real gameplay view
-    # without waiting for unnecessary physics steps between static screenshots.
+    # Freeze gameplay actors and use a dedicated capture camera. Keeping the
+    # camera independent from the player spring arm prevents the controller from
+    # overwriting scripted viewpoints during automated screenshots.
     player.set_physics_process(false)
     player.set_process(false)
     player.velocity = Vector3.ZERO
-    var spring_arm := player.get_node("CameraPivot/SpringArm3D") as SpringArm3D
-    var camera := spring_arm.get_node("Camera3D") as Camera3D
-    spring_arm.set_physics_process(false)
-    spring_arm.set_process(false)
-    camera.set_physics_process(false)
-    camera.set_process(false)
-    camera.fov = 70.0
-    camera.make_current()
+    var capture_camera := Camera3D.new()
+    capture_camera.name = "AutomatedDistrictCaptureCamera"
+    capture_camera.fov = 64.0
+    capture_camera.near = 0.1
+    capture_camera.far = 650.0
+    game_root.add_child(capture_camera)
+    capture_camera.make_current()
 
-    # Place the real gameplay camera at a clear elevated street-corner view of
-    # the damaged shells, hanging vines, broadleaf trees and rubble.
-    camera.global_position = Vector3(-92.0, 34.0, -98.0)
-    camera.look_at(Vector3(-158.0, 11.0, 0.0), Vector3.UP)
-    for frame_index in range(3):
+    # Look across the entire derelict block from outside its western edge.
+    capture_camera.global_position = Vector3(-230.0, 38.0, -110.0)
+    capture_camera.look_at(Vector3(-158.0, 8.0, 0.0), Vector3.UP)
+    for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
         quit(4)
         return
 
-    # Re-aim the same gameplay camera across the residential blocks, promenade,
-    # seawall and water to verify the waterfront composition.
-    camera.global_position = Vector3(158.0, 36.0, -110.0)
-    camera.look_at(Vector3(232.0, 14.0, 0.0), Vector3.UP)
-    for frame_index in range(3):
+    # Frame the imported residential buildings, promenade, seawall and sea.
+    capture_camera.global_position = Vector3(128.0, 44.0, -118.0)
+    capture_camera.look_at(Vector3(278.0, 10.0, 0.0), Vector3.UP)
+    for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Waterfront.png"):
         quit(5)
