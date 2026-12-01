@@ -487,7 +487,7 @@ func _build_outer_districts() -> void:
     # footprint while preserving clear corridors for radial avenues.
     var outer_radii: Array[float] = [260.0, 345.0, 425.0]
     var block_counts: Array[int] = [48, 60, 72]
-    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper"]
+    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper", "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower"]
     for ring_index in range(outer_radii.size()):
         var base_radius: float = outer_radii[ring_index]
         var block_count: int = block_counts[ring_index]
@@ -502,7 +502,7 @@ func _build_outer_districts() -> void:
             var radius := base_radius + rng.randf_range(-8.0, 8.0)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
-            var target_height := [20.0, 27.0, 36.0][ring_index] + rng.randf_range(-3.0, 5.0)
+            var target_height := [24.0, 38.0, 54.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
             if block_index % 4 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
