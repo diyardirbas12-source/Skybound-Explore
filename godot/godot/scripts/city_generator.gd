@@ -28,6 +28,8 @@ var tree_mat := StandardMaterial3D.new()
 var foliage_light_mat := StandardMaterial3D.new()
 var road_line_mat := StandardMaterial3D.new()
 var facade_noise_texture: NoiseTexture2D
+var facade_albedo_texture: Texture2D
+var road_albedo_texture: Texture2D
 var asphalt_normal_texture: NoiseTexture2D
 var ground_noise_texture: NoiseTexture2D
 var leaf_card_texture: Texture2D
@@ -53,6 +55,8 @@ func _process(delta: float) -> void:
     _update_day_night()
 
 func _setup_materials() -> void:
+    facade_albedo_texture = _create_surface_grain_texture(seed_value + 211, 0.035)
+    road_albedo_texture = _create_surface_grain_texture(seed_value + 307, 0.075)
     var facade_noise := FastNoiseLite.new()
     facade_noise.seed = seed_value + 31
     facade_noise.frequency = 0.045
@@ -83,9 +87,10 @@ func _setup_materials() -> void:
     # visible longitudinal streaks at gameplay distance. Keep color stable and
     # use only a very shallow micro-normal for asphalt grain.
     road_mat.albedo_color = Color(0.34, 0.35, 0.36)
-    road_mat.albedo_texture = null
+    road_mat.albedo_texture = road_albedo_texture
     road_mat.roughness = 0.97
-    road_mat.uv1_scale = Vector3.ONE
+    road_mat.uv1_triplanar = true
+    road_mat.uv1_scale = Vector3(0.34, 0.34, 0.34)
     road_mat.metallic = 0.0
     var asphalt_detail := FastNoiseLite.new()
     asphalt_detail.seed = seed_value + 127
@@ -105,11 +110,18 @@ func _setup_materials() -> void:
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
     # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
     sidewalk_mat.albedo_color = Color(0.57, 0.56, 0.52)
+    sidewalk_mat.albedo_texture = facade_albedo_texture
+    sidewalk_mat.uv1_triplanar = true
+    sidewalk_mat.uv1_scale = Vector3(0.48, 0.48, 0.48)
     sidewalk_mat.roughness = 0.94
     paving_mat.albedo_color = Color(0.67, 0.64, 0.57)
+    paving_mat.albedo_texture = facade_albedo_texture
+    paving_mat.uv1_triplanar = true
+    paving_mat.uv1_scale = Vector3(0.48, 0.48, 0.48)
     paving_mat.roughness = 0.96
     park_mat.albedo_color = Color(0.13, 0.29, 0.16)
     window_mat.albedo_color = Color(0.16, 0.25, 0.29)
+    window_mat.vertex_color_use_as_albedo = true
     window_mat.metallic = 0.18
     window_mat.roughness = 0.16
     window_mat.emission_enabled = true
@@ -127,6 +139,21 @@ func _setup_materials() -> void:
     road_line_mat.roughness = 0.9
     for material in [ground_mat, road_mat, sidewalk_mat, park_mat, trim_mat]:
         material.roughness = 0.88
+
+func _create_surface_grain_texture(texture_seed: int, contrast: float) -> Texture2D:
+    # Baked, low-contrast microvariation avoids stretched UV streaks on large
+    # facade and asphalt meshes while preserving the district base colors.
+    var noise := FastNoiseLite.new()
+    noise.seed = texture_seed
+    noise.frequency = 0.075
+    noise.fractal_octaves = 3
+    var image := Image.create(256, 256, false, Image.FORMAT_RGB8)
+    for y in range(256):
+        for x in range(256):
+            var sample := noise.get_noise_2d(float(x), float(y))
+            var value := clampf(0.94 + sample * contrast, 0.84, 1.0)
+            image.set_pixel(x, y, Color(value, value, value))
+    return ImageTexture.create_from_image(image)
 
 func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, collision := false) -> StaticBody3D:
     var body := StaticBody3D.new()
@@ -263,6 +290,27 @@ func _build_radial_roads() -> void:
             sidewalks.set_instance_transform(sidewalk_index, Transform3D(basis, center + offset))
             sidewalk_index += 1
 
+    # Continuous edge guidance gives the avenues a readable asphalt carriageway.
+    var edge_mesh := BoxMesh.new()
+    edge_mesh.size = Vector3(0.10, 0.026, city_radius * 2.0)
+    var edge_lines := MultiMesh.new()
+    edge_lines.transform_format = MultiMesh.TRANSFORM_3D
+    edge_lines.mesh = edge_mesh
+    edge_lines.instance_count = radial_roads * 2
+    var edge_index := 0
+    for ray in range(radial_roads):
+        var edge_angle := TAU * float(ray) / radial_roads
+        var edge_basis := Basis(Vector3.UP, -edge_angle)
+        for side in [-1.0, 1.0]:
+            var edge_position := edge_basis * Vector3(side * 4.28, -0.002, 0.0)
+            edge_lines.set_instance_transform(edge_index, Transform3D(edge_basis, edge_position))
+            edge_index += 1
+    var edge_instance := MultiMeshInstance3D.new()
+    edge_instance.name = "RadialRoadEdgeLines"
+    edge_instance.multimesh = edge_lines
+    edge_instance.material_override = road_line_mat
+    add_child(edge_instance)
+
     var road_instance := MultiMeshInstance3D.new()
     road_instance.name = "RadialRoadNetwork"
     road_instance.multimesh = roads
@@ -378,7 +426,9 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     facade.albedo_color = palettes[district][rng.randi_range(0, 2)]
     # Keep facade color clean: the previous high-contrast noise albedo read as
     # large dirty blotches at gameplay distance. District palettes provide variation.
-    facade.uv1_scale = Vector3(2.8, 2.8, 2.8)
+    facade.albedo_texture = facade_albedo_texture
+    facade.uv1_triplanar = true
+    facade.uv1_scale = Vector3(0.62, 0.62, 0.62)
     facade.roughness = 0.9
     facade.normal_enabled = true
     facade.normal_texture = facade_noise_texture
@@ -551,11 +601,11 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     # Individual leaf cards replace the conspicuous smooth sphere clumps.
     # MultiMesh batches the foliage for Android while retaining varied angles.
     var leaf_mesh := PlaneMesh.new()
-    leaf_mesh.size = Vector2(0.34, 0.72)
+    leaf_mesh.size = Vector2(0.42, 0.86)
     var leaves := MultiMesh.new()
     leaves.transform_format = MultiMesh.TRANSFORM_3D
     leaves.mesh = leaf_mesh
-    leaves.instance_count = 190
+    leaves.instance_count = 230
     for leaf_index in range(leaves.instance_count):
         var angle := rng.randf_range(0.0, TAU)
         var radial := sqrt(rng.randf()) * 1.62
@@ -595,6 +645,7 @@ func _add_facade_windows(parent: Node3D, width: float, height: float, depth: flo
     var cols_side := maxi(2, int(depth / 2.4))
     var windows := MultiMesh.new()
     windows.transform_format = MultiMesh.TRANSFORM_3D
+    windows.use_colors = true
     var pane := BoxMesh.new()
     pane.size = Vector3(1.05, 1.35, 0.10)
     windows.mesh = pane
@@ -661,6 +712,14 @@ func _add_facade_windows(parent: Node3D, width: float, height: float, depth: flo
 func _add_window_set(windows: MultiMesh, horizontal: MultiMesh, vertical: MultiMesh, window_index: int, horizontal_index: int, vertical_index: int, position: Vector3, yaw: float) -> void:
     var face_basis := Basis(Vector3.UP, yaw)
     windows.set_instance_transform(window_index, Transform3D(face_basis, position))
+    # A restrained mix of cool reflective glazing and occasional warm interiors
+    # breaks the repeated single-color window grid without adding draw calls.
+    var pane_tint := Color(0.72, 0.82, 0.88)
+    if window_index % 11 == 0:
+        pane_tint = Color(1.0, 0.78, 0.53)
+    elif window_index % 5 == 0:
+        pane_tint = Color(0.52, 0.67, 0.76)
+    windows.set_instance_color(window_index, pane_tint)
     horizontal.set_instance_transform(horizontal_index, Transform3D(face_basis, position + face_basis * Vector3(0.0, 0.72, 0.0)))
     horizontal.set_instance_transform(horizontal_index + 1, Transform3D(face_basis, position + face_basis * Vector3(0.0, -0.72, 0.0)))
     vertical.set_instance_transform(vertical_index, Transform3D(face_basis, position + face_basis * Vector3(-0.57, 0.0, 0.0)))
