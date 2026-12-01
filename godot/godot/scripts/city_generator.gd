@@ -1023,6 +1023,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     if selected_tree_scene != null:
         var imported_root := Node3D.new()
         imported_root.name = "NaturalBroadleafTree"
+        imported_root.add_to_group("city_trees")
         imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
         # Poly Haven's scanned Tree Small 02 is already authored at real-world
         # scale; the earlier broadleaf set uses a larger source scale.
@@ -1042,6 +1043,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     # Procedural fallback remains available for offline editor runs without CI assets.
     var root_node := Node3D.new()
     root_node.name = "NaturalBroadleafTree"
+    root_node.add_to_group("city_trees")
     root_node.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
     root_node.scale = Vector3.ONE * tree_scale
     add_child(root_node)
