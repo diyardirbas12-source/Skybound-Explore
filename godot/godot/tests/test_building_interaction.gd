@@ -210,6 +210,14 @@ func _run_tests() -> void:
         _fail("Road manhole cover layout is incomplete.")
         return
 
+    var industrial_sites := city_node.find_children("IndustrialWarehouse_*", "Node3D", true, false)
+    if industrial_sites.size() != 2:
+        _fail("The industrial district must contain two warehouse locations.")
+        return
+    if city_node.find_children("IndustrialServiceDepot", "Node3D", true, false).size() != 1:
+        _fail("The industrial service depot is missing.")
+        return
+
     var imported_offices := city_node.find_children("ImportedGLBOfficeBuilding", "Node3D", true, false)
     if imported_offices.size() != 1:
         _fail("The normalized realistic office GLB was not placed exactly once.")
