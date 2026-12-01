@@ -391,10 +391,10 @@ func _build_road_surface_details() -> void:
     dash_multimesh.transform_format = MultiMesh.TRANSFORM_3D
     dash_multimesh.mesh = dash_mesh
     var dashes_per_side := 11
-    dash_multimesh.instance_count = 8 * 2 * dashes_per_side
+    dash_multimesh.instance_count = radial_roads * 2 * dashes_per_side
     var dash_index := 0
-    for road_index in range(8):
-        var angle := TAU * float(road_index) / 8.0
+    for road_index in range(radial_roads):
+        var angle := TAU * float(road_index) / float(radial_roads)
         var forward := Vector3(sin(angle), 0.0, cos(angle))
         var right := Vector3(cos(angle), 0.0, -sin(angle))
         for dash_number in range(dashes_per_side):
@@ -420,11 +420,11 @@ func _build_road_surface_details() -> void:
     var cover_multimesh := MultiMesh.new()
     cover_multimesh.transform_format = MultiMesh.TRANSFORM_3D
     cover_multimesh.mesh = cover_mesh
-    cover_multimesh.instance_count = 32
+    cover_multimesh.instance_count = radial_roads * ring_radii.size()
     var cover_index := 0
-    for ring_radius in [48.0, 96.0, 148.0, 204.0]:
-        for road_index in range(8):
-            var angle := TAU * (float(road_index) + 0.35) / 8.0
+    for ring_radius in ring_radii:
+        for road_index in range(radial_roads):
+            var angle := TAU * (float(road_index) + 0.35) / float(radial_roads)
             var position := Vector3(sin(angle) * ring_radius, TERRAIN_TOP_Y + 0.012, cos(angle) * ring_radius)
             cover_multimesh.set_instance_transform(cover_index, Transform3D(Basis.IDENTITY, position))
             cover_index += 1
