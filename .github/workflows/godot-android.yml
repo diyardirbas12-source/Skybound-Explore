@@ -76,6 +76,12 @@ jobs:
           find "$PBR_DIR/asphalt" -type f -name '*NormalGL.jpg' | grep -q .
           find "$PBR_DIR/concrete" -type f -name '*Color.jpg' | grep -q .
           find "$PBR_DIR/concrete" -type f -name '*NormalGL.jpg' | grep -q .
+          cp "$(find "$PBR_DIR/asphalt" -type f -name '*Color.jpg' | head -n 1)" "$PBR_DIR/asphalt_color.jpg"
+          cp "$(find "$PBR_DIR/asphalt" -type f -name '*NormalGL.jpg' | head -n 1)" "$PBR_DIR/asphalt_normal.jpg"
+          cp "$(find "$PBR_DIR/asphalt" -type f -name '*Roughness.jpg' | head -n 1)" "$PBR_DIR/asphalt_roughness.jpg"
+          cp "$(find "$PBR_DIR/concrete" -type f -name '*Color.jpg' | head -n 1)" "$PBR_DIR/concrete_color.jpg"
+          cp "$(find "$PBR_DIR/concrete" -type f -name '*NormalGL.jpg' | head -n 1)" "$PBR_DIR/concrete_normal.jpg"
+          cp "$(find "$PBR_DIR/concrete" -type f -name '*Roughness.jpg' | head -n 1)" "$PBR_DIR/concrete_roughness.jpg"
 
           # Rigged human character and interchangeable CC0 MakeHuman-derived parts.
           CHARACTER_BASE="https://raw.githubusercontent.com/kblood/CharacterCreator/852e48f316b90a0937234886630e4fb4cdfd1f78/output"
