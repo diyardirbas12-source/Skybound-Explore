@@ -22,6 +22,8 @@ var speeds: Array[float] = []
 var player: Node3D
 var character_scene: PackedScene
 var npc_animations: Dictionary = {}
+var ai_tick_accumulator: float = 0.0
+@export_range(0.05, 0.20, 0.01) var ai_tick_interval: float = 0.10
 
 func _ready() -> void:
     rng.seed = random_seed
@@ -31,6 +33,16 @@ func _ready() -> void:
         _spawn_pedestrian(index)
 
 func _process(delta: float) -> void:
+    # Crowd steering and physics raycasts are not useful at render-frame rate.
+    # Run decisions at a fixed 10 Hz and integrate the full elapsed interval;
+    # rendering remains smooth because character transforms interpolate visually
+    # at the engine frame rate. This cuts repeated O(n²) separation work on mobile.
+    ai_tick_accumulator += delta
+    if ai_tick_accumulator < ai_tick_interval:
+        return
+    var ai_delta := minf(ai_tick_accumulator, 0.20)
+    ai_tick_accumulator = 0.0
+
     var vehicles := get_tree().get_nodes_in_group("driveable_vehicles")
     vehicles.append_array(get_tree().get_nodes_in_group("traffic_vehicles"))
     for index in range(pedestrians.size()):
@@ -104,9 +116,9 @@ func _process(delta: float) -> void:
         if desired_direction.length_squared() > 0.001:
             desired_direction = _avoid_obstacles(position_now, desired_direction)
             var pace := speeds[index] * (flee_speed_multiplier if fleeing else 1.0)
-            person.global_position += desired_direction * pace * delta
+            person.global_position += desired_direction * pace * ai_delta
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
-            person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, delta * 5.0))
+            person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, ai_delta * 5.0))
             _play_npc_animation(person, true)
         else:
             _play_npc_animation(person, false)
