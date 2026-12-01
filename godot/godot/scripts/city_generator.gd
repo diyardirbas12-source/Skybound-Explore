@@ -934,6 +934,7 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     _add_facade_windows(building, width, height, depth)
     _add_facade_architecture(building, width, height, depth, district)
     _add_roof_details(building, width, height, depth)
+    _apply_building_visibility_lod(building)
 
 
 func _add_facade_architecture(parent: Node3D, width: float, height: float, depth: float, district: int) -> void:
