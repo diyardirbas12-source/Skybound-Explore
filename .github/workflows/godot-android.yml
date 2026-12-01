@@ -174,7 +174,20 @@ jobs:
           EOF
 
       - name: Validate project import
-        run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Downloaded texture archives must never leave an ignore marker that
+          # hides the shared assets directory from Godot's filesystem scanner.
+          find "$PROJECT_DIR/assets" -type f -name ".gdignore" -print -delete || true
+          test -s "$PROJECT_DIR/assets/character/human_base_anim.glb"
+          test -s "$PROJECT_DIR/assets/trees/beech_tree.glb"
+          test -s "$PROJECT_DIR/assets/city_buildings/skyscraper.glb"
+          test -s "$PROJECT_DIR/assets/pbr/asphalt_color.jpg"
+          test -s "$PROJECT_DIR/assets/pbr/concrete_color.jpg"
+          rm -rf "$PROJECT_DIR/.godot"
+          godot --headless --editor --path "$PROJECT_DIR" --import --quit
+          godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
       - name: Run building interaction and collision tests
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
