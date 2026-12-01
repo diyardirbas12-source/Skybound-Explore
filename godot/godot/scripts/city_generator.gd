@@ -633,7 +633,7 @@ func _build_ruin_facade_details(origin: Vector3, building_index: int, target_hei
     for floor_index in range(floors):
         var floor_y := 0.35 + float(floor_index) * 3.05
         for face_side in [-1.0, 1.0]:
-            var face_z := face_side * 6.0
+            var face_z: float = float(face_side) * 6.0
             _append_ruin_box_transform(concrete_transforms, Vector3(0.0, floor_y, face_z * 0.90), Vector3(13.0, 0.28, 1.05))
             for pier_x in [-5.45, -1.85, 1.85, 5.45]:
                 _append_ruin_box_transform(concrete_transforms, Vector3(pier_x, floor_y + 1.48, face_z), Vector3(0.42, 2.55, 0.34))
