@@ -9,6 +9,13 @@
 - Target ABI: arm64-v8a
 - Engine: Godot 4.7.2
 
+## Expanded city layout
+- Radial city diameter: 920 m (city radius 460 m).
+- Seven concentric road rings: 42, 88, 145, 205, 300, 390 and 445 m.
+- Twelve radial avenues connect the central districts to the outer edge.
+- Three outer neighbourhood belts are authored around 260, 345 and 425 m, with western derelict and eastern waterfront sectors kept distinct.
+- The full map footprint is larger than the active gameplay area; future sector streaming must prevent distant buildings from remaining fully active.
+
 ## Runtime policy
 Virtual-memory expansion is not equivalent to physical RAM. The game must fit within Android's real process-memory budget and leave headroom for the OS, audio, graphics-driver allocations and background services.
 
