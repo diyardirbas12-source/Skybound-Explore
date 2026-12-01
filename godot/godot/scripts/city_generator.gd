@@ -461,7 +461,7 @@ func _build_district_blocks() -> void:
             var block_position := Vector3(x, 0.0, z)
             if _is_near_enterable_landmark(block_position, 20.0):
                 continue
-            if ring_index == 0 and i == 3:
+            if ring_index == 0 and i == 2:
                 if not _build_imported_office_building(block_position, angle, 24.0):
                     _build_building(block_position, ring_index, angle)
             elif ring_index == 0 and i == 7:
