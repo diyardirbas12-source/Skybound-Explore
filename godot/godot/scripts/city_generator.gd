@@ -1,8 +1,8 @@
 extends Node3D
 ## Deterministic city generator with grounded GLB architecture, layered streets and mobile-friendly scenery.
 
-# Expanded radial city footprint: 920 m across, with streaming-friendly
-# authored districts concentrated in the playable near-field.
+# Expanded radial city footprint: 920 m across, with authored outer districts.
+# Current generation instantiates the city at startup; sector streaming remains future work.
 @export var city_radius: float = 460.0
 @export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
 @export_range(4, 16, 1) var radial_roads: int = 12
