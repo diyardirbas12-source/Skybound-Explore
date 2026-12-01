@@ -67,13 +67,14 @@ func _run_tests() -> void:
 
     var new_district_assets := [
         "res://assets/ruins/ruined_apartment_shell.glb",
-        "res://assets/ruins/abandoned_apartment_block.glb",
-        "res://assets/ruins/abandoned_hospital.glb",
-        "res://assets/ruins/abandoned_factory.glb",
-        "res://assets/ruins/ivy_covered_wall.glb",
-        "res://assets/waterfront/balcony_apartment_building.glb",
-        "res://assets/waterfront/stepped_terrace_apartments.glb",
-        "res://assets/waterfront/modern_apartment_building.glb"
+        "res://assets/ruins/abandoned_warehouse.glb",
+        "res://assets/ruins/abandoned_fuel_station.glb",
+        "res://assets/ruins/long_hanging_vine.glb",
+        "res://assets/ruins/creeping_ivy.glb",
+        "res://assets/ruins/large_rubble_heap.glb",
+        "res://assets/waterfront/apartment_block.glb",
+        "res://assets/waterfront/korean_apartment_tower.glb",
+        "res://assets/waterfront/mixed_tenant_block.glb"
     ]
     for district_asset_path in new_district_assets:
         if not ResourceLoader.exists(district_asset_path) or not (load(district_asset_path) is PackedScene):
@@ -87,8 +88,14 @@ func _run_tests() -> void:
     if waterfront_buildings.size() != 3:
         _fail("The waterfront district must place all three authored modern residential buildings.")
         return
-    if city_node.find_children("RuinsIvy_*", "Node3D", true, false).size() != 4:
-        _fail("The derelict district must place one ivy facade module on each ruined landmark.")
+    if city_node.find_children("RuinsVine_*", "Node3D", true, false).size() != 8:
+        _fail("The derelict district must place two hanging vine GLBs on each ruined landmark.")
+        return
+    if city_node.find_children("RuinsGroundIvy_*", "Node3D", true, false).size() != 12:
+        _fail("The derelict district must place three creeping ivy patches at each landmark.")
+        return
+    if city_node.find_children("RuinsRubble_*", "Node3D", true, false).size() != 4:
+        _fail("The derelict district must include four authored rubble heaps.")
         return
     if city_node.get_node_or_null("WaterfrontSea") == null or city_node.get_node_or_null("WaterfrontPromenade") == null or city_node.get_node_or_null("WaterfrontSeawall") == null:
         _fail("The waterfront must include the sea, promenade and seawall geometry.")
