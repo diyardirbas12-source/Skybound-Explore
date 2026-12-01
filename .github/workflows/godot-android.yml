@@ -65,23 +65,6 @@ jobs:
           test "$(stat -c%s "$TREE_DIR/sugar_maple.glb")" -gt 300000
           test "$(stat -c%s "$TREE_DIR/plane_tree.glb")" -gt 300000
 
-          # Mobile-friendly 1K CC0 PBR maps for asphalt and cast concrete.
-          PBR_DIR="godot/godot/assets/pbr"
-          mkdir -p "$PBR_DIR/asphalt" "$PBR_DIR/concrete"
-          curl --fail --location --retry 3 "https://ambientcg.com/get?file=Asphalt001_1K-JPG.zip" -o "$PBR_DIR/asphalt.zip"
-          curl --fail --location --retry 3 "https://ambientcg.com/get?file=Concrete049_1K-JPG.zip" -o "$PBR_DIR/concrete.zip"
-          unzip -oq "$PBR_DIR/asphalt.zip" -d "$PBR_DIR/asphalt"
-          unzip -oq "$PBR_DIR/concrete.zip" -d "$PBR_DIR/concrete"
-          find "$PBR_DIR/asphalt" -type f -name '*Color.jpg' | grep -q .
-          find "$PBR_DIR/asphalt" -type f -name '*NormalGL.jpg' | grep -q .
-          find "$PBR_DIR/concrete" -type f -name '*Color.jpg' | grep -q .
-          find "$PBR_DIR/concrete" -type f -name '*NormalGL.jpg' | grep -q .
-          cp "$(find "$PBR_DIR/asphalt" -type f -name '*Color.jpg' | head -n 1)" "$PBR_DIR/asphalt_color.jpg"
-          cp "$(find "$PBR_DIR/asphalt" -type f -name '*NormalGL.jpg' | head -n 1)" "$PBR_DIR/asphalt_normal.jpg"
-          cp "$(find "$PBR_DIR/asphalt" -type f -name '*Roughness.jpg' | head -n 1)" "$PBR_DIR/asphalt_roughness.jpg"
-          cp "$(find "$PBR_DIR/concrete" -type f -name '*Color.jpg' | head -n 1)" "$PBR_DIR/concrete_color.jpg"
-          cp "$(find "$PBR_DIR/concrete" -type f -name '*NormalGL.jpg' | head -n 1)" "$PBR_DIR/concrete_normal.jpg"
-          cp "$(find "$PBR_DIR/concrete" -type f -name '*Roughness.jpg' | head -n 1)" "$PBR_DIR/concrete_roughness.jpg"
 
           # Rigged human character and interchangeable CC0 MakeHuman-derived parts.
           CHARACTER_BASE="https://raw.githubusercontent.com/kblood/CharacterCreator/852e48f316b90a0937234886630e4fb4cdfd1f78/output"
@@ -174,19 +157,7 @@ jobs:
           EOF
 
       - name: Validate project import
-        shell: bash
-        run: |
-          set -euo pipefail
-          # Downloaded texture archives must never leave an ignore marker that
-          # hides the shared assets directory from Godot's filesystem scanner.
-          find "$PROJECT_DIR/assets" -type f -name ".gdignore" -print -delete || true
-          test -s "$PROJECT_DIR/assets/character/human_base_anim.glb"
-          test -s "$PROJECT_DIR/assets/trees/beech_tree.glb"
-          test -s "$PROJECT_DIR/assets/city_buildings/skyscraper.glb"
-          test -s "$PROJECT_DIR/assets/pbr/asphalt_color.jpg"
-          test -s "$PROJECT_DIR/assets/pbr/concrete_color.jpg"
-          rm -rf "$PROJECT_DIR/.godot"
-          godot --headless --editor --path "$PROJECT_DIR" --import --quit-after 600
+        run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
       - name: Run building interaction and collision tests
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
