@@ -98,8 +98,24 @@ func _run_tests() -> void:
         if collision_nodes.size() != 1 or collision_nodes[0].find_children("*", "CollisionShape3D", true, false).size() != 1:
             _fail("An imported district building is missing its collision proxy: " + district_building.name)
             return
-        if district_building.find_children("*", "MeshInstance3D", true, false).is_empty():
+        var district_meshes := district_building.find_children("*", "MeshInstance3D", true, false)
+        if district_meshes.is_empty():
             _fail("An imported district building has no visible mesh: " + district_building.name)
+            return
+        var district_min_y := INF
+        for district_mesh_node in district_meshes:
+            var district_mesh := district_mesh_node as MeshInstance3D
+            if district_mesh == null or district_mesh.mesh == null:
+                continue
+            var district_bounds := district_mesh.mesh.get_aabb()
+            for corner_index in range(8):
+                var local_corner := district_bounds.position
+                local_corner.x += district_bounds.size.x if (corner_index & 1) != 0 else 0.0
+                local_corner.y += district_bounds.size.y if (corner_index & 2) != 0 else 0.0
+                local_corner.z += district_bounds.size.z if (corner_index & 4) != 0 else 0.0
+                district_min_y = minf(district_min_y, district_mesh.to_global(local_corner).y)
+        if district_min_y == INF or absf(district_min_y - (-0.15)) > 0.05:
+            _fail("Imported district building is not grounded: %s bottom Y=%s." % [district_building.name, district_min_y])
             return
     for imported_building in imported_city_buildings:
         var imported_meshes := imported_building.find_children("*", "MeshInstance3D", true, false)
