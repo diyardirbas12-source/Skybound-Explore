@@ -497,6 +497,15 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
+    var collision_body := StaticBody3D.new()
+    collision_body.name = "DistrictBuildingCollision"
+    var collision := CollisionShape3D.new()
+    var collision_box := BoxShape3D.new()
+    collision_box.size = local_bounds.size
+    collision.shape = collision_box
+    collision.position = local_bounds.position + local_bounds.size * 0.5
+    collision_body.add_child(collision)
+    building.add_child(collision_body)
     add_child(building)
     return building
 
@@ -535,7 +544,7 @@ func _build_ruined_district() -> void:
             ivy.name = "RuinsIvy_%02d" % index
             ivy.scale = Vector3(1.45, 1.45, 1.45)
             ivy.rotation.y = PI * 0.5
-            var forward_depth := local_bounds.size.z * building.scale.x
+            var forward_depth := local_bounds.size.z
             ivy.position = building.position + Vector3(forward_depth * 0.5 + 0.32, 0.0, 0.0)
             add_child(ivy)
 
