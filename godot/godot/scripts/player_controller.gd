@@ -88,7 +88,7 @@ func _refine_character_materials(root_node: Node3D) -> void:
             if material_label.contains("eye"):
                 refined.roughness = 0.16
                 refined.metallic = 0.0
-                refined.specular = 0.62
+                refined.metallic_specular = 0.62
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.18
             elif material_label.contains("skin") or material_label.contains("body") or material_label.contains("face"):
