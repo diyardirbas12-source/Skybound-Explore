@@ -32,6 +32,13 @@ func _run_tests() -> void:
     if traffic_car.global_position.distance_to(traffic_start) < 0.1:
         _fail("AI traffic vehicle did not move along its ring road.")
         return
+    for frame_index in range(60):
+        await physics_frame
+    var traffic_radius := Vector2(traffic_car.global_position.x, traffic_car.global_position.z).length()
+    var authored_radius := float(traffic_car.get("ring_radius"))
+    if absf(traffic_radius - authored_radius) > 0.15:
+        _fail("AI traffic vehicle drifted outside its authored circular lane: expected %.2f, got %.2f." % [authored_radius, traffic_radius])
+        return
     if crowd_manager == null or not crowd_manager.has_method("set_crowd_limit"):
         _fail("PedestrianManager script did not load cleanly.")
         return
