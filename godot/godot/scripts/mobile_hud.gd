@@ -51,7 +51,7 @@ func _ready() -> void:
     # Poly Haven's live asset API requires a clear in-product source credit.
     var asset_credit := Label.new()
     asset_credit.name = "AssetCredits"
-    asset_credit.text = "3D scans: Poly Haven (CC0)  |  Buildings, ruins & vegetation: tevy (CC0)"
+    asset_credit.text = "Assets: Poly Haven (CC0), tevy (CC0), vinish.dev (CC BY 4.0)"
     asset_credit.position = Vector2(14.0, viewport_size.y - 44.0)
     asset_credit.size = Vector2(680.0, 36.0)
     asset_credit.add_theme_font_size_override("font_size", 12)
