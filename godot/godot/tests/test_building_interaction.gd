@@ -213,12 +213,8 @@ func _run_tests() -> void:
             _fail("A park tree is missing its authored species GLB mesh: " + tree_node.name)
             return
         var canopy_nodes := tree_node.find_children("ImportedTreeCanopyFill", "MultiMeshInstance3D", true, false)
-        if canopy_nodes.size() != 1:
-            _fail("A park tree is missing its bounds-fitted foliage canopy: " + tree_node.name)
-            return
-        var canopy := canopy_nodes[0] as MultiMeshInstance3D
-        if canopy.multimesh == null or canopy.multimesh.instance_count != 720:
-            _fail("A park tree canopy has an invalid foliage batch: " + tree_node.name)
+        if not canopy_nodes.is_empty():
+            _fail("An authored tree has redundant procedural foliage layered over its GLB canopy: " + tree_node.name)
             return
 
     var procedural_buildings := city_node.find_children("DetailedProceduralBuilding", "StaticBody3D", true, false)
