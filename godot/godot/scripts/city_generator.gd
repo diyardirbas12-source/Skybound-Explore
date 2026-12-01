@@ -624,65 +624,58 @@ func _build_ruin_facade_details(origin: Vector3, building_index: int, target_hei
     rust.metallic = 0.58
     rust.roughness = 0.82
 
+    # Batch all facade elements by material: one draw call for concrete,
+    # one for broken glazing and one for exposed reinforcement per building.
+    var concrete_transforms: Array[Transform3D] = []
+    var glass_transforms: Array[Transform3D] = []
+    var bar_transforms: Array[Transform3D] = []
     var floors := maxi(3, int(floor(target_height / 3.15)))
     for floor_index in range(floors):
         var floor_y := 0.35 + float(floor_index) * 3.05
         for face_side in [-1.0, 1.0]:
             var face_z := face_side * 6.0
-            var slab := BoxMesh.new()
-            slab.size = Vector3(13.0, 0.28, 1.05)
-            var slab_node := MeshInstance3D.new()
-            slab_node.name = "BrokenFloorSlab_%02d_%d_%d" % [building_index, floor_index, int(face_side)]
-            slab_node.mesh = slab
-            slab_node.position = Vector3(0.0, floor_y, face_z * 0.90)
-            slab_node.material_override = concrete
-            facade_root.add_child(slab_node)
-
+            _append_ruin_box_transform(concrete_transforms, Vector3(0.0, floor_y, face_z * 0.90), Vector3(13.0, 0.28, 1.05))
             for pier_x in [-5.45, -1.85, 1.85, 5.45]:
-                var pier := BoxMesh.new()
-                pier.size = Vector3(0.42, 2.55, 0.34)
-                var pier_node := MeshInstance3D.new()
-                pier_node.mesh = pier
-                pier_node.position = Vector3(pier_x, floor_y + 1.48, face_z)
-                pier_node.material_override = concrete
-                facade_root.add_child(pier_node)
-
-            var lintel := BoxMesh.new()
-            lintel.size = Vector3(6.7, 0.34, 0.38)
-            var lintel_node := MeshInstance3D.new()
-            lintel_node.mesh = lintel
-            lintel_node.position = Vector3(0.0, floor_y + 2.78, face_z)
-            lintel_node.material_override = concrete
-            facade_root.add_child(lintel_node)
-            var sill := BoxMesh.new()
-            sill.size = Vector3(6.7, 0.28, 0.42)
-            var sill_node := MeshInstance3D.new()
-            sill_node.mesh = sill
-            sill_node.position = Vector3(0.0, floor_y + 0.22, face_z)
-            sill_node.material_override = concrete
-            facade_root.add_child(sill_node)
+                _append_ruin_box_transform(concrete_transforms, Vector3(pier_x, floor_y + 1.48, face_z), Vector3(0.42, 2.55, 0.34))
+            _append_ruin_box_transform(concrete_transforms, Vector3(0.0, floor_y + 2.78, face_z), Vector3(6.7, 0.34, 0.38))
+            _append_ruin_box_transform(concrete_transforms, Vector3(0.0, floor_y + 0.22, face_z), Vector3(6.7, 0.28, 0.42))
             if (floor_index + building_index + int(face_side)) % 3 != 0:
-                var pane := BoxMesh.new()
-                pane.size = Vector3(2.55, 1.85, 0.08)
-                var pane_node := MeshInstance3D.new()
-                pane_node.mesh = pane
-                pane_node.position = Vector3(-0.02, floor_y + 1.48, face_z - face_side * 0.20)
-                pane_node.material_override = dark_glass
-                facade_root.add_child(pane_node)
+                _append_ruin_box_transform(glass_transforms, Vector3(-0.02, floor_y + 1.48, face_z - face_side * 0.20), Vector3(2.55, 1.85, 0.08))
 
     for bar_index in range(7):
-        var bar := MeshInstance3D.new()
-        var bar_mesh := CylinderMesh.new()
-        bar_mesh.top_radius = 0.035
-        bar_mesh.bottom_radius = 0.035
-        bar_mesh.height = rng.randf_range(0.9, 2.2)
-        bar_mesh.radial_segments = 6
-        bar.mesh = bar_mesh
-        bar.position = Vector3(-5.6 + float(bar_index) * 1.8, target_height + 0.65, 5.8)
-        bar.rotation_degrees = Vector3(0.0, 0.0, rng.randf_range(-18.0, 18.0))
-        bar.material_override = rust
-        facade_root.add_child(bar)
+        var bar_height := rng.randf_range(0.9, 2.2)
+        var bar_tilt := deg_to_rad(rng.randf_range(-18.0, 18.0))
+        var bar_basis := Basis(Vector3.FORWARD, bar_tilt) * Basis.from_scale(Vector3(1.0, bar_height, 1.0))
+        bar_transforms.append(Transform3D(bar_basis, Vector3(-5.6 + float(bar_index) * 1.8, target_height + 0.65, 5.8)))
 
+    _add_ruin_mesh_batch(facade_root, "ConcreteFacadeBatch", BoxMesh.new(), concrete_transforms, concrete)
+    _add_ruin_mesh_batch(facade_root, "BrokenGlazingBatch", BoxMesh.new(), glass_transforms, dark_glass)
+    var rebar_mesh := CylinderMesh.new()
+    rebar_mesh.top_radius = 0.035
+    rebar_mesh.bottom_radius = 0.035
+    rebar_mesh.height = 1.0
+    rebar_mesh.radial_segments = 6
+    _add_ruin_mesh_batch(facade_root, "ExposedRebarBatch", rebar_mesh, bar_transforms, rust)
+
+
+func _append_ruin_box_transform(transforms: Array[Transform3D], position: Vector3, size: Vector3) -> void:
+    transforms.append(Transform3D(Basis.from_scale(size), position))
+
+
+func _add_ruin_mesh_batch(parent: Node3D, node_name: String, mesh: Mesh, transforms: Array[Transform3D], material: Material) -> void:
+    if transforms.is_empty():
+        return
+    var multimesh := MultiMesh.new()
+    multimesh.transform_format = MultiMesh.TRANSFORM_3D
+    multimesh.mesh = mesh
+    multimesh.instance_count = transforms.size()
+    for index in range(transforms.size()):
+        multimesh.set_instance_transform(index, transforms[index])
+    var instance := MultiMeshInstance3D.new()
+    instance.name = node_name
+    instance.multimesh = multimesh
+    instance.material_override = material
+    parent.add_child(instance)
 
 func _build_waterfront_district() -> void:
     # Water lies beyond the east edge of the city; the quay and promenade
