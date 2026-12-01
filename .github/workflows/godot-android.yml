@@ -45,6 +45,16 @@ jobs:
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/town-midrise-office-external-stair-building/7a5a89e592d4/glb.glb?dl=1" -o "godot/godot/assets/town_midrise_office.glb"
           test "$(stat -c%s godot/godot/assets/town_midrise_office.glb)" -gt 1000000
 
+          # Additional textured CC0 buildings provide real architectural variety.
+          CITY_DIR="godot/godot/assets/city_buildings"
+          mkdir -p "$CITY_DIR"
+          curl --fail --location --retry 3 "https://grab3d.com/dl/office-building/office-building.glb" -o "$CITY_DIR/office_building.glb"
+          curl --fail --location --retry 3 "https://grab3d.com/dl/mixed-use-building/mixed-use-building.glb" -o "$CITY_DIR/mixed_use_building.glb"
+          curl --fail --location --retry 3 "https://grab3d.com/dl/skyscraper/skyscraper.glb" -o "$CITY_DIR/skyscraper.glb"
+          test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
+          test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
+          test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
+
           # Rigged human character and interchangeable CC0 MakeHuman-derived parts.
           CHARACTER_BASE="https://raw.githubusercontent.com/kblood/CharacterCreator/852e48f316b90a0937234886630e4fb4cdfd1f78/output"
           CHARACTER_DIR="godot/godot/assets/character"
@@ -73,6 +83,9 @@ jobs:
           # Bake source node offsets into mesh geometry and normalize the realistic
           # CC0 office model to a centered, ground-level Y-up pivot before import.
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
+          for MODEL in office_building mixed_use_building skyscraper; do
+            python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/city_buildings/$MODEL.glb"
+          done
 
       - name: Convert character GLBs for Godot compatibility
         shell: bash
