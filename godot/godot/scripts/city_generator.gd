@@ -346,6 +346,31 @@ func _build_radial_roads() -> void:
     dash_instance.material_override = road_line_mat
     add_child(dash_instance)
 
+    # Zebra crossings at every radial-road / ring-road junction improve
+    # pedestrian readability and make the avenue network feel inhabited.
+    var crossing_mesh := BoxMesh.new()
+    crossing_mesh.size = Vector3(7.45, 0.028, 0.46)
+    var crossings := MultiMesh.new()
+    crossings.transform_format = MultiMesh.TRANSFORM_3D
+    crossings.mesh = crossing_mesh
+    var stripes_per_crossing := 7
+    crossings.instance_count = radial_roads * ring_radii.size() * stripes_per_crossing
+    var crossing_index := 0
+    for ray in range(radial_roads):
+        var crossing_angle := TAU * float(ray) / radial_roads
+        var crossing_basis := Basis(Vector3.UP, -crossing_angle)
+        for radius in ring_radii:
+            for stripe in range(stripes_per_crossing):
+                var along_road := (float(stripe) - float(stripes_per_crossing - 1) * 0.5) * 0.76
+                var crossing_position := Vector3(0.0, -0.002, radius + along_road)
+                crossings.set_instance_transform(crossing_index, Transform3D(crossing_basis, crossing_position))
+                crossing_index += 1
+    var crossing_instance := MultiMeshInstance3D.new()
+    crossing_instance.name = "RadialRoadZebraCrossings"
+    crossing_instance.multimesh = crossings
+    crossing_instance.material_override = road_line_mat
+    add_child(crossing_instance)
+
 func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
     for ring_index in range(radii.size()):
