@@ -874,6 +874,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     collision.position = local_bounds.position + local_bounds.size * 0.5
     collision_body.add_child(collision)
     building.add_child(collision_body)
+    _apply_building_visibility_lod(building)
     add_child(building)
     return true
 
