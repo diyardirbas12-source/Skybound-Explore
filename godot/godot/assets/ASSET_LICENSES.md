@@ -39,3 +39,9 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - Source: Grab3D, Cozy Buildings Kit; direct model pages: https://grab3d.com/models/buildings/office-building/ , https://grab3d.com/models/buildings/mixed-use-building/ , https://grab3d.com/models/buildings/skyscraper/
 - License: CC0 1.0 Universal, public domain; free commercial use, modification and redistribution.
 - These are textured, detailed game-ready models, but the source kit classifies them as lightweight/stylized rather than photorealistic. They are used as landmark variations, not as a claim of photogrammetric realism.
+
+## Broadleaf tree models — CC BY 4.0
+- Runtime GLBs downloaded by CI into `assets/trees/`: Beech Tree, Sugar Maple and Plane Tree.
+- Creator: vinish.dev. Source library: https://vinish.dev/free-3d-models/broadleaf-trees
+- License: Creative Commons Attribution 4.0 International. Commercial use and modification are permitted with attribution.
+- Required credit: "Broadleaf tree models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". The models are authored species-style game assets, not photogrammetry scans.
