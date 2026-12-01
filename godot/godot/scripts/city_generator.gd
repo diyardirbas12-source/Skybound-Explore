@@ -729,7 +729,8 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     var tree_model_paths := [
         "res://assets/trees/beech_tree.glb",
         "res://assets/trees/sugar_maple.glb",
-        "res://assets/trees/plane_tree.glb"
+        "res://assets/trees/plane_tree.glb",
+        "res://assets/polyhaven/tree_small_02.glb"
     ]
     var selected_tree_path: String = tree_model_paths[posmod(variant, tree_model_paths.size())]
     var selected_tree_scene := load(selected_tree_path) as PackedScene
@@ -737,7 +738,10 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         var imported_root := Node3D.new()
         imported_root.name = "NaturalBroadleafTree"
         imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
-        imported_root.scale = Vector3.ONE * tree_scale * 0.58
+        # Poly Haven's scanned Tree Small 02 is already authored at real-world
+        # scale; the earlier broadleaf set uses a larger source scale.
+        var model_scale := 1.0 if selected_tree_path.contains("polyhaven/tree_small_02") else 0.58
+        imported_root.scale = Vector3.ONE * tree_scale * model_scale
         var imported_tree := selected_tree_scene.instantiate() as Node3D
         if imported_tree != null:
             imported_tree.name = "ImportedTreeModel"
@@ -1353,7 +1357,12 @@ func _build_modular_urban_props() -> void:
     for index in range(12):
         var lamp_angle := TAU * float(index) / 12.0
         var lamp_pos := Vector3(cos(lamp_angle) * 151.0, 0.02, sin(lamp_angle) * 151.0)
-        _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
+        if index % 2 == 0:
+            # Six high-detail, CC0 Poly Haven cast-iron lamps become the hero
+            # street fixtures; the lightweight modular lamps remain for fill.
+            _place_urban_glb("res://assets/polyhaven/street_lamp_01.glb", "PolyHavenStreetLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
+        else:
+            _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
 
 
 func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
