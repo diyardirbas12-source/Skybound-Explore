@@ -502,7 +502,7 @@ func _build_outer_districts() -> void:
             var radius := base_radius + rng.randf_range(-8.0, 8.0)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
-            var target_height := [24.0, 38.0, 54.0][ring_index] + rng.randf_range(-4.0, 6.0)
+            var target_height: float = [24.0, 38.0, 54.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
             if block_index % 4 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
