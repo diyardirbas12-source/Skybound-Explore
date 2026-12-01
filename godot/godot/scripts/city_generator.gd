@@ -1135,7 +1135,18 @@ func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform:
     if node is MeshInstance3D:
         var mesh_instance := node as MeshInstance3D
         if mesh_instance.mesh != null:
-            combined = mesh_instance.mesh.get_aabb() * accumulated
+            var mesh_bounds: AABB = mesh_instance.mesh.get_aabb()
+            var min_corner := Vector3(INF, INF, INF)
+            var max_corner := Vector3(-INF, -INF, -INF)
+            for corner_index in range(8):
+                var local_corner := mesh_bounds.position
+                local_corner.x += mesh_bounds.size.x if (corner_index & 1) != 0 else 0.0
+                local_corner.y += mesh_bounds.size.y if (corner_index & 2) != 0 else 0.0
+                local_corner.z += mesh_bounds.size.z if (corner_index & 4) != 0 else 0.0
+                var transformed_corner: Vector3 = accumulated * local_corner
+                min_corner = min_corner.min(transformed_corner)
+                max_corner = max_corner.max(transformed_corner)
+            combined = AABB(min_corner, max_corner - min_corner)
             has_bounds = true
     for child in node.get_children():
         var child_bounds := _collect_local_mesh_bounds(child, root_node, accumulated)
