@@ -27,22 +27,31 @@ func _capture_world() -> void:
     # parented to the player, so teleporting the body updates the real gameplay view
     # without waiting for unnecessary physics steps between static screenshots.
     player.set_physics_process(false)
+    player.set_process(false)
     player.velocity = Vector3.ZERO
+    var spring_arm := player.get_node("CameraPivot/SpringArm3D") as SpringArm3D
+    var camera := spring_arm.get_node("Camera3D") as Camera3D
+    spring_arm.set_physics_process(false)
+    spring_arm.set_process(false)
+    camera.set_physics_process(false)
+    camera.set_process(false)
+    camera.fov = 70.0
+    camera.make_current()
 
-    # Face the western derelict block so its damaged shells, hanging vines and rubble
-    # are visible in a separate real-game capture.
-    player.global_position = Vector3(-90.0, 1.2, -80.0)
-    player.rotation.y = 2.43
+    # Place the real gameplay camera at a clear elevated street-corner view of
+    # the damaged shells, hanging vines, broadleaf trees and rubble.
+    camera.global_position = Vector3(-92.0, 34.0, -98.0)
+    camera.look_at(Vector3(-158.0, 11.0, 0.0), Vector3.UP)
     for frame_index in range(3):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
         quit(4)
         return
 
-    # Face east from the outer road to frame the modern residential waterfront
-    # with the promenade, seawall and sea behind the buildings.
-    player.global_position = Vector3(175.0, 1.2, -85.0)
-    player.rotation.y = -2.55
+    # Re-aim the same gameplay camera across the residential blocks, promenade,
+    # seawall and water to verify the waterfront composition.
+    camera.global_position = Vector3(158.0, 36.0, -110.0)
+    camera.look_at(Vector3(232.0, 14.0, 0.0), Vector3.UP)
     for frame_index in range(3):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Waterfront.png"):
