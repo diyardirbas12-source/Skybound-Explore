@@ -80,6 +80,16 @@ func _run_tests() -> void:
     if imported_city_buildings.size() < 3:
         _fail("The city must place multiple imported architectural landmarks across its expanded districts.")
         return
+    var imported_lod_meshes := imported_city_buildings[0].find_children("*", "MeshInstance3D", true, false)
+    var has_distance_lod := false
+    for lod_node in imported_lod_meshes:
+        var lod_mesh := lod_node as MeshInstance3D
+        if lod_mesh != null and lod_mesh.visibility_range_end >= 400.0:
+            has_distance_lod = true
+            break
+    if not has_distance_lod:
+        _fail("Imported city landmarks are missing their distance-based rendering LOD.")
+        return
 
     var new_district_assets := [
         "res://assets/ruins/ruined_apartment_shell.glb",
