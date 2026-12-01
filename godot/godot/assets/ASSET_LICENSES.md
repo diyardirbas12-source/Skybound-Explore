@@ -30,3 +30,12 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - CharacterCreator generator code is GPL-3.0-or-later and MakeHuman source code is AGPL; neither generator code nor Blender add-ons are shipped in this game. Only exported runtime GLB assets are downloaded.
 - The upstream CharacterCreator project notes that Godot import has not been verified by its maintainers. This project therefore validates the imported GLBs, skeleton, animation clips and attached skinned meshes in its own Godot CI before packaging.
 - The source project describes the clothing catalogue as prototype quality; the chosen outfit is a starter outfit, not a claim of fully simulated cloth.
+
+## Grab3D Cozy Buildings Kit — CC0 1.0
+- Runtime GLBs downloaded by the Android CI into `assets/city_buildings/`:
+  - `office_building.glb` — six-storey office building with blue ribbon glazing and rooftop terrace.
+  - `mixed_use_building.glb` — four-storey mixed-use retail/residential building with balconies and roof terrace.
+  - `skyscraper.glb` — stepped office tower with glass grid facade and rooftop spire.
+- Source: Grab3D, Cozy Buildings Kit; direct model pages: https://grab3d.com/models/buildings/office-building/ , https://grab3d.com/models/buildings/mixed-use-building/ , https://grab3d.com/models/buildings/skyscraper/
+- License: CC0 1.0 Universal, public domain; free commercial use, modification and redistribution.
+- These are textured, detailed game-ready models, but the source kit classifies them as lightweight/stylized rather than photorealistic. They are used as landmark variations, not as a claim of photogrammetric realism.
