@@ -801,6 +801,7 @@ func _refine_imported_tree_materials(root_node: Node3D) -> void:
             if source_material == null:
                 continue
             var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
+            print("TREE_MATERIAL_DIAG mesh=%s material=%s transparency=%s alpha=%s texture=%s" % [mesh_instance.name, source_material.resource_name, source_material.transparency, source_material.albedo_color.a, source_material.albedo_texture])
             if material_label.contains("leaf") or material_label.contains("leaves") or source_material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
                 var refined := source_material.duplicate(true) as StandardMaterial3D
                 if refined == null:
