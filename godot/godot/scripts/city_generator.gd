@@ -548,7 +548,7 @@ func _build_ruined_district() -> void:
                     vine.scale = Vector3.ONE * 1.05
                     vine.rotation.y = PI * 0.5
                     var z_offset := (float(vine_index) - 0.5) * 5.2
-                    vine.position = building.position + Vector3(building_bounds.size.z * 0.5 + 0.16, building_bounds.size.y - vine_height, z_offset)
+                    vine.position = building.position + Vector3(building_bounds.size.x * 0.5 + 0.16, building_bounds.size.y - vine_height, z_offset)
                     add_child(vine)
         if creeping_ivy_scene != null:
             for patch_index in range(3):
@@ -559,7 +559,7 @@ func _build_ruined_district() -> void:
                 patch.scale = Vector3.ONE * 1.8
                 patch.rotation.y = float(patch_index) * 0.9
                 var z_offset := (float(patch_index) - 1.0) * 2.8
-                patch.position = building.position + Vector3(building_bounds.size.z * 0.5 + 1.0, 0.015, z_offset)
+                patch.position = building.position + Vector3(building_bounds.size.x * 0.5 + 1.0, 0.015, z_offset)
                 add_child(patch)
 
     var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
