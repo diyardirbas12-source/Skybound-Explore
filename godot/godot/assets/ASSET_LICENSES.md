@@ -45,3 +45,9 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - Creator: vinish.dev. Source library: https://vinish.dev/free-3d-models/broadleaf-trees
 - License: Creative Commons Attribution 4.0 International. Commercial use and modification are permitted with attribution.
 - Required credit: "Broadleaf tree models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". The models are authored species-style game assets, not photogrammetry scans.
+
+## Surface PBR maps — ambientCG CC0 1.0
+- `Asphalt001_1K-JPG`: base colour, OpenGL normal and roughness maps for roads.
+- `Concrete049_1K-JPG`: base colour, OpenGL normal and roughness maps for sidewalks and plaza paving.
+- Source: https://ambientcg.com/view?id=Asphalt001 and https://ambientcg.com/view?id=Concrete049
+- License: CC0 1.0 Universal; free commercial use and modification without attribution.
