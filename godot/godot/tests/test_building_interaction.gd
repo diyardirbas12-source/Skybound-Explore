@@ -64,6 +64,43 @@ func _run_tests() -> void:
     if imported_city_buildings.size() != 3:
         _fail("The city must place one office, one mixed-use building and one skyline tower.")
         return
+
+    var new_district_assets := [
+        "res://assets/ruins/ruined_apartment_shell.glb",
+        "res://assets/ruins/abandoned_apartment_block.glb",
+        "res://assets/ruins/abandoned_hospital.glb",
+        "res://assets/ruins/abandoned_factory.glb",
+        "res://assets/ruins/ivy_covered_wall.glb",
+        "res://assets/waterfront/balcony_apartment_building.glb",
+        "res://assets/waterfront/stepped_terrace_apartments.glb",
+        "res://assets/waterfront/modern_apartment_building.glb"
+    ]
+    for district_asset_path in new_district_assets:
+        if not ResourceLoader.exists(district_asset_path) or not (load(district_asset_path) is PackedScene):
+            _fail("A newly added district GLB failed to import: " + district_asset_path)
+            return
+    var ruin_buildings := city_node.find_children("RuinedDistrictBuilding_*", "Node3D", true, false)
+    if ruin_buildings.size() != 4:
+        _fail("The post-apocalyptic district must place all four authored damaged buildings.")
+        return
+    var waterfront_buildings := city_node.find_children("WaterfrontBuilding_*", "Node3D", true, false)
+    if waterfront_buildings.size() != 3:
+        _fail("The waterfront district must place all three authored modern residential buildings.")
+        return
+    if city_node.find_children("RuinsIvy_*", "Node3D", true, false).size() != 4:
+        _fail("The derelict district must place one ivy facade module on each ruined landmark.")
+        return
+    if city_node.get_node_or_null("WaterfrontSea") == null or city_node.get_node_or_null("WaterfrontPromenade") == null or city_node.get_node_or_null("WaterfrontSeawall") == null:
+        _fail("The waterfront must include the sea, promenade and seawall geometry.")
+        return
+    for district_building in ruin_buildings + waterfront_buildings:
+        var collision_nodes := district_building.find_children("DistrictBuildingCollision", "StaticBody3D", true, false)
+        if collision_nodes.size() != 1 or collision_nodes[0].find_children("*", "CollisionShape3D", true, false).size() != 1:
+            _fail("An imported district building is missing its collision proxy: " + district_building.name)
+            return
+        if district_building.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("An imported district building has no visible mesh: " + district_building.name)
+            return
     for imported_building in imported_city_buildings:
         var imported_meshes := imported_building.find_children("*", "MeshInstance3D", true, false)
         if imported_meshes.is_empty():
