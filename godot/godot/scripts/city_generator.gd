@@ -444,12 +444,16 @@ func _build_district_blocks() -> void:
             var sector_angle := fposmod(angle, TAU / radial_roads)
             if sector_angle < 0.105 or sector_angle > TAU / radial_roads - 0.105:
                 continue
+            # Reserve the western blocks for a coherent derelict district and
+            # the eastern outer blocks for a separate waterfront neighbourhood.
+            if ring_index >= 1 and cos(angle) < -0.70:
+                continue
+            if ring_index == 2 and cos(angle) > 0.70:
+                continue
             var radius := base_radius + rng.randf_range(-6.0, 6.0)
             var x := cos(angle) * radius
             var z := sin(angle) * radius
             var block_position := Vector3(x, 0.0, z)
-            # Keep a collision-free approach around enterable landmarks. Without
-            # this exclusion, a randomly placed block can overlap the doorway apron.
             if _is_near_enterable_landmark(block_position, 20.0):
                 continue
             if ring_index == 0 and i == 3:
@@ -468,6 +472,126 @@ func _build_district_blocks() -> void:
                 _build_park(block_position, ring_index)
             else:
                 _build_building(block_position, ring_index, angle)
+    _build_ruined_district()
+    _build_waterfront_district()
+
+
+func _build_imported_district_building(pos: Vector3, angle: float, asset_path: String, node_name: String, target_height: float) -> Node3D:
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        push_warning("District GLB unavailable: " + asset_path)
+        return null
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        push_warning("District GLB root is invalid: " + asset_path)
+        return null
+    var local_bounds := _get_local_mesh_bounds(instance)
+    if local_bounds.size.y < 2.0 or local_bounds.size.x < 1.0 or local_bounds.size.z < 1.0:
+        push_warning("District GLB has invalid bounds: " + asset_path + " " + str(local_bounds))
+        instance.free()
+        return null
+    var building := Node3D.new()
+    building.name = node_name
+    building.add_child(instance)
+    var uniform_scale := target_height / local_bounds.size.y
+    building.scale = Vector3.ONE * uniform_scale
+    building.rotation.y = angle
+    building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
+    add_child(building)
+    return building
+
+
+func _build_ruined_district() -> void:
+    # A dedicated post-disaster block on the west side, using authored damaged
+    # apartment, hospital, factory and exposed-concrete ruin geometry.
+    var ruin_assets := [
+        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell", 13.16],
+        ["res://assets/ruins/abandoned_apartment_block.glb", "RuinedDistrictBuilding_Apartments", 14.86],
+        ["res://assets/ruins/abandoned_hospital.glb", "RuinedDistrictBuilding_Hospital", 12.21],
+        ["res://assets/ruins/abandoned_factory.glb", "RuinedDistrictBuilding_Factory", 18.97]
+    ]
+    var positions := [
+        Vector3(-158.0, 0.0, -82.0),
+        Vector3(-158.0, 0.0, -28.0),
+        Vector3(-158.0, 0.0, 28.0),
+        Vector3(-158.0, 0.0, 84.0)
+    ]
+    var placed: Array[Node3D] = []
+    for index in range(ruin_assets.size()):
+        var entry: Array = ruin_assets[index]
+        var building := _build_imported_district_building(positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
+        if building != null:
+            placed.append(building)
+    # Ivy-covered wall modules dress the exposed street-facing elevations.
+    var ivy_scene := load("res://assets/ruins/ivy_covered_wall.glb") as PackedScene
+    if ivy_scene != null:
+        for index in range(placed.size()):
+            var building := placed[index]
+            var meshes := building.find_children("*", "MeshInstance3D", true, false)
+            var local_bounds := _get_local_mesh_bounds(building)
+            var ivy := ivy_scene.instantiate() as Node3D
+            if ivy == null:
+                continue
+            ivy.name = "RuinsIvy_%02d" % index
+            ivy.scale = Vector3(1.45, 1.45, 1.45)
+            ivy.rotation.y = PI * 0.5
+            var forward_depth := local_bounds.size.z * building.scale.x
+            ivy.position = building.position + Vector3(forward_depth * 0.5 + 0.32, 0.0, 0.0)
+            add_child(ivy)
+
+
+func _build_waterfront_district() -> void:
+    # Water lies beyond the east edge of the city; the quay and promenade
+    # connect the residential blocks to the shoreline without covering roads.
+    var water := MeshInstance3D.new()
+    water.name = "WaterfrontSea"
+    var water_mesh := PlaneMesh.new()
+    water_mesh.size = Vector2(180.0, city_radius * 2.6)
+    water.mesh = water_mesh
+    var water_material := StandardMaterial3D.new()
+    water_material.albedo_color = Color(0.055, 0.24, 0.31, 1.0)
+    water_material.metallic = 0.16
+    water_material.roughness = 0.19
+    water_material.uv1_scale = Vector3(0.16, 0.16, 0.16)
+    water.material_override = water_material
+    water.position = Vector3(340.0, -0.085, 0.0)
+    add_child(water)
+
+    var promenade := MeshInstance3D.new()
+    promenade.name = "WaterfrontPromenade"
+    var promenade_mesh := BoxMesh.new()
+    promenade_mesh.size = Vector3(10.0, 0.22, city_radius * 2.25)
+    promenade.mesh = promenade_mesh
+    promenade.material_override = sidewalk_mat
+    promenade.position = Vector3(243.0, -0.035, 0.0)
+    add_child(promenade)
+
+    var seawall := MeshInstance3D.new()
+    seawall.name = "WaterfrontSeawall"
+    var seawall_mesh := BoxMesh.new()
+    seawall_mesh.size = Vector3(1.2, 2.2, city_radius * 2.25)
+    seawall.mesh = seawall_mesh
+    seawall.material_override = trim_mat
+    seawall.position = Vector3(249.0, -1.25, 0.0)
+    add_child(seawall)
+
+    var waterfront_assets := [
+        ["res://assets/waterfront/balcony_apartment_building.glb", "WaterfrontBuilding_Balcony", 23.75],
+        ["res://assets/waterfront/stepped_terrace_apartments.glb", "WaterfrontBuilding_Terrace", 18.90],
+        ["res://assets/waterfront/modern_apartment_building.glb", "WaterfrontBuilding_Modern", 25.16]
+    ]
+    var positions := [
+        Vector3(221.0, 0.0, -62.0),
+        Vector3(221.0, 0.0, 0.0),
+        Vector3(221.0, 0.0, 62.0)
+    ]
+    for index in range(waterfront_assets.size()):
+        var entry: Array = waterfront_assets[index]
+        _build_imported_district_building(positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
+
+    # A restrained line of authored trees softens the promenade without hiding facades.
+    for index in range(5):
+        _build_tree(Vector3(237.0, 0.0, -96.0 + float(index) * 48.0), 0.82, index + 1)
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var packed := load("res://assets/town_midrise_office.glb") as PackedScene
