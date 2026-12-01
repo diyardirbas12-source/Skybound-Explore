@@ -14,6 +14,10 @@ var speed: float = 0.0
 var gravity: float = ProjectSettings.get_setting("physics/3d/default_gravity")
 var vehicle_camera: Camera3D
 var ignore_interact_until_release: bool = false
+var vehicle_wheels: Array[MeshInstance3D] = []
+var front_wheels: Array[MeshInstance3D] = []
+var steering_input: float = 0.0
+@export var brake_acceleration: float = 30.0
 
 func _ready() -> void:
     _build_vehicle()
@@ -57,7 +61,28 @@ func _build_vehicle() -> void:
             wheel.rotation.z = PI * 0.5
             wheel.position = Vector3(x, 0.4, z)
             wheel.material_override = wheel_material
+            wheel.name = "VehicleWheel_%s_%s" % [str(x), str(z)]
             add_child(wheel)
+            vehicle_wheels.append(wheel)
+            if z < 0.0:
+                front_wheels.append(wheel)
+
+            var hub := MeshInstance3D.new()
+            var hub_mesh := CylinderMesh.new()
+            hub_mesh.top_radius = 0.19
+            hub_mesh.bottom_radius = 0.19
+            hub_mesh.height = 0.255
+            hub.mesh = hub_mesh
+            hub.rotation.z = PI * 0.5
+            hub.position = Vector3(x * 1.006, 0.4, z)
+            var hub_material := StandardMaterial3D.new()
+            hub_material.albedo_color = Color(0.42, 0.46, 0.49)
+            hub_material.metallic = 0.82
+            hub_material.roughness = 0.24
+            hub.material_override = hub_material
+            add_child(hub)
+
+    _build_exterior_details(paint, glass)
 
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -71,6 +96,50 @@ func _build_vehicle() -> void:
     vehicle_camera.rotation_degrees = Vector3(-14, 180, 0)
     vehicle_camera.fov = 78.0
     add_child(vehicle_camera)
+
+func _build_exterior_details(paint: StandardMaterial3D, glass: StandardMaterial3D) -> void:
+    var dark_trim := StandardMaterial3D.new()
+    dark_trim.albedo_color = Color(0.045, 0.052, 0.06)
+    dark_trim.roughness = 0.72
+    var chrome := StandardMaterial3D.new()
+    chrome.albedo_color = Color(0.48, 0.52, 0.55)
+    chrome.metallic = 0.88
+    chrome.roughness = 0.22
+    var headlamp := StandardMaterial3D.new()
+    headlamp.albedo_color = Color(1.0, 0.91, 0.72)
+    headlamp.emission_enabled = true
+    headlamp.emission = Color(1.0, 0.76, 0.42)
+    headlamp.emission_energy_multiplier = 1.4
+    var tail_lamp := StandardMaterial3D.new()
+    tail_lamp.albedo_color = Color(0.72, 0.025, 0.018)
+    tail_lamp.emission_enabled = true
+    tail_lamp.emission = Color(0.65, 0.018, 0.012)
+    tail_lamp.emission_energy_multiplier = 0.8
+
+    _add_detail_box("FrontLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, -2.04), dark_trim)
+    _add_detail_box("RearLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, 2.04), dark_trim)
+    _add_detail_box("FrontGrille", Vector3(0.72, 0.22, 0.045), Vector3(0, 0.72, -2.045), chrome)
+    for x in [-0.69, 0.69]:
+        _add_detail_box("Headlamp", Vector3(0.42, 0.19, 0.055), Vector3(x, 0.94, -2.035), headlamp)
+        _add_detail_box("RearLamp", Vector3(0.38, 0.20, 0.055), Vector3(x, 0.91, 2.035), tail_lamp)
+        _add_detail_box("SideMirror", Vector3(0.20, 0.13, 0.24), Vector3(x * 1.38, 1.43, -0.78), dark_trim)
+        _add_detail_box("DoorHandle", Vector3(0.22, 0.045, 0.035), Vector3(x * 0.99, 1.05, 0.15), chrome)
+    _add_detail_box("FrontPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, -2.13), chrome)
+    _add_detail_box("RearPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, 2.13), chrome)
+    _add_detail_box("RoofPanel", Vector3(1.36, 0.055, 1.35), Vector3(0, 1.86, -0.18), paint)
+
+
+func _add_detail_box(node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> MeshInstance3D:
+    var detail := MeshInstance3D.new()
+    detail.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    detail.mesh = mesh
+    detail.position = local_position
+    detail.material_override = material
+    add_child(detail)
+    return detail
+
 
 func enter_vehicle(player: CharacterBody3D) -> void:
     if driver != null or not is_instance_valid(player):
@@ -123,16 +192,28 @@ func _physics_process(delta: float) -> void:
 
     var throttle := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
     var steering := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
+    steering_input = steering
     if throttle > 0.0:
-        speed = move_toward(speed, max_forward_speed, acceleration * throttle * delta)
+        var forward_accel := acceleration if speed >= 0.0 else brake_acceleration
+        speed = move_toward(speed, max_forward_speed, forward_accel * throttle * delta)
     elif throttle < 0.0:
-        speed = move_toward(speed, -max_reverse_speed, reverse_acceleration * -throttle * delta)
+        var reverse_accel := reverse_acceleration if speed <= 0.0 else brake_acceleration
+        speed = move_toward(speed, -max_reverse_speed, reverse_accel * -throttle * delta)
     else:
         speed = move_toward(speed, 0.0, drag * delta)
 
-    var steer_factor := clampf(absf(speed) / 5.0, 0.0, 1.0)
+    # Steering authority grows progressively with road speed; counter-steering
+    # naturally reverses when backing up instead of rotating like a tank.
+    var steer_factor := clampf(absf(speed) / 8.0, 0.0, 1.0)
     if absf(speed) > 0.15:
         rotation.y -= steering * steering_rate * steer_factor * signf(speed) * delta
+
+    for wheel in vehicle_wheels:
+        if is_instance_valid(wheel):
+            wheel.rotate_object_local(Vector3.RIGHT, speed * delta / 0.39)
+    for wheel in front_wheels:
+        if is_instance_valid(wheel):
+            wheel.rotation.y = -steering_input * 0.32
 
     velocity.x = -global_transform.basis.z.x * speed
     velocity.z = -global_transform.basis.z.z * speed
