@@ -235,13 +235,15 @@ jobs:
           mkdir -p build
           xvfb-run -a env LIBGL_ALWAYS_SOFTWARE=1 godot --audio-driver Dummy --path "$PROJECT_DIR" --script res://tests/capture_world.gd
           test -s build/SkyboundExplorer-World.png
-          file build/SkyboundExplorer-World.png
+          test -s build/SkyboundExplorer-Ruins.png
+          test -s build/SkyboundExplorer-Waterfront.png
+          file build/SkyboundExplorer-World.png build/SkyboundExplorer-Ruins.png build/SkyboundExplorer-Waterfront.png
 
       - name: Upload real gameplay screenshot
         uses: actions/upload-artifact@v4
         with:
           name: SkyboundExplorer-World-Screenshot
-          path: build/SkyboundExplorer-World.png
+          path: build/SkyboundExplorer-*.png
           if-no-files-found: error
           retention-days: 14
 
