@@ -29,33 +29,16 @@ if len(sys.argv) not in (2, 3):
     raise SystemExit("usage: normalize_grounded_glb.py MODEL.glb [MINIMUM_HEIGHT]")
 path = Path(sys.argv[1])
 minimum_height = float(sys.argv[2]) if len(sys.argv) == 3 else 2.0
-flattened_path = path.with_name(path.stem + ".flattened.glb")
 centered_path = path.with_name(path.stem + ".centered.glb")
-final_flattened_path = path.with_name(path.stem + ".final.glb")
 
-before = read_glb_json(path)
-before_materials = len(before.get("materials", []))
-before_textures = len(before.get("textures", []))
-before_images = len(before.get("images", []))
-
-# Never round-trip PBR assets through trimesh export: that can discard glTF
-# material/texture bindings. glTF-Transform bakes node transforms and recenters
-# the geometry while retaining material, texture, and mesh references.
+# glTF-Transform's center transform preserves the source scene graph, PBR
+# materials and textures. Its root translation is included by the Godot
+# placement bounds helper so the model still lands on the terrain exactly.
 subprocess.run(
-    ["npx", "--no-install", "gltf-transform", "flatten", str(path), str(flattened_path)],
+    ["npx", "--no-install", "gltf-transform", "center", str(path), str(centered_path), "--pivot", "below"],
     check=True,
 )
-subprocess.run(
-    ["npx", "--no-install", "gltf-transform", "center", str(flattened_path), str(centered_path), "--pivot", "below"],
-    check=True,
-)
-subprocess.run(
-    ["npx", "--no-install", "gltf-transform", "flatten", str(centered_path), str(final_flattened_path)],
-    check=True,
-)
-os.replace(final_flattened_path, path)
-flattened_path.unlink(missing_ok=True)
-centered_path.unlink(missing_ok=True)
+os.replace(centered_path, path)
 
 after = read_glb_json(path)
 after_materials = len(after.get("materials", []))
