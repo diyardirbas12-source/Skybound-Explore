@@ -39,6 +39,12 @@ func _process(delta: float) -> void:
             continue
 
         var position_now := person.global_position
+        # Distant pedestrians are background set dressing. Freeze their decision,
+        # separation and obstacle queries outside the active 110 m gameplay bubble.
+        # They resume normal AI as soon as the player approaches.
+        if is_instance_valid(player) and position_now.distance_squared_to(player.global_position) > 12100.0:
+            continue
+
         var flee_vector := Vector3.ZERO
         var fleeing := false
 
