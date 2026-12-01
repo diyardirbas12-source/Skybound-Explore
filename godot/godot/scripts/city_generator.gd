@@ -80,10 +80,13 @@ func _setup_materials() -> void:
     ground_noise_texture.height = 256
     ground_noise_texture.seamless = true
     ground_noise_texture.noise = ground_noise
-    ground_mat.albedo_color = Color(0.34, 0.39, 0.31)
-    ground_mat.albedo_texture = ground_noise_texture
-    ground_mat.roughness_texture = ground_noise_texture
-    ground_mat.uv1_scale = Vector3(12.0, 12.0, 12.0)
+    # The city ground spans hundreds of metres. Broad low-frequency noise creates
+    # oversized cloudy stains at camera distance; use fine grain and stable color.
+    ground_mat.albedo_color = Color(0.36, 0.39, 0.34)
+    ground_mat.albedo_texture = _create_surface_grain_texture(seed_value + 73, 0.018)
+    ground_mat.uv1_triplanar = true
+    ground_mat.uv1_scale = Vector3(0.34, 0.34, 0.34)
+    ground_mat.roughness = 0.97
     # Avoid high-frequency noise on long road meshes: their UV stretch creates
     # visible longitudinal streaks at gameplay distance. Keep color stable and
     # use only a very shallow micro-normal for asphalt grain.
@@ -580,15 +583,105 @@ func _build_ruined_district() -> void:
             rubble.position = rubble_positions[index] + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
             add_child(rubble)
 
-    # Larger native broadleaf trees frame the damaged blocks and break up the skyline.
+    # Add a second layer of broken concrete facade, exposed floor slabs and
+    # window remnants around the scanned shells.
+    for index in range(positions.size()):
+        _build_ruin_facade_details(positions[index], index, float(ruin_assets[index][2]))
+
+    # A denser tree belt grows through the ruined street edges and rubble field.
     var ruin_tree_positions := [
-        Vector3(-190.0, 0.0, -126.0),
-        Vector3(-190.0, 0.0, -52.0),
-        Vector3(-190.0, 0.0, 52.0),
-        Vector3(-190.0, 0.0, 126.0)
+        Vector3(-190.0, 0.0, -118.0), Vector3(-190.0, 0.0, -78.0),
+        Vector3(-190.0, 0.0, -38.0), Vector3(-190.0, 0.0, 2.0),
+        Vector3(-190.0, 0.0, 42.0), Vector3(-190.0, 0.0, 82.0),
+        Vector3(-190.0, 0.0, 122.0),
+        Vector3(-130.0, 0.0, -118.0), Vector3(-130.0, 0.0, -78.0),
+        Vector3(-130.0, 0.0, -38.0), Vector3(-130.0, 0.0, 42.0),
+        Vector3(-130.0, 0.0, 82.0), Vector3(-130.0, 0.0, 122.0)
     ]
     for index in range(ruin_tree_positions.size()):
-        _build_tree(ruin_tree_positions[index], 1.05, index)
+        _build_tree(ruin_tree_positions[index], 1.75, index + 2)
+
+
+func _build_ruin_facade_details(origin: Vector3, building_index: int, target_height: float) -> void:
+    var facade_root := Node3D.new()
+    facade_root.name = "RuinsFacadeDetail_%02d" % building_index
+    facade_root.position = origin + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+    facade_root.rotation.y = PI * 0.5
+    add_child(facade_root)
+
+    var concrete := StandardMaterial3D.new()
+    concrete.albedo_color = [Color(0.34, 0.35, 0.32), Color(0.40, 0.39, 0.35), Color(0.29, 0.32, 0.31)][building_index % 3]
+    concrete.roughness = 0.96
+    concrete.normal_enabled = true
+    concrete.normal_texture = facade_noise_texture
+    concrete.normal_scale = 0.16
+    var dark_glass := StandardMaterial3D.new()
+    dark_glass.albedo_color = Color(0.045, 0.075, 0.082)
+    dark_glass.roughness = 0.42
+    dark_glass.metallic = 0.12
+    var rust := StandardMaterial3D.new()
+    rust.albedo_color = Color(0.22, 0.105, 0.055)
+    rust.metallic = 0.58
+    rust.roughness = 0.82
+
+    var floors := maxi(3, int(floor(target_height / 3.15)))
+    for floor_index in range(floors):
+        var floor_y := 0.35 + float(floor_index) * 3.05
+        for face_side in [-1.0, 1.0]:
+            var face_z := face_side * 6.0
+            var slab := BoxMesh.new()
+            slab.size = Vector3(13.0, 0.28, 1.05)
+            var slab_node := MeshInstance3D.new()
+            slab_node.name = "BrokenFloorSlab_%02d_%d_%d" % [building_index, floor_index, int(face_side)]
+            slab_node.mesh = slab
+            slab_node.position = Vector3(0.0, floor_y, face_z * 0.90)
+            slab_node.material_override = concrete
+            facade_root.add_child(slab_node)
+
+            for pier_x in [-5.45, -1.85, 1.85, 5.45]:
+                var pier := BoxMesh.new()
+                pier.size = Vector3(0.42, 2.55, 0.34)
+                var pier_node := MeshInstance3D.new()
+                pier_node.mesh = pier
+                pier_node.position = Vector3(pier_x, floor_y + 1.48, face_z)
+                pier_node.material_override = concrete
+                facade_root.add_child(pier_node)
+
+            var lintel := BoxMesh.new()
+            lintel.size = Vector3(6.7, 0.34, 0.38)
+            var lintel_node := MeshInstance3D.new()
+            lintel_node.mesh = lintel
+            lintel_node.position = Vector3(0.0, floor_y + 2.78, face_z)
+            lintel_node.material_override = concrete
+            facade_root.add_child(lintel_node)
+            var sill := BoxMesh.new()
+            sill.size = Vector3(6.7, 0.28, 0.42)
+            var sill_node := MeshInstance3D.new()
+            sill_node.mesh = sill
+            sill_node.position = Vector3(0.0, floor_y + 0.22, face_z)
+            sill_node.material_override = concrete
+            facade_root.add_child(sill_node)
+            if (floor_index + building_index + int(face_side)) % 3 != 0:
+                var pane := BoxMesh.new()
+                pane.size = Vector3(2.55, 1.85, 0.08)
+                var pane_node := MeshInstance3D.new()
+                pane_node.mesh = pane
+                pane_node.position = Vector3(-0.02, floor_y + 1.48, face_z - face_side * 0.20)
+                pane_node.material_override = dark_glass
+                facade_root.add_child(pane_node)
+
+    for bar_index in range(7):
+        var bar := MeshInstance3D.new()
+        var bar_mesh := CylinderMesh.new()
+        bar_mesh.top_radius = 0.035
+        bar_mesh.bottom_radius = 0.035
+        bar_mesh.height = rng.randf_range(0.9, 2.2)
+        bar_mesh.radial_segments = 6
+        bar.mesh = bar_mesh
+        bar.position = Vector3(-5.6 + float(bar_index) * 1.8, target_height + 0.65, 5.8)
+        bar.rotation_degrees = Vector3(0.0, 0.0, rng.randf_range(-18.0, 18.0))
+        bar.material_override = rust
+        facade_root.add_child(bar)
 
 
 func _build_waterfront_district() -> void:
@@ -640,8 +733,25 @@ func _build_waterfront_district() -> void:
         var entry: Array = waterfront_assets[index]
         _build_imported_district_building(positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
 
-    for index in range(5):
-        _build_tree(Vector3(251.0, 0.0, -96.0 + float(index) * 48.0), 0.82, index + 1)
+    # Fill the residential skyline with secondary mid-rise blocks while keeping
+    # the three authored landmark buildings as the district's visual anchors.
+    var infill_assets := [
+        ["res://assets/waterfront/apartment_block.glb", "WaterfrontResidentialInfill_A", 16.0],
+        ["res://assets/waterfront/mixed_tenant_block.glb", "WaterfrontResidentialInfill_B", 18.0],
+        ["res://assets/waterfront/apartment_block.glb", "WaterfrontResidentialInfill_C", 15.0],
+        ["res://assets/waterfront/mixed_tenant_block.glb", "WaterfrontResidentialInfill_D", 17.0]
+    ]
+    var infill_positions := [
+        Vector3(207.0, 0.0, -105.0), Vector3(207.0, 0.0, -35.0),
+        Vector3(207.0, 0.0, 35.0), Vector3(207.0, 0.0, 105.0)
+    ]
+    for index in range(infill_assets.size()):
+        var entry: Array = infill_assets[index]
+        _build_imported_district_building(infill_positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
+
+    # Tree-lined promenade with larger crowns and tighter spacing.
+    for index in range(11):
+        _build_tree(Vector3(251.0, 0.0, -120.0 + float(index) * 24.0), 1.55, index + 1)
 
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
@@ -915,7 +1025,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
         # Poly Haven's scanned Tree Small 02 is already authored at real-world
         # scale; the earlier broadleaf set uses a larger source scale.
-        var model_scale := 1.0 if selected_tree_path.contains("polyhaven/tree_small_02") else 0.58
+        var model_scale := 1.0 if selected_tree_path.contains("polyhaven/tree_small_02") else 0.92
         imported_root.scale = Vector3.ONE * tree_scale * model_scale
         var imported_tree := selected_tree_scene.instantiate() as Node3D
         if imported_tree != null:
