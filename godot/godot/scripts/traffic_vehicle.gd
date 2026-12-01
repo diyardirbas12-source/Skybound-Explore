@@ -8,12 +8,17 @@ extends CharacterBody3D
 @export var braking_rate: float = 8.0
 
 var current_speed: float = 0.0
+var wheel_nodes: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     add_to_group("traffic_vehicles")
     collision_layer = 2
     collision_mask = 1
     current_speed = cruise_speed
+    for wheel_node in find_children("TrafficWheel_*", "MeshInstance3D", true, false):
+        var wheel := wheel_node as MeshInstance3D
+        if wheel != null:
+            wheel_nodes.append(wheel)
 
 func _physics_process(delta: float) -> void:
     var radial := Vector2(global_position.x, global_position.z)
@@ -33,6 +38,9 @@ func _physics_process(delta: float) -> void:
     velocity = forward * current_speed
     velocity.y = 0.0
     move_and_slide()
+    for wheel in wheel_nodes:
+        if is_instance_valid(wheel):
+            wheel.rotate_object_local(Vector3.RIGHT, current_speed * delta / 0.38)
 
     var updated_radial := Vector2(global_position.x, global_position.z)
     if updated_radial.length() > 0.1:
