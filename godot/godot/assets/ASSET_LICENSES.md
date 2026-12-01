@@ -45,3 +45,14 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - Creator: vinish.dev. Source library: https://vinish.dev/free-3d-models/broadleaf-trees
 - License: Creative Commons Attribution 4.0 International. Commercial use and modification are permitted with attribution.
 - Required credit: "Broadleaf tree models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". The models are authored species-style game assets, not photogrammetry scans.
+
+
+## Poly Haven CC0 hero street and vegetation assets
+- Runtime GLBs downloaded by CI from the official Poly Haven public API into `assets/polyhaven/`:
+  - `street_lamp_01.glb` — Street Lamp 01 by Josh Dean; 3.9 m tall, approximately 31k source triangles; cast-iron body, glass panes, exposed bulb and weathered finish.
+  - `tree_small_02.glb` — Tree Small 02 by Rico Cilliers (modeling) and Rob Tuytel (scanning/processing); approximately 4.6 m tall and 5M source triangles before mobile optimization.
+- Original source pages: https://polyhaven.com/a/street_lamp_01 and https://polyhaven.com/a/tree_small_02
+- License: CC0 1.0 Universal for both assets. Poly Haven permits commercial use, modification and redistribution without attribution; creator/source details are retained here as provenance.
+- CI downloads glTF at 2K, bundles dependencies into self-contained GLB files, caps textures at 1K, and simplifies the hero tree for mobile use. The street lamp retains its authored geometry.
+- Placement: six high-detail street lamps are used among the outer-ring fixtures; Poly Haven Tree Small 02 is one of the park tree variants. The lighter existing broadleaf models remain as additional species.
+- The tree is simplified for Android. It is not shipped at its original 5M-triangle source density.
