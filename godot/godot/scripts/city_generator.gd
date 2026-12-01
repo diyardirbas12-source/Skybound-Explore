@@ -514,9 +514,9 @@ func _build_ruined_district() -> void:
     # A dedicated post-disaster block on the west side. The same scanned shell
     # is reused at two scales; warehouse and fuel station add different silhouettes.
     var ruin_assets := [
-        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_A", 13.16],
-        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_B", 15.2],
-        ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 12.0],
+        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_A", 22.0],
+        ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_B", 18.5],
+        ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 13.5],
         ["res://assets/ruins/abandoned_fuel_station.glb", "RuinedDistrictBuilding_FuelStation", 8.5]
     ]
     var positions := [
@@ -538,27 +538,27 @@ func _build_ruined_district() -> void:
         if hanging_vine_scene != null:
             var vine_probe := hanging_vine_scene.instantiate() as Node3D
             if vine_probe != null:
-                var vine_height := _get_local_mesh_bounds(vine_probe).size.y * 1.05
+                var vine_height := _get_local_mesh_bounds(vine_probe).size.y * 1.35
                 vine_probe.free()
-                for vine_index in range(2):
+                for vine_index in range(3):
                     var vine := hanging_vine_scene.instantiate() as Node3D
                     if vine == null:
                         continue
                     vine.name = "RuinsVine_%02d_%02d" % [index, vine_index]
-                    vine.scale = Vector3.ONE * 1.05
+                    vine.scale = Vector3.ONE * 1.35
                     vine.rotation.y = PI * 0.5
-                    var z_offset := (float(vine_index) - 0.5) * 5.2
+                    var z_offset := (float(vine_index) - 1.0) * 5.8
                     vine.position = building.position + Vector3(building_bounds.size.x * 0.5 + 0.16, building_bounds.size.y - vine_height, z_offset)
                     add_child(vine)
         if creeping_ivy_scene != null:
-            for patch_index in range(3):
+            for patch_index in range(5):
                 var patch := creeping_ivy_scene.instantiate() as Node3D
                 if patch == null:
                     continue
                 patch.name = "RuinsGroundIvy_%02d_%02d" % [index, patch_index]
-                patch.scale = Vector3.ONE * 1.8
+                patch.scale = Vector3.ONE * 2.5
                 patch.rotation.y = float(patch_index) * 0.9
-                var z_offset := (float(patch_index) - 1.0) * 2.8
+                var z_offset := (float(patch_index) - 2.0) * 3.2
                 patch.position = building.position + Vector3(building_bounds.size.x * 0.5 + 1.0, 0.015, z_offset)
                 add_child(patch)
 
@@ -579,6 +579,16 @@ func _build_ruined_district() -> void:
             rubble.rotation.y = float(index) * 0.71
             rubble.position = rubble_positions[index] + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
             add_child(rubble)
+
+    # Larger native broadleaf trees frame the damaged blocks and break up the skyline.
+    var ruin_tree_positions := [
+        Vector3(-190.0, 0.0, -126.0),
+        Vector3(-190.0, 0.0, -52.0),
+        Vector3(-190.0, 0.0, 52.0),
+        Vector3(-190.0, 0.0, 126.0)
+    ]
+    for index in range(ruin_tree_positions.size()):
+        _build_tree(ruin_tree_positions[index], 1.05, index)
 
 
 func _build_waterfront_district() -> void:
