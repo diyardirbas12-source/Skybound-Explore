@@ -71,3 +71,11 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - `korean_apartment_tower.glb` — Korean Apartment Tower, tevy v1 LOD1: https://tevy.dev/models/korean-apartment-tower/v1/lod1.glb
 - `mixed_tenant_block.glb` — Mixed Tenant Block, tevy v1 LOD1: https://tevy.dev/models/mixed-tenant-block/v1/lod1.glb
 - License: CC0 1.0. The three residential models form the eastern waterfront skyline, backed by a generated sea plane, promenade and seawall.
+
+
+## Realistic downtown landmark buildings — CC0 1.0
+- `tokyo_grid_tower.glb` — Tokyo Highrise Grid Facade Tower Kit; 8,356 triangles, 84 meshes, 10 materials and 23 textures; source describes a realistic stone-clad high-rise office tower. Source: https://3d.freegameui.net/en/models/tokyo-highrise-grid-facade-tower-kit
+- `tokyo_rounded_corner.glb` — Tokyo Fashion Building Rounded Corner Kit; 11,796 triangles, 96 meshes, 6 materials and 16 textures; source describes a realistic curved retail tower. Source: https://3d.freegameui.net/en/models/tokyo-fashion-building-rounded-corner-kit
+- `tokyo_mixeduse_tower.glb` — Tokyo Highrise Mixeduse Podium Tower Kit; 12,092 triangles, 43 meshes, 13 materials and 15 textures; source describes a realistic mixed-use high-rise with a commercial podium. Source: https://3d.freegameui.net/en/models/tokyo-highrise-mixeduse-podium-tower-kit
+- Publisher: Free Game 3D Assets / freegameui.net. License: CC0 1.0 as declared on each asset page; free commercial use, modification and redistribution without attribution.
+- CI downsizes textures to 1K, optimizes GLB geometry and normalizes grounded pivots before Godot import. These are authored realistic-style assets, not photogrammetry scans.
