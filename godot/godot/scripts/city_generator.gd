@@ -1,9 +1,11 @@
 extends Node3D
 ## Deterministic city generator with grounded GLB architecture, layered streets and mobile-friendly scenery.
 
-@export var city_radius: float = 230.0
-@export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
-@export_range(4, 16, 1) var radial_roads: int = 8
+# Expanded radial city footprint: 920 m across, with streaming-friendly
+# authored districts concentrated in the playable near-field.
+@export var city_radius: float = 460.0
+@export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
+@export_range(4, 16, 1) var radial_roads: int = 12
 @export var seed_value: int = 73421
 @export_range(120.0, 3600.0, 30.0) var full_day_seconds: float = 900.0
 @export_range(0.0, 1.0, 0.01) var starting_day_phase: float = 0.32
@@ -477,6 +479,36 @@ func _build_district_blocks() -> void:
                 _build_building(block_position, ring_index, angle)
     _build_ruined_district()
     _build_waterfront_district()
+    _build_outer_districts()
+
+
+func _build_outer_districts() -> void:
+    # Three additional concentric neighbourhood belts expand the playable
+    # footprint while preserving clear corridors for radial avenues.
+    var outer_radii: Array[float] = [260.0, 345.0, 425.0]
+    var block_counts: Array[int] = [48, 60, 72]
+    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper"]
+    for ring_index in range(outer_radii.size()):
+        var base_radius: float = outer_radii[ring_index]
+        var block_count: int = block_counts[ring_index]
+        for block_index in range(block_count):
+            var angle := TAU * (float(block_index) + 0.5) / float(block_count)
+            var sector_angle := fposmod(angle, TAU / float(radial_roads))
+            if sector_angle < 0.13 or sector_angle > TAU / float(radial_roads) - 0.13:
+                continue
+            # Keep the existing waterfront and derelict districts spatially distinct.
+            if cos(angle) > 0.68 or cos(angle) < -0.70:
+                continue
+            var radius := base_radius + rng.randf_range(-8.0, 8.0)
+            var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+            var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
+            var target_height := [20.0, 27.0, 36.0][ring_index] + rng.randf_range(-3.0, 5.0)
+            var placed := false
+            if block_index % 4 != 0:
+                placed = _build_imported_city_building(position, angle, asset_name, target_height)
+            if not placed:
+                # The procedural fallback remains deliberately lightweight.
+                _build_building(position, 1 if ring_index == 0 else 2, angle)
 
 
 func _build_imported_district_building(pos: Vector3, angle: float, asset_path: String, node_name: String, target_height: float) -> Node3D:
