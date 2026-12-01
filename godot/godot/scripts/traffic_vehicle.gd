@@ -53,13 +53,13 @@ func _physics_process(delta: float) -> void:
 
     # Keep the vehicle on its authored circular lane after collision response.
     # Tangential CharacterBody motion alone slowly drifts away from a ring road.
-    var radial := Vector2(global_position.x, global_position.z)
-    if radial.length_squared() > 0.01:
-        orbit_angle = atan2(radial.y, radial.x)
-        var corrected := global_position
-        corrected.x = cos(orbit_angle) * ring_radius
-        corrected.z = sin(orbit_angle) * ring_radius
-        global_position = corrected
+    var corrected_radial := Vector2(global_position.x, global_position.z)
+    if corrected_radial.length_squared() > 0.01:
+        orbit_angle = atan2(corrected_radial.y, corrected_radial.x)
+        var corrected_position := global_position
+        corrected_position.x = cos(orbit_angle) * ring_radius
+        corrected_position.z = sin(orbit_angle) * ring_radius
+        global_position = corrected_position
 
     var desired_yaw := atan2(-forward.x, -forward.z)
     rotation.y = lerp_angle(rotation.y, desired_yaw, minf(1.0, delta * 8.0))
