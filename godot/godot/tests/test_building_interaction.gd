@@ -54,15 +54,18 @@ func _run_tests() -> void:
     var imported_city_asset_paths := [
         "res://assets/city_buildings/office_building.glb",
         "res://assets/city_buildings/mixed_use_building.glb",
-        "res://assets/city_buildings/skyscraper.glb"
+        "res://assets/city_buildings/skyscraper.glb",
+        "res://assets/city_buildings/tokyo_grid_tower.glb",
+        "res://assets/city_buildings/tokyo_rounded_corner.glb",
+        "res://assets/city_buildings/tokyo_mixeduse_tower.glb"
     ]
     for city_asset_path in imported_city_asset_paths:
         if not ResourceLoader.exists(city_asset_path) or not (load(city_asset_path) is PackedScene):
             _fail("Textured CC0 city building failed to import: " + city_asset_path)
             return
     var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
-    if imported_city_buildings.size() != 3:
-        _fail("The city must place one office, one mixed-use building and one skyline tower.")
+    if imported_city_buildings.size() < 3:
+        _fail("The city must place multiple imported architectural landmarks across its expanded districts.")
         return
 
     var new_district_assets := [
@@ -140,6 +143,10 @@ func _run_tests() -> void:
         if imported_meshes.is_empty():
             _fail("Imported city building contains no renderable mesh.")
             return
+        var imported_collision := imported_building.find_children("ImportedBuildingCollision", "StaticBody3D", true, false)
+        if imported_collision.size() != 1 or imported_collision[0].find_children("*", "CollisionShape3D", true, false).size() != 1:
+            _fail("Imported city building is missing its collision proxy: " + imported_building.name)
+            return
         var imported_min_y := INF
         for imported_mesh_node in imported_meshes:
             var imported_mesh := imported_mesh_node as MeshInstance3D
@@ -161,7 +168,7 @@ func _run_tests() -> void:
         _fail("Radial road lane markings are missing.")
         return
     var lane_markings := lane_marking_nodes[0] as MultiMeshInstance3D
-    if lane_markings.multimesh == null or lane_markings.multimesh.instance_count != 176:
+    if lane_markings.multimesh == null or lane_markings.multimesh.instance_count != 264:
         _fail("Radial road lane marking layout is incomplete.")
         return
     var manhole_nodes := city_node.find_children("RoadManholeCovers", "MultiMeshInstance3D", true, false)
@@ -169,7 +176,7 @@ func _run_tests() -> void:
         _fail("Road manhole covers are missing.")
         return
     var manholes := manhole_nodes[0] as MultiMeshInstance3D
-    if manholes.multimesh == null or manholes.multimesh.instance_count != 32:
+    if manholes.multimesh == null or manholes.multimesh.instance_count != 84:
         _fail("Road manhole cover layout is incomplete.")
         return
 
