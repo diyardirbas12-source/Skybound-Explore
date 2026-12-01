@@ -217,7 +217,7 @@ func _run_tests() -> void:
             _fail("A park tree is missing its bounds-fitted foliage canopy: " + tree_node.name)
             return
         var canopy := canopy_nodes[0] as MultiMeshInstance3D
-        if canopy.multimesh == null or canopy.multimesh.instance_count != 260:
+        if canopy.multimesh == null or canopy.multimesh.instance_count != 720:
             _fail("A park tree canopy has an invalid foliage batch: " + tree_node.name)
             return
 
