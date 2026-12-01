@@ -11,6 +11,8 @@ extends Node3D
 @export_range(0.0, 1.0, 0.01) var starting_day_phase: float = 0.32
 
 var day_phase: float = 0.0
+@export_range(0.05, 0.25, 0.01) var environment_update_interval: float = 0.10
+var environment_update_accumulator: float = 0.0
 var sun_light: DirectionalLight3D
 var world_environment: WorldEnvironment
 var sky_material: ProceduralSkyMaterial
@@ -55,7 +57,13 @@ func _ready() -> void:
 
 func _process(delta: float) -> void:
     day_phase = fposmod(day_phase + delta / full_day_seconds, 1.0)
-    _update_day_night()
+    # Sky, ambient light and street lamps need not be rewritten every rendered
+    # frame. A 10 Hz visual clock preserves smooth day progression while
+    # avoiding repeated scene-wide property updates on low-end Android GPUs.
+    environment_update_accumulator += delta
+    if environment_update_accumulator >= environment_update_interval:
+        environment_update_accumulator = fposmod(environment_update_accumulator, environment_update_interval)
+        _update_day_night()
 
 func _setup_materials() -> void:
     facade_albedo_texture = _create_surface_grain_texture(seed_value + 211, 0.035)
@@ -567,6 +575,20 @@ func _apply_building_visibility_lod(root_node: Node3D) -> void:
             continue
         mesh_instance.visibility_range_end = 430.0
         mesh_instance.visibility_range_end_margin = 35.0
+
+
+func _apply_tree_visibility_lod(root_node: Node3D) -> void:
+    # Tree canopies contain many submeshes and transparent leaf cards. Cull them
+    # earlier than buildings to protect fill-rate and memory bandwidth on Mali-G52.
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
+    for mesh_node in mesh_nodes:
+        var mesh_instance := mesh_node as MeshInstance3D
+        if mesh_instance == null:
+            continue
+        mesh_instance.visibility_range_end = 250.0
+        mesh_instance.visibility_range_end_margin = 28.0
 
 
 func _build_imported_district_building(pos: Vector3, angle: float, asset_path: String, node_name: String, target_height: float) -> Node3D:
@@ -1154,6 +1176,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
             # Authored GLB foliage already contains its real canopy. Do not add
             # fixed-height procedural spheres: they detach from scanned trunks
             # whenever the source pivot, species height or instance scale differs.
+            _apply_tree_visibility_lod(imported_root)
             add_child(imported_root)
             return
 
@@ -1256,6 +1279,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_instance.multimesh = canopy_lobes
     canopy_instance.material_override = canopy_material
     root_node.add_child(canopy_instance)
+    _apply_tree_visibility_lod(root_node)
 
 func _refine_imported_tree_materials(root_node: Node3D) -> void:
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
