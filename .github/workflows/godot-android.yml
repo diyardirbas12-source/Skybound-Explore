@@ -131,7 +131,13 @@ jobs:
           # CC0 office model to a centered, ground-level Y-up pivot before import.
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
           for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_mixeduse_tower; do
-            python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/city_buildings/$MODEL.glb"
+            MODEL_PATH="godot/godot/assets/city_buildings/$MODEL.glb"
+            # Repack external and long-named source textures into compact embedded
+            # WebP payloads. This avoids Godot importer cache failures on the
+            # rounded-corner model's generated external PNG texture names.
+            npx gltf-transform optimize "$MODEL_PATH" "$MODEL_PATH.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
+            mv "$MODEL_PATH.optimized.glb" "$MODEL_PATH"
+            python .github/scripts/normalize_grounded_glb.py "$MODEL_PATH"
           done
           for MODEL in ruined_apartment_shell abandoned_warehouse abandoned_fuel_station long_hanging_vine creeping_ivy large_rubble_heap; do
             npx gltf-transform optimize "godot/godot/assets/ruins/$MODEL.glb" "godot/godot/assets/ruins/$MODEL.optimized.glb" --texture-size 1024 --texture-compress webp --compress quantize
