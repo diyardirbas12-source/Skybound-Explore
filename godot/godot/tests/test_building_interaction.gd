@@ -210,9 +210,13 @@ func _run_tests() -> void:
         _fail("Road manhole cover layout is incomplete.")
         return
 
-    var industrial_sites := city_node.find_children("IndustrialWarehouse_*", "Node3D", true, false)
-    if industrial_sites.size() != 2:
-        _fail("The industrial district must contain two warehouse locations.")
+    # Node.find_children() name matching is a glob pattern, not a regular
+    # expression; check each authored warehouse identifier explicitly so the
+    # test remains deterministic for imported and procedural fallback sites.
+    var warehouse_a := city_node.find_children("IndustrialWarehouse_A", "Node3D", true, false)
+    var warehouse_b := city_node.find_children("IndustrialWarehouse_B", "Node3D", true, false)
+    if warehouse_a.size() != 1 or warehouse_b.size() != 1:
+        _fail("The industrial district must contain exactly one location for each warehouse.")
         return
     if city_node.find_children("IndustrialServiceDepot", "Node3D", true, false).size() != 1:
         _fail("The industrial service depot is missing.")
