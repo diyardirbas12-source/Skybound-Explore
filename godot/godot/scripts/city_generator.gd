@@ -517,9 +517,9 @@ func _build_industrial_district() -> void:
     # warehouse/fuel-station meshes are preferred; procedural shells keep the
     # district playable when an optional asset is unavailable.
     var industrial_sites: Array[Dictionary] = [
-        {"position": Vector3(245.0, 0.0, 245.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_A", "height": 15.0},
-        {"position": Vector3(292.0, 0.0, 258.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_B", "height": 12.5},
-        {"position": Vector3(263.0, 0.0, 305.0), "asset": "res://assets/ruins/abandoned_fuel_station.glb", "name": "IndustrialServiceDepot", "height": 8.5}
+        {"position": Vector3(-70.0, 0.0, 358.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_A", "height": 15.0},
+        {"position": Vector3(-100.0, 0.0, 360.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_B", "height": 12.5},
+        {"position": Vector3(-130.0, 0.0, 350.0), "asset": "res://assets/ruins/abandoned_fuel_station.glb", "name": "IndustrialServiceDepot", "height": 8.5}
     ]
     for site in industrial_sites:
         var site_position: Vector3 = site["position"]
