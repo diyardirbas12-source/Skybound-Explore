@@ -55,6 +55,15 @@ jobs:
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
 
+          # Realistic CC0 downtown landmarks: textured Japanese-style office,
+          # rounded retail tower and mixed-use podium high-rise.
+          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" -o "$CITY_DIR/tokyo_grid_tower.glb"
+          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-fashion-building-rounded-corner-kit/0ee2d9f1833b/glb.glb?dl=1" -o "$CITY_DIR/tokyo_rounded_corner.glb"
+          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-highrise-mixeduse-podium-tower-kit/1abe34980ece/glb.glb?dl=1" -o "$CITY_DIR/tokyo_mixeduse_tower.glb"
+          test "$(stat -c%s "$CITY_DIR/tokyo_grid_tower.glb")" -gt 1000000
+          test "$(stat -c%s "$CITY_DIR/tokyo_rounded_corner.glb")" -gt 1000000
+          test "$(stat -c%s "$CITY_DIR/tokyo_mixeduse_tower.glb")" -gt 1000000
+
           # Authored CC0 derelict buildings, hanging vines, ground ivy and rubble.
           RUINS_DIR="godot/godot/assets/ruins"
           mkdir -p "$RUINS_DIR"
