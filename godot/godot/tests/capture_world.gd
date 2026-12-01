@@ -16,20 +16,25 @@ func _capture_world() -> void:
     var player := game_root.get_node("Player") as CharacterBody3D
     var viewport := get_root()
 
-    for frame_index in range(45):
+    for frame_index in range(24):
         await process_frame
         await physics_frame
     if not _save_view(viewport, "SkyboundExplorer-World.png"):
         quit(3)
         return
 
+    # Freeze the player controller after the baseline capture. The camera remains
+    # parented to the player, so teleporting the body updates the real gameplay view
+    # without waiting for unnecessary physics steps between static screenshots.
+    player.set_physics_process(false)
+    player.velocity = Vector3.ZERO
+
     # Face the western derelict block so its damaged shells, hanging vines and rubble
     # are visible in a separate real-game capture.
     player.global_position = Vector3(-118.0, 1.2, 0.0)
     player.rotation.y = PI * 0.5
-    for frame_index in range(12):
+    for frame_index in range(3):
         await process_frame
-        await physics_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
         quit(4)
         return
@@ -38,9 +43,8 @@ func _capture_world() -> void:
     # with the promenade, seawall and sea behind the buildings.
     player.global_position = Vector3(190.0, 1.2, 0.0)
     player.rotation.y = -PI * 0.5
-    for frame_index in range(12):
+    for frame_index in range(3):
         await process_frame
-        await physics_frame
     if not _save_view(viewport, "SkyboundExplorer-Waterfront.png"):
         quit(5)
         return
