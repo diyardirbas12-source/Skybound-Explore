@@ -58,12 +58,16 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - The tree is simplified for Android. It is not shipped at its original 5M-triangle source density.
 
 
+
 ## Post-apocalyptic district GLBs
-- `ruined_apartment_shell.glb` — Ruined Apartment Shell, tevy, v2 LOD1, pinned source: https://tevy.dev/models/ruined-apartment-shell/v2/lod1.glb
-- `abandoned_apartment_block.glb`, `abandoned_hospital.glb`, `abandoned_factory.glb`, `ivy_covered_wall.glb` — vinish.dev authored models, source library: https://vinish.dev/free-3d-models/abandoned-buildings and https://vinish.dev/free-3d-models/vines-and-ivy
-- tevy model license: CC0 1.0. vinish.dev models: CC BY 4.0; required credit: "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". Models are optimized for Android and normalized to grounded Y-up pivots during CI.
+- `ruined_apartment_shell.glb` — Ruined Apartment Shell, tevy v2 LOD1: https://tevy.dev/models/ruined-apartment-shell/v2/lod1.glb
+- `abandoned_warehouse.glb` — Abandoned Warehouse Interior, tevy v2 LOD1: https://tevy.dev/models/abandoned-warehouse/v2/lod1.glb
+- `abandoned_fuel_station.glb` — Abandoned Fuel Station, tevy v2 LOD1: https://tevy.dev/models/abandoned-fuel-station/v2/lod1.glb
+- `long_hanging_vine.glb`, `creeping_ivy.glb`, `large_rubble_heap.glb` — tevy vegetation and rubble models; pinned download URLs are recorded in `.github/workflows/godot-android.yml`.
+- License: CC0 1.0 for all listed tevy assets. Models are optimized to a maximum 1K texture resolution, normalized to grounded Y-up pivots and reused as instances in the derelict district.
 
 ## Modern waterfront district GLBs
-- `balcony_apartment_building.glb`, `stepped_terrace_apartments.glb`, `modern_apartment_building.glb` — vinish.dev, https://vinish.dev/free-3d-models/apartment-buildings
-- License: CC BY 4.0; required credit: "Apartment building models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0".
-- All imported models are optimized to 1K maximum texture resolution, grounded at Y=0, placed in the eastern waterfront district and given simple static collision proxies. The district includes a water plane, promenade and seawall.
+- `apartment_block.glb` — Apartment Block, tevy v2 LOD1: https://tevy.dev/models/apartment-block/v2/lod1.glb
+- `korean_apartment_tower.glb` — Korean Apartment Tower, tevy v1 LOD1: https://tevy.dev/models/korean-apartment-tower/v1/lod1.glb
+- `mixed_tenant_block.glb` — Mixed Tenant Block, tevy v1 LOD1: https://tevy.dev/models/mixed-tenant-block/v1/lod1.glb
+- License: CC0 1.0. The three residential models form the eastern waterfront skyline, backed by a generated sea plane, promenade and seawall.
