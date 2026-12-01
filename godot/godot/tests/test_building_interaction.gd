@@ -44,6 +44,13 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(urban_path) or not (load(urban_path) is PackedScene):
             _fail("Modular urban GLB failed to import: " + urban_path)
             return
+    for polyhaven_path in [
+        "res://assets/polyhaven/street_lamp_01.glb",
+        "res://assets/polyhaven/tree_small_02.glb"
+    ]:
+        if not ResourceLoader.exists(polyhaven_path) or not (load(polyhaven_path) is PackedScene):
+            _fail("Optimized Poly Haven CC0 GLB failed to import: " + polyhaven_path)
+            return
     var imported_city_asset_paths := [
         "res://assets/city_buildings/office_building.glb",
         "res://assets/city_buildings/mixed_use_building.glb",
@@ -129,9 +136,17 @@ func _run_tests() -> void:
     if city_node.find_children("BusShelter_*", "Node3D", true, false).size() != 8:
         _fail("The eight modular bus shelters were not instanced.")
         return
-    if city_node.find_children("ModularLamp_*", "Node3D", true, false).size() != 12:
-        _fail("The twelve modular street lamps were not instanced.")
+    if city_node.find_children("ModularLamp_*", "Node3D", true, false).size() != 6:
+        _fail("The six lightweight modular fill lamps were not instanced.")
         return
+    var polyhaven_lamps := city_node.find_children("PolyHavenStreetLamp_*", "Node3D", true, false)
+    if polyhaven_lamps.size() != 6:
+        _fail("The six high-detail Poly Haven street lamps were not instanced.")
+        return
+    for lamp_node in polyhaven_lamps:
+        if lamp_node.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("A Poly Haven street lamp has no imported geometry: " + lamp_node.name)
+            return
     # The office GLB is validated as an importable source asset above. It is
     # intentionally not placed in the city until its source pivot is repaired;
     # this prevents a known-bad imported transform from creating floating towers.
@@ -181,7 +196,8 @@ func _run_tests() -> void:
     var tree_model_paths := [
         "res://assets/trees/beech_tree.glb",
         "res://assets/trees/sugar_maple.glb",
-        "res://assets/trees/plane_tree.glb"
+        "res://assets/trees/plane_tree.glb",
+        "res://assets/polyhaven/tree_small_02.glb"
     ]
     for tree_model_path in tree_model_paths:
         if not ResourceLoader.exists(tree_model_path) or not (load(tree_model_path) is PackedScene):
