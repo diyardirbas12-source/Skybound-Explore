@@ -127,6 +127,18 @@ func _run_tests() -> void:
 
     # All buildings actually placed in the city are checked below in world space.
     # Procedural buildings must use the same terrain datum, not merely pass the GLB check.
+    var natural_trees := city_node.find_children("NaturalBroadleafTree", "Node3D", true, false)
+    if natural_trees.is_empty():
+        _fail("No natural broadleaf trees were generated.")
+        return
+    var trees_with_volume := 0
+    for tree_node in natural_trees:
+        if tree_node.get_node_or_null("VolumetricLeafCanopy") != null:
+            trees_with_volume += 1
+    if trees_with_volume != natural_trees.size():
+        _fail("Some trees are missing their volumetric foliage canopy.")
+        return
+
     var procedural_buildings := city_node.find_children("DetailedProceduralBuilding", "StaticBody3D", true, false)
     if procedural_buildings.is_empty():
         _fail("No detailed procedural buildings were generated.")
