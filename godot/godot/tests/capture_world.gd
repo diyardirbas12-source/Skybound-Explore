@@ -38,8 +38,8 @@ func _capture_world() -> void:
     capture_camera.make_current()
 
     # Look across the entire derelict block from outside its western edge.
-    capture_camera.global_position = Vector3(-230.0, 38.0, -110.0)
-    capture_camera.look_at(Vector3(-158.0, 8.0, 0.0), Vector3.UP)
+    capture_camera.global_position = Vector3(-220.0, 27.0, -82.0)
+    capture_camera.look_at(Vector3(-158.0, 9.0, 0.0), Vector3.UP)
     for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
@@ -47,8 +47,8 @@ func _capture_world() -> void:
         return
 
     # Frame the imported residential buildings, promenade, seawall and sea.
-    capture_camera.global_position = Vector3(128.0, 44.0, -118.0)
-    capture_camera.look_at(Vector3(278.0, 10.0, 0.0), Vector3.UP)
+    capture_camera.global_position = Vector3(112.0, 29.0, -100.0)
+    capture_camera.look_at(Vector3(232.0, 12.0, 0.0), Vector3.UP)
     for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Waterfront.png"):
