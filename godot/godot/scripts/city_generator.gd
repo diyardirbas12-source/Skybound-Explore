@@ -883,12 +883,14 @@ func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
 
     var center_x := bounds.position.x + bounds.size.x * 0.5
     var center_z := bounds.position.z + bounds.size.z * 0.5
-    var radius_x := maxf(0.30, bounds.size.x * 0.43)
-    var radius_z := maxf(0.30, bounds.size.z * 0.43)
-    var low_y := bounds.position.y + bounds.size.y * 0.56
-    var high_y := bounds.position.y + bounds.size.y * 0.94
+    var radius_x := maxf(0.30, bounds.size.x * 0.48)
+    var radius_z := maxf(0.30, bounds.size.z * 0.48)
+    var low_y := bounds.position.y + bounds.size.y * 0.52
+    var high_y := bounds.position.y + bounds.size.y * 0.97
 
-    var palette := [Color(0.17, 0.36, 0.12), Color(0.22, 0.42, 0.15), Color(0.29, 0.46, 0.17), Color(0.13, 0.31, 0.10)]
+    # Layer a denser, irregular canopy around the authored branches. These
+    # cards are fitted to the imported mesh bounds, not to a guessed world Y.
+    var palette := [Color(0.20, 0.43, 0.13), Color(0.27, 0.49, 0.16), Color(0.34, 0.52, 0.19), Color(0.15, 0.36, 0.11)]
     var material := StandardMaterial3D.new()
     material.albedo_texture = leaf_card_texture
     material.vertex_color_use_as_albedo = true
@@ -898,12 +900,12 @@ func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
     material.roughness = 1.0
 
     var leaf_mesh := PlaneMesh.new()
-    leaf_mesh.size = Vector2(0.52, 0.78)
+    leaf_mesh.size = Vector2(0.76, 1.02)
     var foliage := MultiMesh.new()
     foliage.transform_format = MultiMesh.TRANSFORM_3D
     foliage.use_colors = true
     foliage.mesh = leaf_mesh
-    foliage.instance_count = 260
+    foliage.instance_count = 720
     for i in range(foliage.instance_count):
         var angle := rng.randf_range(0.0, TAU)
         var radial := sqrt(rng.randf()) * 0.94
