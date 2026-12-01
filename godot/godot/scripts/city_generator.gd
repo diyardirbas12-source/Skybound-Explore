@@ -480,6 +480,7 @@ func _build_district_blocks() -> void:
     _build_ruined_district()
     _build_waterfront_district()
     _build_outer_districts()
+    _build_industrial_district()
 
 
 func _build_outer_districts() -> void:
@@ -509,6 +510,42 @@ func _build_outer_districts() -> void:
             if not placed:
                 # The procedural fallback remains deliberately lightweight.
                 _build_building(position, 1 if ring_index == 0 else 2, angle)
+
+
+func _build_industrial_district() -> void:
+    # Compact industrial quarter in the south-east outer city. Imported CC0
+    # warehouse/fuel-station meshes are preferred; procedural shells keep the
+    # district playable when an optional asset is unavailable.
+    var industrial_sites: Array[Dictionary] = [
+        {"position": Vector3(245.0, 0.0, 245.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_A", "height": 15.0},
+        {"position": Vector3(292.0, 0.0, 258.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_B", "height": 12.5},
+        {"position": Vector3(263.0, 0.0, 305.0), "asset": "res://assets/ruins/abandoned_fuel_station.glb", "name": "IndustrialServiceDepot", "height": 8.5}
+    ]
+    for site in industrial_sites:
+        var site_position: Vector3 = site["position"]
+        var placed := _build_imported_district_building(
+            site_position,
+            -PI * 0.25,
+            str(site["asset"]),
+            str(site["name"]),
+            float(site["height"])
+        )
+        if placed == null:
+            _build_building(site_position, 2, -PI * 0.25)
+        # A low loading apron and striped service-yard edge make the area read
+        # as a working industrial lot without adding expensive dynamic lights.
+        var apron := MeshInstance3D.new()
+        apron.name = str(site["name"]) + "_LoadingApron"
+        var apron_mesh := BoxMesh.new()
+        apron_mesh.size = Vector3(25.0, 0.10, 13.0)
+        apron.mesh = apron_mesh
+        var apron_material := StandardMaterial3D.new()
+        apron_material.albedo_color = Color(0.25, 0.27, 0.27)
+        apron_material.roughness = 0.96
+        apron.material_override = apron_material
+        apron.position = site_position + Vector3(0.0, TERRAIN_TOP_Y + 0.025, 15.0)
+        apron.rotation.y = -PI * 0.25
+        add_child(apron)
 
 
 func _apply_building_visibility_lod(root_node: Node3D) -> void:
