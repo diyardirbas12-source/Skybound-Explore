@@ -86,26 +86,27 @@ func _setup_materials() -> void:
     # Avoid high-frequency noise on long road meshes: their UV stretch creates
     # visible longitudinal streaks at gameplay distance. Keep color stable and
     # use only a very shallow micro-normal for asphalt grain.
-    road_mat.albedo_color = Color(0.34, 0.35, 0.36)
+    road_mat.albedo_color = Color(0.31, 0.325, 0.34)
     road_mat.albedo_texture = road_albedo_texture
-    road_mat.roughness = 0.97
+    road_mat.roughness_texture = road_albedo_texture
+    road_mat.roughness = 0.98
     road_mat.uv1_triplanar = true
     road_mat.uv1_scale = Vector3(0.34, 0.34, 0.34)
     road_mat.metallic = 0.0
     var asphalt_detail := FastNoiseLite.new()
     asphalt_detail.seed = seed_value + 127
-    asphalt_detail.frequency = 0.19
-    asphalt_detail.fractal_octaves = 3
+    asphalt_detail.frequency = 0.28
+    asphalt_detail.fractal_octaves = 4
     asphalt_normal_texture = NoiseTexture2D.new()
     asphalt_normal_texture.width = 512
     asphalt_normal_texture.height = 512
     asphalt_normal_texture.seamless = true
     asphalt_normal_texture.noise = asphalt_detail
     asphalt_normal_texture.as_normal_map = true
-    asphalt_normal_texture.bump_strength = 0.018
+    asphalt_normal_texture.bump_strength = 0.035
     road_mat.normal_enabled = true
     road_mat.normal_texture = asphalt_normal_texture
-    road_mat.normal_scale = 0.025
+    road_mat.normal_scale = 0.04
     leaf_card_texture = _create_leaf_card_texture()
     # Keep pedestrian paving legible at street level: noisy facade UVs on broad
     # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
@@ -120,10 +121,10 @@ func _setup_materials() -> void:
     paving_mat.uv1_scale = Vector3(0.48, 0.48, 0.48)
     paving_mat.roughness = 0.96
     park_mat.albedo_color = Color(0.13, 0.29, 0.16)
-    window_mat.albedo_color = Color(0.16, 0.25, 0.29)
+    window_mat.albedo_color = Color(0.20, 0.31, 0.37)
     window_mat.vertex_color_use_as_albedo = true
-    window_mat.metallic = 0.18
-    window_mat.roughness = 0.16
+    window_mat.metallic = 0.10
+    window_mat.roughness = 0.24
     window_mat.emission_enabled = true
     window_mat.emission = Color(1.0, 0.63, 0.28)
     window_mat.emission_energy_multiplier = 0.0
@@ -145,13 +146,18 @@ func _create_surface_grain_texture(texture_seed: int, contrast: float) -> Textur
     # facade and asphalt meshes while preserving the district base colors.
     var noise := FastNoiseLite.new()
     noise.seed = texture_seed
-    noise.frequency = 0.075
-    noise.fractal_octaves = 3
+    noise.frequency = 0.12
+    noise.fractal_octaves = 4
+    var fine_noise := FastNoiseLite.new()
+    fine_noise.seed = texture_seed + 7919
+    fine_noise.frequency = 0.43
+    fine_noise.fractal_octaves = 2
     var image := Image.create(256, 256, false, Image.FORMAT_RGB8)
     for y in range(256):
         for x in range(256):
             var sample := noise.get_noise_2d(float(x), float(y))
-            var value := clampf(0.94 + sample * contrast, 0.84, 1.0)
+            var fine_sample := fine_noise.get_noise_2d(float(x), float(y))
+            var value := clampf(0.92 + sample * contrast + fine_sample * contrast * 0.16, 0.78, 1.0)
             image.set_pixel(x, y, Color(value, value, value))
     return ImageTexture.create_from_image(image)
 
@@ -489,10 +495,10 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     facade.albedo_texture = facade_albedo_texture
     facade.uv1_triplanar = true
     facade.uv1_scale = Vector3(0.62, 0.62, 0.62)
-    facade.roughness = 0.9
+    facade.roughness = 0.86
     facade.normal_enabled = true
     facade.normal_texture = facade_noise_texture
-    facade.normal_scale = 0.16
+    facade.normal_scale = 0.22
 
     var building := StaticBody3D.new()
     building.name = "DetailedProceduralBuilding"
@@ -554,6 +560,30 @@ func _add_facade_architecture(parent: Node3D, width: float, height: float, depth
             pilaster.position = Vector3(x_side * (width * 0.5 - 0.08), 0.0, z_side * (depth * 0.5 - 0.08))
             pilaster.material_override = dark_metal
             parent.add_child(pilaster)
+
+    # Narrow projecting facade fins catch side light and create real depth between window bays.
+    var front_fin_count := maxi(2, int(width / 3.2))
+    for fin_index in range(1, front_fin_count):
+        var fin_x := -width * 0.5 + width * float(fin_index) / float(front_fin_count)
+        for side in [-1.0, 1.0]:
+            var fin := MeshInstance3D.new()
+            var fin_mesh := BoxMesh.new()
+            fin_mesh.size = Vector3(0.13, height * 0.94, 0.20)
+            fin.mesh = fin_mesh
+            fin.position = Vector3(fin_x, 0.0, side * (depth * 0.5 + 0.035))
+            fin.material_override = concrete
+            parent.add_child(fin)
+    var side_fin_count := maxi(2, int(depth / 3.2))
+    for fin_index in range(1, side_fin_count):
+        var fin_z := -depth * 0.5 + depth * float(fin_index) / float(side_fin_count)
+        for side in [-1.0, 1.0]:
+            var fin := MeshInstance3D.new()
+            var fin_mesh := BoxMesh.new()
+            fin_mesh.size = Vector3(0.20, height * 0.94, 0.13)
+            fin.mesh = fin_mesh
+            fin.position = Vector3(side * (width * 0.5 + 0.035), 0.0, fin_z)
+            fin.material_override = concrete
+            parent.add_child(fin)
 
     # Ground-floor shopfront glazing and a projecting entrance canopy.
     var shop_glass := MeshInstance3D.new()
@@ -631,8 +661,8 @@ func _create_leaf_card_texture() -> Texture2D:
             var vein_distance := absf(u - 0.5)
             var vein := 0.12 if vein_distance < 0.012 else 0.0
             var variation := 0.88 + 0.12 * sin(float(x * 13 + y * 7))
-            var green := clampf(0.24 + variation * 0.22 - v * 0.035 + vein, 0.0, 1.0)
-            image.set_pixel(x, y, Color(0.055 + green * 0.18, green, 0.045 + green * 0.10, edge))
+            var green := clampf(0.34 + variation * 0.30 - v * 0.045 + vein, 0.0, 1.0)
+            image.set_pixel(x, y, Color(0.045 + green * 0.12, green, 0.025 + green * 0.075, edge))
     return ImageTexture.create_from_image(image)
 
 
@@ -672,6 +702,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     var leaf_material := StandardMaterial3D.new()
     var greens := [Color(0.72, 0.88, 0.64), Color(0.62, 0.82, 0.53), Color(0.78, 0.86, 0.57), Color(0.55, 0.76, 0.47)]
     leaf_material.albedo_color = greens[posmod(variant, greens.size())]
+    leaf_material.vertex_color_use_as_albedo = true
     leaf_material.albedo_texture = leaf_card_texture
     leaf_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
     leaf_material.alpha_scissor_threshold = 0.42
@@ -681,11 +712,12 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     # Individual leaf cards replace the conspicuous smooth sphere clumps.
     # MultiMesh batches the foliage for Android while retaining varied angles.
     var leaf_mesh := PlaneMesh.new()
-    leaf_mesh.size = Vector2(0.42, 0.86)
+    leaf_mesh.size = Vector2(0.48, 0.94)
     var leaves := MultiMesh.new()
     leaves.transform_format = MultiMesh.TRANSFORM_3D
+    leaves.use_colors = true
     leaves.mesh = leaf_mesh
-    leaves.instance_count = 230
+    leaves.instance_count = 420
     for leaf_index in range(leaves.instance_count):
         var angle := rng.randf_range(0.0, TAU)
         var radial := sqrt(rng.randf()) * 1.62
@@ -695,9 +727,11 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         var pitch := rng.randf_range(-0.82, 0.82)
         var roll := rng.randf_range(-0.55, 0.55)
         var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
-        var leaf_scale := rng.randf_range(0.72, 1.22)
+        var leaf_scale := rng.randf_range(0.72, 1.24)
         basis = basis.scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
         leaves.set_instance_transform(leaf_index, Transform3D(basis, leaf_position))
+        var leaf_tone := rng.randf_range(0.78, 1.12)
+        leaves.set_instance_color(leaf_index, Color(leaf_tone, leaf_tone * rng.randf_range(0.94, 1.04), leaf_tone * 0.82, 1.0))
     var foliage := MultiMeshInstance3D.new()
     foliage.name = "IndividualLeafCards"
     foliage.multimesh = leaves
@@ -706,27 +740,25 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
 
     # Volumetric low-poly foliage lobes soften the leaf-card silhouette at distance.
     var canopy_material := StandardMaterial3D.new()
-    var canopy_colors := [Color(0.13, 0.29, 0.105), Color(0.18, 0.35, 0.13), Color(0.22, 0.39, 0.16), Color(0.16, 0.32, 0.12)]
-    canopy_material.albedo_color = canopy_colors[posmod(variant, canopy_colors.size())]
+    canopy_material.albedo_color = Color.WHITE
+    canopy_material.vertex_color_use_as_albedo = true
     canopy_material.roughness = 1.0
     var canopy_mesh := SphereMesh.new()
-    canopy_mesh.radial_segments = 10
-    canopy_mesh.rings = 6
+    canopy_mesh.radial_segments = 14
+    canopy_mesh.rings = 8
     var canopy_lobes := MultiMesh.new()
     canopy_lobes.transform_format = MultiMesh.TRANSFORM_3D
+    canopy_lobes.use_colors = true
     canopy_lobes.mesh = canopy_mesh
-    canopy_lobes.instance_count = 11
-    var canopy_layout := [
-        Vector3(0.0, 4.65, 0.0), Vector3(1.05, 4.55, 0.0),
-        Vector3(-1.0, 4.62, 0.12), Vector3(0.15, 4.55, 1.05),
-        Vector3(-0.12, 4.70, -1.02), Vector3(0.72, 5.18, 0.62),
-        Vector3(-0.78, 5.12, 0.55), Vector3(0.76, 5.08, -0.62),
-        Vector3(-0.72, 5.20, -0.62), Vector3(0.0, 5.48, 0.0),
-        Vector3(0.0, 3.95, 0.0)
-    ]
+    canopy_lobes.instance_count = 23
     for lobe_index in range(canopy_lobes.instance_count):
-        var lobe_scale := Vector3(rng.randf_range(0.78, 1.12), rng.randf_range(0.62, 0.92), rng.randf_range(0.78, 1.10))
-        canopy_lobes.set_instance_transform(lobe_index, Transform3D(Basis.from_scale(lobe_scale), canopy_layout[lobe_index]))
+        var angle := TAU * float(lobe_index) / float(canopy_lobes.instance_count) + rng.randf_range(-0.18, 0.18)
+        var radial := rng.randf_range(0.35, 1.55)
+        var lobe_position := Vector3(cos(angle) * radial, rng.randf_range(4.05, 5.48), sin(angle) * radial)
+        var lobe_scale := Vector3(rng.randf_range(0.42, 0.78), rng.randf_range(0.34, 0.62), rng.randf_range(0.42, 0.76))
+        canopy_lobes.set_instance_transform(lobe_index, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
+        var canopy_tone := rng.randf_range(0.82, 1.18)
+        canopy_lobes.set_instance_color(lobe_index, Color(0.14 * canopy_tone, 0.34 * canopy_tone, 0.075 * canopy_tone, 1.0))
     var canopy_instance := MultiMeshInstance3D.new()
     canopy_instance.name = "VolumetricLeafCanopy"
     canopy_instance.multimesh = canopy_lobes
