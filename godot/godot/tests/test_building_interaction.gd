@@ -161,6 +161,19 @@ func _run_tests() -> void:
 
     # All buildings actually placed in the city are checked below in world space.
     # Procedural buildings must use the same terrain datum, not merely pass the GLB check.
+    var pbr_texture_paths := [
+        "res://assets/pbr/asphalt_color.jpg",
+        "res://assets/pbr/asphalt_normal.jpg",
+        "res://assets/pbr/asphalt_roughness.jpg",
+        "res://assets/pbr/concrete_color.jpg",
+        "res://assets/pbr/concrete_normal.jpg",
+        "res://assets/pbr/concrete_roughness.jpg"
+    ]
+    for pbr_texture_path in pbr_texture_paths:
+        if not ResourceLoader.exists(pbr_texture_path) or not (load(pbr_texture_path) is Texture2D):
+            _fail("Required CC0 PBR surface map failed to import: " + pbr_texture_path)
+            return
+
     var tree_model_paths := [
         "res://assets/trees/beech_tree.glb",
         "res://assets/trees/sugar_maple.glb",
