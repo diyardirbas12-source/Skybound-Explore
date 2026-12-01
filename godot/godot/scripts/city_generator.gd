@@ -749,6 +749,11 @@ func _build_waterfront_district() -> void:
     for index in range(13):
         _build_tree(Vector3(251.0, 0.0, -120.0 + float(index) * 24.0), 1.55, index + 1)
 
+    # A parallel boulevard planting row guarantees a dense authored canopy
+    # even when procedural district selection produces fewer park blocks.
+    for index in range(10):
+        _build_tree(Vector3(227.0, 0.0, -108.0 + float(index) * 24.0), 1.42, index + 2)
+
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var packed := load("res://assets/town_midrise_office.glb") as PackedScene
