@@ -127,7 +127,11 @@ jobs:
           for MODEL in ruined_apartment_shell abandoned_warehouse abandoned_fuel_station long_hanging_vine creeping_ivy large_rubble_heap; do
             npx gltf-transform optimize "godot/godot/assets/ruins/$MODEL.glb" "godot/godot/assets/ruins/$MODEL.optimized.glb" --texture-size 1024 --texture-compress webp --compress quantize
             mv "godot/godot/assets/ruins/$MODEL.optimized.glb" "godot/godot/assets/ruins/$MODEL.glb"
-            python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/ruins/$MODEL.glb"
+            if [ "$MODEL" = "creeping_ivy" ]; then
+              python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/ruins/$MODEL.glb" 0.01
+            else
+              python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/ruins/$MODEL.glb"
+            fi
           done
           for MODEL in apartment_block korean_apartment_tower mixed_tenant_block; do
             npx gltf-transform optimize "godot/godot/assets/waterfront/$MODEL.glb" "godot/godot/assets/waterfront/$MODEL.optimized.glb" --texture-size 1024 --texture-compress webp --compress quantize
