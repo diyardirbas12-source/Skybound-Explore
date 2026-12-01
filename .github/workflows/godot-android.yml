@@ -112,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --user --quiet trimesh numpy
-          npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/cli meshoptimizer
+          npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions @gltf-transform/cli meshoptimizer
           python .github/scripts/generate_urban_assets.py
           test -s godot/godot/assets/urban_modular/street_bench.glb
           test -s godot/godot/assets/urban_modular/street_bin.glb
