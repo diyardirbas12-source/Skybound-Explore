@@ -21,6 +21,14 @@ if (beforeSize.some((value) => !Number.isFinite(value) || value <= 0.01) || befo
 const beforeMaterials = root.listMaterials().length;
 const beforeTextures = root.listTextures().length;
 
+// Keep exported image resource names short and deterministic. Some source GLBs
+// encode extremely long material/texture labels; Godot derives imported image
+// filenames from those labels and can exceed filesystem/path limits, leaving
+// missing .md5 sidecars and broken textures during headless import.
+root.listTextures().forEach((texture, index) => {
+  texture.setName(`tex_${String(index + 1).padStart(3, '0')}`);
+});
+
 await document.transform(dequantize(), center({ pivot: 'below' }));
 
 const afterBounds = getBounds(scene);
