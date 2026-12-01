@@ -20,6 +20,12 @@ func _run_tests() -> void:
         _fail("Traffic manager did not create its six ring-road vehicles.")
         return
     var traffic_car := traffic_manager.get_child(0) as CharacterBody3D
+    if traffic_car.find_children("TrafficWheel_*", "MeshInstance3D", true, false).size() != 4:
+        _fail("AI traffic car must contain four animated wheels.")
+        return
+    if traffic_car.get_node_or_null("FrontGrille") == null or traffic_car.get_node_or_null("FrontBumper") == null:
+        _fail("AI traffic car exterior detail set is incomplete.")
+        return
     var traffic_start := traffic_car.global_position
     for frame_index in range(8):
         await physics_frame
@@ -376,6 +382,12 @@ func _run_tests() -> void:
     var vehicle := world.get_node("Vehicle") as DriveableVehicle
     if vehicle == null:
         _fail("Driveable player vehicle is missing.")
+        return
+    if vehicle.vehicle_wheels.size() != 4 or vehicle.front_wheels.size() != 2:
+        _fail("Player vehicle wheel setup is incomplete.")
+        return
+    if vehicle.get_node_or_null("FrontGrille") == null or vehicle.get_node_or_null("Headlamp") == null:
+        _fail("Player vehicle exterior details are incomplete.")
         return
     vehicle.enter_vehicle(player)
     if vehicle.driver != player or player.visible:
