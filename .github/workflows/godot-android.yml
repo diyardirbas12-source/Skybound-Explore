@@ -106,6 +106,9 @@ jobs:
           mkdir -p "$POLYHAVEN_DIR"
           python .github/scripts/download_polyhaven_model.py street_lamp_01 "$POLYHAVEN_DIR/street_lamp_01.glb" 2k
           python .github/scripts/download_polyhaven_model.py tree_small_02 "$POLYHAVEN_DIR/tree_small_02.source.glb" 2k
+          # Source glTF folders are temporary build inputs and must never be imported by Godot.
+          test ! -d "$POLYHAVEN_DIR/street_lamp_01_source"
+          test ! -d "$POLYHAVEN_DIR/tree_small_02_source"
           npx gltf-transform optimize "$POLYHAVEN_DIR/street_lamp_01.glb" "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
           mv "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" "$POLYHAVEN_DIR/street_lamp_01.glb"
           npx gltf-transform optimize "$POLYHAVEN_DIR/tree_small_02.source.glb" "$POLYHAVEN_DIR/tree_small_02.glb" --simplify-ratio 0.02 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
