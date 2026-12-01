@@ -44,6 +44,40 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(urban_path) or not (load(urban_path) is PackedScene):
             _fail("Modular urban GLB failed to import: " + urban_path)
             return
+    var imported_city_asset_paths := [
+        "res://assets/city_buildings/office_building.glb",
+        "res://assets/city_buildings/mixed_use_building.glb",
+        "res://assets/city_buildings/skyscraper.glb"
+    ]
+    for city_asset_path in imported_city_asset_paths:
+        if not ResourceLoader.exists(city_asset_path) or not (load(city_asset_path) is PackedScene):
+            _fail("Textured CC0 city building failed to import: " + city_asset_path)
+            return
+    var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
+    if imported_city_buildings.size() != 3:
+        _fail("The city must place one office, one mixed-use building and one skyline tower.")
+        return
+    for imported_building in imported_city_buildings:
+        var imported_meshes := imported_building.find_children("*", "MeshInstance3D", true, false)
+        if imported_meshes.is_empty():
+            _fail("Imported city building contains no renderable mesh.")
+            return
+        var imported_min_y := INF
+        for imported_mesh_node in imported_meshes:
+            var imported_mesh := imported_mesh_node as MeshInstance3D
+            if imported_mesh == null or imported_mesh.mesh == null:
+                continue
+            var imported_bounds := imported_mesh.mesh.get_aabb()
+            for corner_index in range(8):
+                var local_corner := imported_bounds.position
+                local_corner.x += imported_bounds.size.x if (corner_index & 1) != 0 else 0.0
+                local_corner.y += imported_bounds.size.y if (corner_index & 2) != 0 else 0.0
+                local_corner.z += imported_bounds.size.z if (corner_index & 4) != 0 else 0.0
+                imported_min_y = minf(imported_min_y, imported_mesh.to_global(local_corner).y)
+        if imported_min_y == INF or absf(imported_min_y - (-0.15)) > 0.05:
+            _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
+            return
+
     var imported_offices := city_node.find_children("ImportedGLBOfficeBuilding", "Node3D", true, false)
     if imported_offices.size() != 1:
         _fail("The normalized realistic office GLB was not placed exactly once.")
