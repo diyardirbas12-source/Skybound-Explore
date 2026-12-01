@@ -395,7 +395,7 @@ func _build_road_surface_details() -> void:
         for dash_number in range(dashes_per_side):
             var radius := 34.0 + float(dash_number) * 17.0
             for lane_offset in [-3.7, 3.7]:
-                var position := forward * radius + right * lane_offset
+                var position: Vector3 = forward * radius + right * lane_offset
                 dash_multimesh.set_instance_transform(dash_index, Transform3D(Basis(Vector3.UP, angle), Vector3(position.x, TERRAIN_TOP_Y + 0.018, position.z)))
                 dash_index += 1
     var dash_material := StandardMaterial3D.new()
@@ -869,10 +869,10 @@ func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
         var angle := TAU * float(index) / float(leaf_multimesh.instance_count)
         var vertical_wave := sin(float(index) * 1.73) * 1.15
         var radial_wave := 3.0 + cos(float(index) * 2.31) * 0.35
-        var position := Vector3(cos(angle) * radial_wave, 9.0 + vertical_wave, sin(angle) * radial_wave)
+        var position: Vector3 = Vector3(cos(angle) * radial_wave, 9.0 + vertical_wave, sin(angle) * radial_wave)
         var lobe_scale := Vector3(rng.randf_range(0.82, 1.16), rng.randf_range(0.70, 0.98), rng.randf_range(0.82, 1.16))
         leaf_multimesh.set_instance_transform(index, Transform3D(Basis.from_scale(lobe_scale), position))
-        var tint := palette[posmod(index + variant, palette.size())].lightened(rng.randf_range(0.0, 0.12))
+        var tint: Color = palette[posmod(index + variant, palette.size())].lightened(rng.randf_range(0.0, 0.12))
         leaf_multimesh.set_instance_color(index, tint)
     leaf_material.albedo_color = Color.WHITE
     leaf_material.vertex_color_use_as_albedo = true
