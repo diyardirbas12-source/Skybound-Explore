@@ -392,6 +392,15 @@ func _build_district_blocks() -> void:
             if ring_index == 0 and i == 3:
                 if not _build_imported_office_building(block_position, angle, 24.0):
                     _build_building(block_position, ring_index, angle)
+            elif ring_index == 0 and i == 20:
+                if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
+                    _build_building(block_position, ring_index, angle)
+            elif ring_index == 1 and i % 18 == 0:
+                if not _build_imported_city_building(block_position, angle, "office_building", 15.0):
+                    _build_building(block_position, ring_index, angle)
+            elif ring_index == 2 and i % 18 == 0:
+                if not _build_imported_city_building(block_position, angle, "mixed_use_building", 12.0):
+                    _build_building(block_position, ring_index, angle)
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
             else:
@@ -415,6 +424,32 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
         push_warning("Normalized office GLB has invalid local bounds: " + str(local_bounds))
         building.free()
         return false
+    var uniform_scale := target_height / local_bounds.size.y
+    building.scale = Vector3.ONE * uniform_scale
+    building.rotation.y = angle
+    building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
+    add_child(building)
+    return true
+
+
+func _build_imported_city_building(pos: Vector3, angle: float, asset_name: String, target_height: float) -> bool:
+    var asset_path := "res://assets/city_buildings/%s.glb" % asset_name
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        push_warning("Textured city building unavailable: " + asset_path)
+        return false
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        push_warning("Textured city building root is invalid: " + asset_path)
+        return false
+    var local_bounds := _get_local_mesh_bounds(instance)
+    if local_bounds.size.y < 2.0 or local_bounds.size.x < 1.0 or local_bounds.size.z < 1.0:
+        push_warning("Textured city building has invalid normalized bounds: " + str(local_bounds))
+        instance.free()
+        return false
+    var building := Node3D.new()
+    building.name = "ImportedCityBuilding_" + asset_name
+    building.add_child(instance)
     var uniform_scale := target_height / local_bounds.size.y
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
