@@ -88,11 +88,11 @@ func _run_tests() -> void:
     if waterfront_buildings.size() != 3:
         _fail("The waterfront district must place all three authored modern residential buildings.")
         return
-    if city_node.find_children("RuinsVine_*", "Node3D", true, false).size() != 8:
-        _fail("The derelict district must place two hanging vine GLBs on each ruined landmark.")
+    if city_node.find_children("RuinsVine_*", "Node3D", true, false).size() != 12:
+        _fail("The derelict district must place three hanging vine GLBs on each ruined landmark.")
         return
-    if city_node.find_children("RuinsGroundIvy_*", "Node3D", true, false).size() != 12:
-        _fail("The derelict district must place three creeping ivy patches at each landmark.")
+    if city_node.find_children("RuinsGroundIvy_*", "Node3D", true, false).size() != 20:
+        _fail("The derelict district must place five creeping ivy patches at each landmark.")
         return
     if city_node.find_children("RuinsRubble_*", "Node3D", true, false).size() != 4:
         _fail("The derelict district must include four authored rubble heaps.")
