@@ -212,6 +212,9 @@ func _run_tests() -> void:
         if imported_tree == null or imported_tree.find_children("*", "MeshInstance3D", true, false).is_empty():
             _fail("A park tree is missing its authored species GLB mesh: " + tree_node.name)
             return
+        if not imported_tree.find_children("ImportedTreeCanopyFill", "MultiMeshInstance3D", true, false).is_empty():
+            _fail("A park tree contains synthetic fixed-height foliage that can float above its authored canopy: " + tree_node.name)
+            return
 
     var procedural_buildings := city_node.find_children("DetailedProceduralBuilding", "StaticBody3D", true, false)
     if procedural_buildings.is_empty():
