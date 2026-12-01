@@ -42,6 +42,13 @@ func _run_tests() -> void:
     if crowd_manager == null or not crowd_manager.has_method("set_crowd_limit"):
         _fail("PedestrianManager script did not load cleanly.")
         return
+    var pedestrian_ai_tick := float(crowd_manager.get("ai_tick_interval"))
+    if pedestrian_ai_tick < 0.05 or pedestrian_ai_tick > 0.20:
+        _fail("Pedestrian AI tick interval is outside the safe mobile performance range.")
+        return
+    if crowd_manager.get("pedestrians").size() < 4:
+        _fail("The city must retain a minimum active pedestrian population.")
+        return
     var office_model := load("res://assets/town_midrise_office.glb") as PackedScene
     if office_model == null:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
