@@ -846,6 +846,18 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
+    # Every imported city landmark receives a matching low-cost collision proxy.
+    # Keep the proxy in the building's local space so the parent scale and
+    # rotation transform the visual mesh and collision volume identically.
+    var collision_body := StaticBody3D.new()
+    collision_body.name = "ImportedBuildingCollision"
+    var collision := CollisionShape3D.new()
+    var collision_box := BoxShape3D.new()
+    collision_box.size = local_bounds.size
+    collision.shape = collision_box
+    collision.position = local_bounds.position + local_bounds.size * 0.5
+    collision_body.add_child(collision)
+    building.add_child(collision_body)
     add_child(building)
     return true
 
