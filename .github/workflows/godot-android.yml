@@ -186,8 +186,7 @@ jobs:
           test -s "$PROJECT_DIR/assets/pbr/asphalt_color.jpg"
           test -s "$PROJECT_DIR/assets/pbr/concrete_color.jpg"
           rm -rf "$PROJECT_DIR/.godot"
-          godot --headless --editor --path "$PROJECT_DIR" --import --quit
-          godot --headless --editor --path "$PROJECT_DIR" --import --quit
+          godot --headless --editor --path "$PROJECT_DIR" --import --quit-after 600
 
       - name: Run building interaction and collision tests
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
