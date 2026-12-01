@@ -88,6 +88,15 @@ func _run_tests() -> void:
     if waterfront_buildings.size() != 3:
         _fail("The waterfront district must place all three authored modern residential buildings.")
         return
+    if city_node.find_children("RuinsFacadeDetail_*", "Node3D", true, false).size() != 4:
+        _fail("The derelict district is missing its four reconstructed facade-detail groups.")
+        return
+    if city_node.find_children("WaterfrontResidentialInfill_*", "Node3D", true, false).size() != 4:
+        _fail("The waterfront skyline is missing four secondary residential buildings.")
+        return
+    if city_node.find_children("NaturalBroadleafTree", "Node3D", true, false).size() < 30:
+        _fail("The city must include a dense, authored tree population in its parks and themed districts.")
+        return
     if city_node.find_children("RuinsVine_*", "Node3D", true, false).size() != 12:
         _fail("The derelict district must place three hanging vine GLBs on each ruined landmark.")
         return
