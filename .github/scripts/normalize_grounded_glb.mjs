@@ -1,6 +1,6 @@
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
-import { center, getBounds } from '@gltf-transform/functions';
+import { center, dequantize, getBounds } from '@gltf-transform/functions';
 
 const [inputPath, minimumHeightArg] = process.argv.slice(2);
 if (!inputPath) throw new Error('Usage: node normalize_grounded_glb.mjs MODEL.glb [MINIMUM_HEIGHT]');
@@ -21,7 +21,7 @@ if (beforeSize.some((value) => !Number.isFinite(value) || value <= 0.01) || befo
 const beforeMaterials = root.listMaterials().length;
 const beforeTextures = root.listTextures().length;
 
-await document.transform(center({ pivot: 'below' }));
+await document.transform(dequantize(), center({ pivot: 'below' }));
 
 const afterBounds = getBounds(scene);
 const afterSize = afterBounds.max.map((value, index) => value - afterBounds.min[index]);
