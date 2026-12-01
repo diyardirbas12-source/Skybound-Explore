@@ -751,6 +751,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
             # fixed-height procedural spheres: they detach from scanned trunks
             # whenever the source pivot, species height or instance scale differs.
             add_child(imported_root)
+            _add_imported_tree_canopy_fill(imported_root, variant)
             return
 
     # Procedural fallback remains available for offline editor runs without CI assets.
@@ -851,6 +852,78 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_instance.multimesh = canopy_lobes
     canopy_instance.material_override = canopy_material
     root_node.add_child(canopy_instance)
+
+func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
+    # Fit the foliage envelope to the imported species mesh bounds, not a
+    # guessed world-space height. Every leaf therefore follows the tree pivot
+    # and instance scale and remains attached to its actual canopy volume.
+    tree_root.force_update_transform()
+    var bounds := AABB()
+    var initialized := false
+    for node in tree_root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        mesh_instance.force_update_transform()
+        var source_bounds: AABB = mesh_instance.get_aabb()
+        for corner_index in range(8):
+            var corner := source_bounds.position
+            corner.x += source_bounds.size.x if (corner_index & 1) != 0 else 0.0
+            corner.y += source_bounds.size.y if (corner_index & 2) != 0 else 0.0
+            corner.z += source_bounds.size.z if (corner_index & 4) != 0 else 0.0
+            var point: Vector3 = tree_root.to_local(mesh_instance.to_global(corner))
+            if not initialized:
+                bounds = AABB(point, Vector3.ZERO)
+                initialized = true
+            else:
+                bounds = bounds.expand(point)
+    if not initialized or bounds.size.y < 1.5:
+        push_warning("Imported tree canopy skipped because mesh bounds are invalid.")
+        return
+
+    var center_x := bounds.position.x + bounds.size.x * 0.5
+    var center_z := bounds.position.z + bounds.size.z * 0.5
+    var radius_x := maxf(0.30, bounds.size.x * 0.43)
+    var radius_z := maxf(0.30, bounds.size.z * 0.43)
+    var low_y := bounds.position.y + bounds.size.y * 0.56
+    var high_y := bounds.position.y + bounds.size.y * 0.94
+
+    var palette := [Color(0.17, 0.36, 0.12), Color(0.22, 0.42, 0.15), Color(0.29, 0.46, 0.17), Color(0.13, 0.31, 0.10)]
+    var material := StandardMaterial3D.new()
+    material.albedo_texture = leaf_card_texture
+    material.vertex_color_use_as_albedo = true
+    material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+    material.alpha_scissor_threshold = 0.18
+    material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    material.roughness = 1.0
+
+    var leaf_mesh := PlaneMesh.new()
+    leaf_mesh.size = Vector2(0.52, 0.78)
+    var foliage := MultiMesh.new()
+    foliage.transform_format = MultiMesh.TRANSFORM_3D
+    foliage.use_colors = true
+    foliage.mesh = leaf_mesh
+    foliage.instance_count = 260
+    for i in range(foliage.instance_count):
+        var angle := rng.randf_range(0.0, TAU)
+        var radial := sqrt(rng.randf()) * 0.94
+        var height_ratio := rng.randf()
+        var taper := 0.72 + 0.28 * sin(PI * height_ratio)
+        var position := Vector3(center_x + cos(angle) * radius_x * radial * taper, lerpf(low_y, high_y, height_ratio), center_z + sin(angle) * radius_z * radial * taper)
+        var basis := Basis(Vector3.UP, rng.randf_range(0.0, TAU)) * Basis(Vector3.RIGHT, rng.randf_range(-0.72, 0.72)) * Basis(Vector3.FORWARD, rng.randf_range(-0.42, 0.42))
+        var scale_factor := rng.randf_range(0.58, 1.0)
+        basis = basis.scaled(Vector3.ONE * scale_factor)
+        foliage.set_instance_transform(i, Transform3D(basis, position))
+        var tint: Color = palette[posmod(i + variant, palette.size())]
+        var brightness := rng.randf_range(0.82, 1.12)
+        foliage.set_instance_color(i, Color(tint.r * brightness, tint.g * brightness, tint.b * brightness, 1.0))
+
+    var foliage_instance := MultiMeshInstance3D.new()
+    foliage_instance.name = "ImportedTreeCanopyFill"
+    foliage_instance.multimesh = foliage
+    foliage_instance.material_override = material
+    tree_root.add_child(foliage_instance)
+
 
 func _refine_imported_tree_materials(root_node: Node3D) -> void:
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
