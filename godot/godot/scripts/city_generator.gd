@@ -747,7 +747,9 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
             imported_tree.name = "ImportedTreeModel"
             _refine_imported_tree_materials(imported_tree)
             imported_root.add_child(imported_tree)
-            _add_imported_tree_canopy_fill(imported_root, variant)
+            # Authored GLB foliage already contains its real canopy. Do not add
+            # fixed-height procedural spheres: they detach from scanned trunks
+            # whenever the source pivot, species height or instance scale differs.
             add_child(imported_root)
             return
 
@@ -849,43 +851,6 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_instance.multimesh = canopy_lobes
     canopy_instance.material_override = canopy_material
     root_node.add_child(canopy_instance)
-
-func _add_imported_tree_canopy_fill(tree_root: Node3D, variant: int) -> void:
-    # Preserve the authored trunk/branch geometry, then add a restrained
-    # volumetric leaf layer to restore canopy density on mobile alpha-cutout renderers.
-    var palette := [
-        Color(0.13, 0.29, 0.105),
-        Color(0.18, 0.35, 0.13),
-        Color(0.22, 0.39, 0.16)
-    ]
-    var leaf_material := StandardMaterial3D.new()
-    leaf_material.albedo_color = palette[posmod(variant, palette.size())]
-    leaf_material.roughness = 1.0
-    var leaf_mesh := SphereMesh.new()
-    leaf_mesh.radial_segments = 8
-    leaf_mesh.rings = 5
-    var leaf_multimesh := MultiMesh.new()
-    leaf_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    leaf_multimesh.use_colors = true
-    leaf_multimesh.mesh = leaf_mesh
-    leaf_multimesh.instance_count = 24
-    for index in range(leaf_multimesh.instance_count):
-        var angle := TAU * float(index) / float(leaf_multimesh.instance_count)
-        var vertical_wave := sin(float(index) * 1.73) * 1.15
-        var radial_wave := 3.0 + cos(float(index) * 2.31) * 0.35
-        var position: Vector3 = Vector3(cos(angle) * radial_wave, 9.0 + vertical_wave, sin(angle) * radial_wave)
-        var lobe_scale := Vector3(rng.randf_range(0.82, 1.16), rng.randf_range(0.70, 0.98), rng.randf_range(0.82, 1.16))
-        leaf_multimesh.set_instance_transform(index, Transform3D(Basis.from_scale(lobe_scale), position))
-        var tint: Color = palette[posmod(index + variant, palette.size())].lightened(rng.randf_range(0.0, 0.12))
-        leaf_multimesh.set_instance_color(index, tint)
-    leaf_material.albedo_color = Color.WHITE
-    leaf_material.vertex_color_use_as_albedo = true
-    var foliage := MultiMeshInstance3D.new()
-    foliage.name = "ImportedTreeCanopyFill"
-    foliage.multimesh = leaf_multimesh
-    foliage.material_override = leaf_material
-    tree_root.add_child(foliage)
-
 
 func _refine_imported_tree_materials(root_node: Node3D) -> void:
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
