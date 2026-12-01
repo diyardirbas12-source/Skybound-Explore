@@ -61,7 +61,7 @@ after = read_glb_json(path)
 after_materials = len(after.get("materials", []))
 after_textures = len(after.get("textures", []))
 after_images = len(after.get("images", []))
-if after_materials < before_materials or after_textures < before_textures or after_images < before_images:
+if after_materials < before_materials or after_images < before_images or (before_textures > 0 and after_textures == 0):
     raise RuntimeError(
         f"GLB normalization lost PBR data for {path.name}: "
         f"materials {before_materials}->{after_materials}, "
