@@ -130,7 +130,7 @@ jobs:
           # Bake source node offsets into mesh geometry and normalize the realistic
           # CC0 office model to a centered, ground-level Y-up pivot before import.
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
-          for MODEL in office_building mixed_use_building skyscraper; do
+          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_mixeduse_tower; do
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/city_buildings/$MODEL.glb"
           done
           for MODEL in ruined_apartment_shell abandoned_warehouse abandoned_fuel_station long_hanging_vine creeping_ivy large_rubble_heap; do
