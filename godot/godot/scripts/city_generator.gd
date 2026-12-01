@@ -1399,10 +1399,9 @@ func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
     return combined
 
 func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
-    # Return mesh bounds in the imported root's local datum: preserve root rotation/scale,
-    # but exclude root translation. Placement then sets root.position.y to -bounds.position.y.
-    var root_basis_only := Transform3D(root_node.transform.basis, Vector3.ZERO)
-    return _collect_local_mesh_bounds(root_node, root_node, root_basis_only)
+    # Include the imported root transform: glTF-Transform's center operation stores
+    # the grounded pivot as a root translation, and placement must compensate for it.
+    return _collect_local_mesh_bounds(root_node, root_node, root_node.transform)
 
 func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform: Transform3D) -> AABB:
     var accumulated := parent_transform
