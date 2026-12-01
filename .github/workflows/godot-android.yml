@@ -55,29 +55,31 @@ jobs:
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
 
-          # Authored derelict buildings and ivy for a dedicated post-apocalyptic district.
+          # Authored CC0 derelict buildings, hanging vines, ground ivy and rubble.
           RUINS_DIR="godot/godot/assets/ruins"
           mkdir -p "$RUINS_DIR"
           curl --fail --location --retry 3 "https://tevy.dev/models/ruined-apartment-shell/v2/lod1.glb" -o "$RUINS_DIR/ruined_apartment_shell.glb"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/abandoned-buildings/abandoned-apartment-block.glb" -o "$RUINS_DIR/abandoned_apartment_block.glb"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/abandoned-buildings/abandoned-hospital.glb" -o "$RUINS_DIR/abandoned_hospital.glb"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/abandoned-buildings/abandoned-factory.glb" -o "$RUINS_DIR/abandoned_factory.glb"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/vines-and-ivy/ivy-covered-wall.glb" -o "$RUINS_DIR/ivy_covered_wall.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/abandoned-warehouse/v2/lod1.glb" -o "$RUINS_DIR/abandoned_warehouse.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/abandoned-fuel-station/v2/lod1.glb" -o "$RUINS_DIR/abandoned_fuel_station.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/long-hanging-vine/v1/lod0.glb" -o "$RUINS_DIR/long_hanging_vine.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/creeping-ivy/v1/lod1.glb" -o "$RUINS_DIR/creeping_ivy.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/rubble-heap-large/v1/lod1.glb" -o "$RUINS_DIR/large_rubble_heap.glb"
           test "$(stat -c%s "$RUINS_DIR/ruined_apartment_shell.glb")" -gt 500000
-          test "$(stat -c%s "$RUINS_DIR/abandoned_apartment_block.glb")" -gt 300000
-          test "$(stat -c%s "$RUINS_DIR/abandoned_hospital.glb")" -gt 500000
-          test "$(stat -c%s "$RUINS_DIR/abandoned_factory.glb")" -gt 300000
-          test "$(stat -c%s "$RUINS_DIR/ivy_covered_wall.glb")" -gt 300000
+          test "$(stat -c%s "$RUINS_DIR/abandoned_warehouse.glb")" -gt 300000
+          test "$(stat -c%s "$RUINS_DIR/abandoned_fuel_station.glb")" -gt 300000
+          test "$(stat -c%s "$RUINS_DIR/long_hanging_vine.glb")" -gt 100000
+          test "$(stat -c%s "$RUINS_DIR/creeping_ivy.glb")" -gt 100000
+          test "$(stat -c%s "$RUINS_DIR/large_rubble_heap.glb")" -gt 300000
 
-          # Lightweight authored residential buildings for a modern waterfront district.
+          # Compact authored CC0 residential buildings for a modern waterfront district.
           WATERFRONT_DIR="godot/godot/assets/waterfront"
           mkdir -p "$WATERFRONT_DIR"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/apartment-buildings/balcony-apartment-building.glb" -o "$WATERFRONT_DIR/balcony_apartment_building.glb"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/apartment-buildings/stepped-terrace-apartments.glb" -o "$WATERFRONT_DIR/stepped_terrace_apartments.glb"
-          curl --fail --location --retry 3 "https://vinish-models.pages.dev/apartment-buildings/modern-apartment-building.glb" -o "$WATERFRONT_DIR/modern_apartment_building.glb"
-          test "$(stat -c%s "$WATERFRONT_DIR/balcony_apartment_building.glb")" -gt 500000
-          test "$(stat -c%s "$WATERFRONT_DIR/stepped_terrace_apartments.glb")" -gt 300000
-          test "$(stat -c%s "$WATERFRONT_DIR/modern_apartment_building.glb")" -gt 400000
+          curl --fail --location --retry 3 "https://tevy.dev/models/apartment-block/v2/lod1.glb" -o "$WATERFRONT_DIR/apartment_block.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/korean-apartment-tower/v1/lod1.glb" -o "$WATERFRONT_DIR/korean_apartment_tower.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/mixed-tenant-block/v1/lod1.glb" -o "$WATERFRONT_DIR/mixed_tenant_block.glb"
+          test "$(stat -c%s "$WATERFRONT_DIR/apartment_block.glb")" -gt 200000
+          test "$(stat -c%s "$WATERFRONT_DIR/korean_apartment_tower.glb")" -gt 200000
+          test "$(stat -c%s "$WATERFRONT_DIR/mixed_tenant_block.glb")" -gt 150000
 
           # Species-specific broadleaf trees with real branching silhouettes and leaf meshes.
           TREE_DIR="godot/godot/assets/trees"
@@ -122,12 +124,12 @@ jobs:
           for MODEL in office_building mixed_use_building skyscraper; do
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/city_buildings/$MODEL.glb"
           done
-          for MODEL in ruined_apartment_shell abandoned_apartment_block abandoned_hospital abandoned_factory ivy_covered_wall; do
+          for MODEL in ruined_apartment_shell abandoned_warehouse abandoned_fuel_station long_hanging_vine creeping_ivy large_rubble_heap; do
             npx gltf-transform optimize "godot/godot/assets/ruins/$MODEL.glb" "godot/godot/assets/ruins/$MODEL.optimized.glb" --texture-size 1024 --texture-compress webp --compress quantize
             mv "godot/godot/assets/ruins/$MODEL.optimized.glb" "godot/godot/assets/ruins/$MODEL.glb"
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/ruins/$MODEL.glb"
           done
-          for MODEL in balcony_apartment_building stepped_terrace_apartments modern_apartment_building; do
+          for MODEL in apartment_block korean_apartment_tower mixed_tenant_block; do
             npx gltf-transform optimize "godot/godot/assets/waterfront/$MODEL.glb" "godot/godot/assets/waterfront/$MODEL.optimized.glb" --texture-size 1024 --texture-compress webp --compress quantize
             mv "godot/godot/assets/waterfront/$MODEL.optimized.glb" "godot/godot/assets/waterfront/$MODEL.glb"
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/waterfront/$MODEL.glb"
