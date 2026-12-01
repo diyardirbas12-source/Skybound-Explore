@@ -104,8 +104,36 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
             wheel.rotation.z = PI * 0.5
             wheel.position = Vector3(x, 0.37, z)
             wheel.material_override = wheel_mat
+            wheel.name = "TrafficWheel_%s_%s" % [str(x), str(z)]
             car.add_child(wheel)
 
+            var hub := MeshInstance3D.new()
+            var hub_mesh := CylinderMesh.new()
+            hub_mesh.top_radius = 0.17
+            hub_mesh.bottom_radius = 0.17
+            hub_mesh.height = 0.255
+            hub.mesh = hub_mesh
+            hub.rotation.z = PI * 0.5
+            hub.position = Vector3(x * 1.006, 0.37, z)
+            var hub_mat := StandardMaterial3D.new()
+            hub_mat.albedo_color = Color(0.44, 0.47, 0.50)
+            hub_mat.metallic = 0.84
+            hub_mat.roughness = 0.25
+            hub.material_override = hub_mat
+            car.add_child(hub)
+
+    var trim := StandardMaterial3D.new()
+    trim.albedo_color = Color(0.045, 0.05, 0.055)
+    var chrome := StandardMaterial3D.new()
+    chrome.albedo_color = Color(0.5, 0.54, 0.57)
+    chrome.metallic = 0.88
+    chrome.roughness = 0.22
+    _add_car_detail(car, "FrontBumper", Vector3(1.9, 0.15, 0.15), Vector3(0, 0.42, -2.08), trim)
+    _add_car_detail(car, "RearBumper", Vector3(1.9, 0.15, 0.15), Vector3(0, 0.42, 2.08), trim)
+    _add_car_detail(car, "FrontGrille", Vector3(0.66, 0.22, 0.045), Vector3(0, 0.67, -2.09), chrome)
+    for x in [-0.67, 0.67]:
+        _add_car_detail(car, "SideMirror", Vector3(0.18, 0.13, 0.22), Vector3(x * 1.38, 1.34, -0.78), trim)
+        _add_car_detail(car, "RearLamp", Vector3(0.34, 0.19, 0.055), Vector3(x, 0.75, 2.08), _make_emissive(Color(0.72, 0.025, 0.018)))
     var lamp_mat := StandardMaterial3D.new()
     lamp_mat.albedo_color = Color(1.0, 0.88, 0.62)
     lamp_mat.emission_enabled = true
@@ -118,3 +146,26 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
         lamp.position = Vector3(x, 0.68, -2.08)
         lamp.material_override = lamp_mat
         car.add_child(lamp)
+
+    _add_car_detail(car, "FrontPlate", Vector3(0.42, 0.10, 0.025), Vector3(0, 0.50, -2.13), chrome)
+    _add_car_detail(car, "RearPlate", Vector3(0.42, 0.10, 0.025), Vector3(0, 0.50, 2.13), chrome)
+
+
+func _make_emissive(color: Color) -> StandardMaterial3D:
+    var material := StandardMaterial3D.new()
+    material.albedo_color = color
+    material.emission_enabled = true
+    material.emission = color
+    material.emission_energy_multiplier = 0.75
+    return material
+
+
+func _add_car_detail(car: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> void:
+    var detail := MeshInstance3D.new()
+    detail.name = node_name
+    var mesh := BoxMesh.new()
+    mesh.size = dimensions
+    detail.mesh = mesh
+    detail.position = local_position
+    detail.material_override = material
+    car.add_child(detail)
