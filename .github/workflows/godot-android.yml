@@ -86,6 +86,7 @@ jobs:
         run: |
           set -euo pipefail
           python -m pip install --user --quiet trimesh numpy
+          npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/cli meshoptimizer
           python .github/scripts/generate_urban_assets.py
           test -s godot/godot/assets/urban_modular/street_bench.glb
           test -s godot/godot/assets/urban_modular/street_bin.glb
@@ -98,6 +99,24 @@ jobs:
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/city_buildings/$MODEL.glb"
           done
 
+          # Human-authored Poly Haven CC0 assets: detailed cast-iron street lamp
+          # and a scanned broadleaf hero tree. Download glTF at 2K, bundle to GLB,
+          # then optimize geometry/textures for the Android runtime.
+          POLYHAVEN_DIR="godot/godot/assets/polyhaven"
+          mkdir -p "$POLYHAVEN_DIR"
+          python .github/scripts/download_polyhaven_model.py street_lamp_01 "$POLYHAVEN_DIR/street_lamp_01.glb" 2k
+          python .github/scripts/download_polyhaven_model.py tree_small_02 "$POLYHAVEN_DIR/tree_small_02.source.glb" 2k
+          npx gltf-transform optimize "$POLYHAVEN_DIR/street_lamp_01.glb" "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
+          mv "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" "$POLYHAVEN_DIR/street_lamp_01.glb"
+          npx gltf-transform optimize "$POLYHAVEN_DIR/tree_small_02.source.glb" "$POLYHAVEN_DIR/tree_small_02.glb" --simplify-ratio 0.02 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
+          rm "$POLYHAVEN_DIR/tree_small_02.source.glb"
+          python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/street_lamp_01.glb"
+          python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/tree_small_02.glb"
+          test -s "$POLYHAVEN_DIR/street_lamp_01.glb"
+          test -s "$POLYHAVEN_DIR/tree_small_02.glb"
+          test "$(stat -c%s "$POLYHAVEN_DIR/street_lamp_01.glb")" -lt 20000000
+          test "$(stat -c%s "$POLYHAVEN_DIR/tree_small_02.glb")" -lt 30000000
+
       - name: Convert character GLBs for Godot compatibility
         shell: bash
         run: |
@@ -105,7 +124,6 @@ jobs:
           CHARACTER_DIR="godot/godot/assets/character"
           # Godot's importer is sensitive to sparse accessor buffer views.
           # Convert quantized attributes and serialize sparse accessors as dense arrays.
-          npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/cli
           for MODEL in human_base_anim hair_short02 clothing_tshirt clothing_jeans clothing_shoes; do
             INPUT="$CHARACTER_DIR/$MODEL.glb"
             OUTPUT="$CHARACTER_DIR/$MODEL.godot.glb"
