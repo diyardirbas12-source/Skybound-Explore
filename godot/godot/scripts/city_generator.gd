@@ -536,7 +536,6 @@ func _build_ruined_district() -> void:
     if ivy_scene != null:
         for index in range(placed.size()):
             var building := placed[index]
-            var meshes := building.find_children("*", "MeshInstance3D", true, false)
             var local_bounds := _get_local_mesh_bounds(building)
             var ivy := ivy_scene.instantiate() as Node3D
             if ivy == null:
@@ -563,7 +562,7 @@ func _build_waterfront_district() -> void:
     water_material.roughness = 0.19
     water_material.uv1_scale = Vector3(0.16, 0.16, 0.16)
     water.material_override = water_material
-    water.position = Vector3(340.0, -0.085, 0.0)
+    water.position = Vector3(351.0, -0.085, 0.0)
     add_child(water)
 
     var promenade := MeshInstance3D.new()
@@ -572,7 +571,7 @@ func _build_waterfront_district() -> void:
     promenade_mesh.size = Vector3(10.0, 0.22, city_radius * 2.25)
     promenade.mesh = promenade_mesh
     promenade.material_override = sidewalk_mat
-    promenade.position = Vector3(243.0, -0.035, 0.0)
+    promenade.position = Vector3(255.0, -0.035, 0.0)
     add_child(promenade)
 
     var seawall := MeshInstance3D.new()
@@ -581,7 +580,7 @@ func _build_waterfront_district() -> void:
     seawall_mesh.size = Vector3(1.2, 2.2, city_radius * 2.25)
     seawall.mesh = seawall_mesh
     seawall.material_override = trim_mat
-    seawall.position = Vector3(249.0, -1.25, 0.0)
+    seawall.position = Vector3(261.0, -1.25, 0.0)
     add_child(seawall)
 
     var waterfront_assets := [
@@ -590,9 +589,9 @@ func _build_waterfront_district() -> void:
         ["res://assets/waterfront/modern_apartment_building.glb", "WaterfrontBuilding_Modern", 25.16]
     ]
     var positions := [
-        Vector3(221.0, 0.0, -62.0),
-        Vector3(221.0, 0.0, 0.0),
-        Vector3(221.0, 0.0, 62.0)
+        Vector3(232.0, 0.0, -62.0),
+        Vector3(232.0, 0.0, 0.0),
+        Vector3(232.0, 0.0, 62.0)
     ]
     for index in range(waterfront_assets.size()):
         var entry: Array = waterfront_assets[index]
@@ -600,7 +599,7 @@ func _build_waterfront_district() -> void:
 
     # A restrained line of authored trees softens the promenade without hiding facades.
     for index in range(5):
-        _build_tree(Vector3(237.0, 0.0, -96.0 + float(index) * 48.0), 0.82, index + 1)
+        _build_tree(Vector3(251.0, 0.0, -96.0 + float(index) * 48.0), 0.82, index + 1)
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var packed := load("res://assets/town_midrise_office.glb") as PackedScene
