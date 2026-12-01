@@ -3,7 +3,7 @@ name: Godot Android Build
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, feature/mobile-open-world-foundation]
     paths:
       - "godot/godot/**"
       - ".github/workflows/godot-android.yml"
