@@ -50,10 +50,10 @@ func _ready() -> void:
 
     # Poly Haven's live asset API requires a clear in-product source credit.
     var asset_credit := Label.new()
-    asset_credit.name = "PolyHavenAssetCredit"
-    asset_credit.text = "3D assets: Poly Haven (CC0)"
-    asset_credit.position = Vector2(14.0, viewport_size.y - 30.0)
-    asset_credit.size = Vector2(260.0, 20.0)
+    asset_credit.name = "AssetCredits"
+    asset_credit.text = "3D scans: Poly Haven (CC0)  |  Buildings & ivy: vinish.dev (CC BY 4.0)  |  Ruins: tevy (CC0)"
+    asset_credit.position = Vector2(14.0, viewport_size.y - 44.0)
+    asset_credit.size = Vector2(680.0, 36.0)
     asset_credit.add_theme_font_size_override("font_size", 12)
     asset_credit.add_theme_color_override("font_color", Color(0.82, 0.86, 0.88, 0.72))
     asset_credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
