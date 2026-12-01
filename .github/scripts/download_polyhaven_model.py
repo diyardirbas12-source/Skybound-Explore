@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+import shutil
 import urllib.parse
 import urllib.request
 
@@ -96,6 +97,12 @@ def main() -> None:
     subprocess.run(["npx", "--yes", "@gltf-transform/cli", "copy", str(gltf_path), str(output_path)], check=True)
     if not output_path.is_file() or output_path.stat().st_size < 1000:
         raise RuntimeError(f"GLB bundling failed: {output_path}")
+
+    # The source .gltf and its 2K image/buffer dependencies are only build inputs.
+    # Leaving this directory inside res:// makes Godot import and package both the
+    # raw source scene and the optimized self-contained GLB, duplicating tens of MB.
+    shutil.rmtree(work_dir)
+
     print(
         "POLYHAVEN_GLB_OK "
         f"id={asset_id} name={metadata[asset_id].get('name')} "
