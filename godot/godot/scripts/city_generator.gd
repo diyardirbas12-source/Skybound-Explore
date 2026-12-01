@@ -511,6 +511,20 @@ func _build_outer_districts() -> void:
                 _build_building(position, 1 if ring_index == 0 else 2, angle)
 
 
+func _apply_building_visibility_lod(root_node: Node3D) -> void:
+    # Keep authored architecture sharp nearby, but stop submitting distant facade
+    # meshes to the renderer. Collision proxies remain active for gameplay safety.
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
+    for mesh_node in mesh_nodes:
+        var mesh_instance := mesh_node as MeshInstance3D
+        if mesh_instance == null:
+            continue
+        mesh_instance.visibility_range_end = 430.0
+        mesh_instance.visibility_range_end_margin = 35.0
+
+
 func _build_imported_district_building(pos: Vector3, angle: float, asset_path: String, node_name: String, target_height: float) -> Node3D:
     var packed := load(asset_path) as PackedScene
     if packed == null:
@@ -541,6 +555,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     collision.position = local_bounds.position + local_bounds.size * 0.5
     collision_body.add_child(collision)
     building.add_child(collision_body)
+    _apply_building_visibility_lod(building)
     add_child(building)
     return building
 
@@ -820,6 +835,7 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
     collision.position = local_bounds.position + local_bounds.size * 0.5
     collision_body.add_child(collision)
     building.add_child(collision_body)
+    _apply_building_visibility_lod(building)
     add_child(building)
     return true
 
