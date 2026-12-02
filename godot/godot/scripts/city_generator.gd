@@ -489,13 +489,13 @@ func _build_district_blocks() -> void:
             elif ring_index == 0 and i == 7:
                 if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
                     _build_building(block_position, ring_index, angle)
-            elif ring_index == 1 and i % 12 == 5:
+            elif ring_index == 1 and i % 6 == 2:
                 # Use authored residential GLBs inside the walkable city too;
                 # previously these assets appeared only at the distant waterfront.
-                var residential_asset := "waterfront/apartment_block" if i % 24 == 5 else "waterfront/mixed_tenant_block"
+                var residential_asset := "waterfront/apartment_block" if i % 12 == 2 else "houses/townhouses"
                 if not _build_imported_city_building(block_position, angle, residential_asset, 14.0):
                     _build_building(block_position, ring_index, angle)
-            elif ring_index == 1 and i % 18 == 11:
+            elif ring_index == 1 and i % 9 == 5:
                 if not _build_imported_city_building(block_position, angle, "office_building", 15.0):
                     _build_building(block_position, ring_index, angle)
             elif ring_index == 2 and i % 18 == 4:
@@ -511,8 +511,9 @@ func _build_district_blocks() -> void:
                 # blocks. Procedural shells remain as a fallback and visual
                 # variation, rather than dominating the skyline as plain boxes.
                 var architecture_cycle: Array[String] = [
-                    "office_building", "mixed_use_building", "skyscraper",
-                    "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower"
+                    "office_building", "mixed_use_building", "tokyo_grid_tower",
+                    "tokyo_rounded_corner", "waterfront/apartment_block", "waterfront/mixed_tenant_block",
+                    "houses/modern-house", "houses/townhouses", "houses/family-house"
                 ]
                 var residential_cycle: Array[String] = [
                     "houses/family-house", "houses/modern-house",
@@ -522,8 +523,8 @@ func _build_district_blocks() -> void:
                     "waterfront/mixed_tenant_block", "waterfront/korean_apartment_tower"
                 ]
                 var asset := architecture_cycle[rng.randi_range(0, architecture_cycle.size() - 1)]
-                var target_height := rng.randf_range(12.0, 27.0) if ring_index == 0 else rng.randf_range(9.0, 21.0)
-                if ring_index == 2 and rng.randf() < 0.72:
+                var target_height := rng.randf_range(16.0, 30.0) if ring_index == 0 else rng.randf_range(8.5, 17.0)
+                if ring_index >= 1 and rng.randf() < 0.68:
                     asset = residential_cycle[rng.randi_range(0, residential_cycle.size() - 1)]
                     if asset.begins_with("houses/") or asset == "residential_house":
                         target_height = rng.randf_range(8.5, 12.5)
@@ -1793,11 +1794,11 @@ func _build_lighting() -> void:
     sky_material = ProceduralSkyMaterial.new()
     # Natural daylight gradient with a soft cloud layer; avoid the flat,
     # uniform cyan sky that made the city read like a blockout scene.
-    sky_material.sky_top_color = Color(0.075, 0.225, 0.47)
-    sky_material.sky_horizon_color = Color(0.48, 0.63, 0.80)
+    sky_material.sky_top_color = Color(0.12, 0.29, 0.52)
+    sky_material.sky_horizon_color = Color(0.66, 0.73, 0.79)
     sky_material.sky_curve = 0.24
     sky_material.sky_cover = _create_cloud_cover_texture()
-    sky_material.sky_cover_modulate = Color(0.92, 0.96, 1.0, 0.46)
+    sky_material.sky_cover_modulate = Color(0.94, 0.97, 1.0, 0.28)
     sky_material.ground_bottom_color = Color(0.16, 0.18, 0.17)
     sky_material.ground_horizon_color = Color(0.54, 0.58, 0.57)
     sky_material.ground_curve = 0.30
@@ -1817,11 +1818,11 @@ func _build_lighting() -> void:
     env.background_color = Color(0.45, 0.58, 0.69)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
     env.ambient_light_color = Color(0.62, 0.69, 0.78)
-    env.ambient_light_energy = 0.72
+    env.ambient_light_energy = 0.66
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
-    env.fog_light_color = Color(0.66, 0.72, 0.77)
-    env.fog_density = 0.00028
+    env.fog_light_color = Color(0.61, 0.68, 0.74)
+    env.fog_density = 0.00018
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
