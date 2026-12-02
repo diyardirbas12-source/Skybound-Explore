@@ -30,6 +30,14 @@ var body_roll: float = 0.0
 var vehicle_visual_root: Node3D
 var imported_wheels: Array[MeshInstance3D] = []
 
+# Surface grip is sampled at a low fixed rate to avoid adding a raycast to
+# every physics frame. Ground bodies can override the default via metadata.
+@export_range(0.05, 1.5, 0.05) var minimum_surface_grip: float = 0.45
+@export_range(0.05, 1.5, 0.05) var maximum_surface_grip: float = 1.15
+@export_range(0.05, 1.0, 0.05) var surface_sample_interval: float = 0.20
+var surface_sample_timer: float = 0.0
+var surface_grip_multiplier: float = 1.0
+
 func _ready() -> void:
     _build_vehicle()
     add_to_group("driveable_vehicles")
@@ -289,8 +297,9 @@ func _physics_process(delta: float) -> void:
     else:
         longitudinal_speed = move_toward(longitudinal_speed, 0.0, drag * delta)
 
+    _update_surface_grip(delta)
     var handbrake := Input.is_action_pressed("move_back") and longitudinal_speed > 2.0
-    var grip := lateral_grip * (handbrake_grip if handbrake else 1.0)
+    var grip := lateral_grip * surface_grip_multiplier * (handbrake_grip if handbrake else 1.0)
     lateral_speed = move_toward(lateral_speed, 0.0, grip * delta)
     var speed_ratio := clampf(absf(longitudinal_speed) / 7.0, 0.0, 1.0)
     var traction_factor := clampf(1.0 - absf(lateral_speed) / 18.0, 0.35, 1.0)
@@ -329,6 +338,38 @@ func _physics_process(delta: float) -> void:
                 velocity -= collision_normal * normal_component * 1.25
                 speed *= 0.72
     _update_suspension(delta)
+
+func _update_surface_grip(delta: float) -> void:
+    surface_sample_timer -= delta
+    if surface_sample_timer > 0.0:
+        return
+    surface_sample_timer = maxf(0.05, surface_sample_interval)
+
+    if not is_inside_tree() or get_world_3d() == null:
+        surface_grip_multiplier = 1.0
+        return
+
+    var ray_start := global_position + Vector3.UP * 0.35
+    var ray_end := global_position - Vector3.UP * 0.85
+    var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, ground_collision_mask)
+    query.exclude = [get_rid()]
+    query.collide_with_areas = false
+    var hit := get_world_3d().direct_space_state.intersect_ray(query)
+    if hit.is_empty():
+        surface_grip_multiplier = 1.0
+        return
+
+    var collider := hit.get("collider") as Object
+    var grip_value := 1.0
+    if collider != null and collider.has_meta("surface_grip"):
+        grip_value = float(collider.get_meta("surface_grip"))
+    elif collider is PhysicsBody3D:
+        var physics_material := (collider as PhysicsBody3D).physics_material_override
+        if physics_material != null:
+            grip_value = physics_material.friction
+
+    surface_grip_multiplier = clampf(grip_value, minimum_surface_grip, maximum_surface_grip)
+
 
 func _update_suspension(delta: float) -> void:
     if not is_inside_tree():
