@@ -215,6 +215,60 @@ func _animate_siren(delta: float) -> void:
         material.emission = glow_color if active else Color.BLACK
         material.emission_energy_multiplier = 2.0 if active else 0.0
 
+func _nearest_road_radius(radius: float) -> float:
+    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0]
+    var nearest := road_radii[0]
+    var best_error := INF
+    for candidate in road_radii:
+        var error := absf(radius - candidate)
+        if error < best_error:
+            best_error = error
+            nearest = candidate
+    return nearest
+
+
+func _nearest_radial_road_angle(angle: float) -> float:
+    var road_step := TAU / 12.0
+    return wrapf(roundf(angle / road_step) * road_step, 0.0, TAU)
+
+
+func _get_road_route_direction(unit: Node3D) -> Vector3:
+    if not is_instance_valid(player) or not is_instance_valid(unit):
+        return Vector3.ZERO
+    var unit_position := unit.global_position
+    var player_position := player.global_position
+    var unit_radial := Vector2(unit_position.x, unit_position.z)
+    var player_radial := Vector2(player_position.x, player_position.z)
+    if unit_radial.length_squared() < 0.01 or player_radial.length_squared() < 0.01:
+        return Vector3(player_position.x - unit_position.x, 0.0, player_position.z - unit_position.z).normalized()
+
+    var current_angle := atan2(unit_radial.y, unit_radial.x)
+    var player_angle := atan2(player_radial.y, player_radial.x)
+    var current_ring := _nearest_road_radius(unit_radial.length())
+    var target_ring := _nearest_road_radius(player_radial.length())
+    var avenue_angle := _nearest_radial_road_angle(player_angle)
+    var current_avenue := _nearest_radial_road_angle(current_angle)
+    var angular_error := wrapf(avenue_angle - current_angle, -PI, PI)
+    var target_point: Vector3
+
+    # Stage 1: follow the current ring until reaching the radial avenue nearest
+    # the player. Stage 2: use that avenue to change ring. Stage 3: follow the
+    # destination ring toward the player's angular position.
+    if absf(wrapf(avenue_angle - current_avenue, -PI, PI)) > 0.04:
+        target_point = Vector3(cos(avenue_angle) * current_ring, unit_position.y, sin(avenue_angle) * current_ring)
+    elif absf(unit_radial.length() - target_ring) > 3.0:
+        target_point = Vector3(cos(avenue_angle) * target_ring, unit_position.y, sin(avenue_angle) * target_ring)
+    else:
+        target_point = Vector3(cos(player_angle) * target_ring, unit_position.y, sin(player_angle) * target_ring)
+
+    var route_offset := target_point - unit_position
+    route_offset.y = 0.0
+    if route_offset.length_squared() < 0.25:
+        var tangent := Vector3(-sin(current_angle), 0.0, cos(current_angle))
+        return tangent if angular_error >= 0.0 else -tangent
+    return route_offset.normalized()
+
+
 func _update_pursuit(delta: float) -> void:
     for unit in police_units:
         if not is_instance_valid(unit):
@@ -225,7 +279,11 @@ func _update_pursuit(delta: float) -> void:
             unit.velocity = Vector3.ZERO
             continue
 
-        var direction := offset.normalized()
+        # Pursuit is routed over the authored concentric roads and radial
+        # avenues instead of steering straight through building blocks.
+        var direction := _get_road_route_direction(unit)
+        if direction.length_squared() < 0.001:
+            direction = offset.normalized()
         var instance_id := unit.get_instance_id()
         var scan_timer := float(obstacle_scan_timers.get(instance_id, 0.0)) - delta
         if scan_timer <= 0.0:
