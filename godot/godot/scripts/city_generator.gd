@@ -1869,6 +1869,24 @@ func _build_modular_urban_props() -> void:
         else:
             _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
 
+    # Repeated street-level details break up empty pavements and make districts
+    # read as inhabited places. Props are decorative GLBs without physics bodies.
+    for index in range(24):
+        var angle := TAU * (float(index) + 0.25) / 24.0
+        var side := 1.0 if index % 2 == 0 else -1.0
+        var radius := 43.0 if index % 3 == 0 else (88.0 if index % 3 == 1 else 145.0)
+        var utility_pos := Vector3(cos(angle) * radius, 0.02, sin(angle) * radius)
+        var tangent := angle + PI * 0.5
+        if index % 3 == 0:
+            _place_urban_glb("res://assets/urban_modular/utility_cabinet.glb", "UtilityCabinet_%02d" % index, utility_pos, tangent, 1.0)
+        elif index % 3 == 1:
+            _place_urban_glb("res://assets/urban_modular/street_planter.glb", "StreetPlanter_%02d" % index, utility_pos, tangent, 1.0)
+        else:
+            _place_urban_glb("res://assets/urban_modular/street_hydrant.glb", "StreetHydrant_%02d" % index, utility_pos, tangent, 1.0)
+        if index % 2 == 0:
+            var bollard_pos := Vector3(cos(angle) * (radius + side * 2.0), 0.02, sin(angle) * (radius + side * 2.0))
+            _place_urban_glb("res://assets/urban_modular/street_bollard.glb", "StreetBollard_%02d" % index, bollard_pos, tangent, 1.0)
+
 
 func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
     if not ResourceLoader.exists(path):
