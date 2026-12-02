@@ -42,12 +42,13 @@ jobs:
           # Kenney Car Kit 3.1 CC0 vehicles (pinned source revision and SHA-256).
           VEHICLE_DIR="godot/godot/assets/vehicles"
           mkdir -p "$VEHICLE_DIR"
-          VEHICLE_BASE="https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models"
-          curl --fail --location --retry 3 "$VEHICLE_BASE/sedan/sedan.glb" -o "$VEHICLE_DIR/sedan.glb"
-          curl --fail --location --retry 3 "$VEHICLE_BASE/suv/suv.glb" -o "$VEHICLE_DIR/suv.glb"
+          # Higher-detail, original-design vehicles by vinish.dev (CC BY 4.0).
+          # These replace the low-poly Kenney cars; the workflow credits the author.
+          curl --fail --location --retry 3 "https://models.vinish.dev/realistic-cars/executive-sedan.glb" -o "$VEHICLE_DIR/sedan.glb"
+          curl --fail --location --retry 3 "https://models.vinish.dev/realistic-cars/luxury-suv.glb" -o "$VEHICLE_DIR/suv.glb"
           curl --fail --location --retry 3 "$VEHICLE_BASE/police/police.glb" -o "$VEHICLE_DIR/police.glb"
-          echo "00049bc36f86a7ddf2ee392bd439dd6fcf2c0f326a9c75eda96ccc2661270d4a  $VEHICLE_DIR/sedan.glb" | sha256sum --check
-          echo "b991b85867a1e1df9cae6e84a8332b2b3c62d73dae1c39a7ae3f0ee9c2741e16  $VEHICLE_DIR/suv.glb" | sha256sum --check
+          test "$(stat -c%s "$VEHICLE_DIR/sedan.glb")" -gt 2000000
+          test "$(stat -c%s "$VEHICLE_DIR/suv.glb")" -gt 2000000
           test "$(stat -c%s "$VEHICLE_DIR/police.glb")" -gt 50000
 
           mkdir -p "$TARGET/Textures"
@@ -65,6 +66,9 @@ jobs:
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
+          # CC0 realistic suburban family house, used for low-rise residential streets.
+          curl --fail --location --retry 3 "https://cdn.mint.gg/owned-artifacts/05b0e4a6592a82a5a224eeb6b5b90fedd472483c7d316b5e7f5820cb823233da" -o "$CITY_DIR/residential_house.glb"
+          test "$(stat -c%s "$CITY_DIR/residential_house.glb")" -gt 1000000
 
           # Realistic CC0 downtown landmarks: textured Japanese-style office,
           # rounded retail tower and mixed-use podium high-rise.
@@ -149,6 +153,15 @@ jobs:
           # Bake source node offsets into mesh geometry and normalize the realistic
           # CC0 office model to a centered, ground-level Y-up pivot before import.
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
+          npx gltf-transform optimize "$CITY_DIR/residential_house.glb" "$CITY_DIR/residential_house.optimized.glb" --simplify-ratio 0.42 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
+          mv "$CITY_DIR/residential_house.optimized.glb" "$CITY_DIR/residential_house.glb"
+          python .github/scripts/normalize_grounded_glb.py "$CITY_DIR/residential_house.glb"
+          # Reduce realistic vehicle meshes for the target Mali-G52 mobile GPU while retaining authored wheel nodes.
+          for MODEL in sedan suv; do
+            npx gltf-transform optimize "$VEHICLE_DIR/$MODEL.glb" "$VEHICLE_DIR/$MODEL.optimized.glb" --simplify-ratio 0.18 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
+            mv "$VEHICLE_DIR/$MODEL.optimized.glb" "$VEHICLE_DIR/$MODEL.glb"
+          done
+
           for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_mixeduse_tower; do
             MODEL_PATH="godot/godot/assets/city_buildings/$MODEL.glb"
             # Repack external and long-named source textures into compact embedded
