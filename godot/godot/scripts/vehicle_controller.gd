@@ -196,7 +196,33 @@ func _try_add_imported_player_vehicle(fallback_root: Node3D) -> void:
             continue
         mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
         mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-        var lower_name := mesh_node.name.to_lower()
+        var lower_name := (mesh_node.name + " " + str(mesh_node.mesh.resource_name)).to_lower()
+        for surface_index in range(mesh_node.mesh.get_surface_count()):
+            var source_material := mesh_node.get_active_material(surface_index) as StandardMaterial3D
+            if source_material == null:
+                continue
+            var refined := source_material.duplicate(true) as StandardMaterial3D
+            if refined == null:
+                continue
+            if lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("tyre") or lower_name.contains("rubber"):
+                refined.roughness = 0.92
+                refined.metallic = 0.0
+            elif lower_name.contains("glass") or lower_name.contains("window"):
+                refined.roughness = 0.12
+                refined.metallic = 0.08
+                refined.metallic_specular = 0.72
+            elif lower_name.contains("chrome") or lower_name.contains("trim") or lower_name.contains("metal"):
+                refined.roughness = 0.24
+                refined.metallic = 0.82
+            else:
+                # Retain source albedo/normal maps while giving painted bodywork
+                # a restrained automotive clear-coat response.
+                refined.roughness = minf(refined.roughness, 0.32)
+                refined.metallic = maxf(refined.metallic, 0.38)
+                refined.clearcoat_enabled = true
+                refined.clearcoat = 0.42
+                refined.clearcoat_roughness = 0.18
+            mesh_node.set_surface_override_material(surface_index, refined)
         if lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("tyre"):
             imported_wheels.append(mesh_node)
     fallback_root.visible = false
