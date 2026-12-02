@@ -55,8 +55,10 @@ func _spawn_traffic_vehicle(index: int) -> void:
     collision.shape = collision_box
     car.add_child(collision)
 
-    _build_car_visual(car, index)
+    # Parent before importing/inspecting the GLB: MeshInstance3D global
+    # transforms are only valid after the vehicle belongs to the scene tree.
     add_child(car)
+    _build_car_visual(car, index)
     traffic_vehicles.append(car)
 
 func _build_car_visual(car: CharacterBody3D, index: int) -> void:
