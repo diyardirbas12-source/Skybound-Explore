@@ -364,7 +364,7 @@ func _update_surface_grip(delta: float) -> void:
     if collider != null and collider.has_meta("surface_grip"):
         grip_value = float(collider.get_meta("surface_grip"))
     elif collider is PhysicsBody3D:
-        var physics_material := (collider as PhysicsBody3D).physics_material_override
+        var physics_material: PhysicsMaterial = (collider as PhysicsBody3D).physics_material_override
         if physics_material != null:
             grip_value = physics_material.friction
 
