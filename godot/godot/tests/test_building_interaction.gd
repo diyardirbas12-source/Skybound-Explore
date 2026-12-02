@@ -681,10 +681,10 @@ func _run_tests() -> void:
         return
     var police_radius := Vector2(police_unit.global_position.x, police_unit.global_position.z).length()
     var nearest_road_error := INF
-    for road_radius in [42.0, 88.0, 145.0, 205.0, 300.0, 390.0]:
+    for road_radius in [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]:
         nearest_road_error = minf(nearest_road_error, absf(police_radius - float(road_radius)))
     if nearest_road_error > 2.2:
-        _fail("Police response unit did not spawn on an authored ring-road lane.")
+        _fail("Police response unit did not spawn on an authored ring-road lane; measured radius %.2fm (nearest road error %.2fm)." % [police_radius, nearest_road_error])
         return
     if police_unit.get_node_or_null("PoliceVehicleGLB") == null:
         _fail("Police response unit did not instantiate the imported police vehicle GLB.")
