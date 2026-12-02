@@ -1,4 +1,8 @@
 extends CanvasLayer
+
+var mission_manager: Node
+var mission_label: Label
+var mission_refresh_timer: float = 0.0
 ## Shared HUD: compact circular city radar plus touch controls on Android.
 
 class RadarWidget extends Control:
@@ -40,6 +44,7 @@ class RadarWidget extends Control:
 func _ready() -> void:
     var viewport_size := get_viewport().get_visible_rect().size
     var player := get_parent().get_node_or_null("Player") as Node3D
+    mission_manager = get_parent().get_node_or_null("MissionManager")
     var radar := RadarWidget.new()
     radar.name = "CityRadar"
     radar.player = player
@@ -58,6 +63,18 @@ func _ready() -> void:
     asset_credit.add_theme_color_override("font_color", Color(0.82, 0.86, 0.88, 0.72))
     asset_credit.mouse_filter = Control.MOUSE_FILTER_IGNORE
     add_child(asset_credit)
+
+    mission_label = Label.new()
+    mission_label.name = "MissionObjective"
+    mission_label.position = Vector2(16.0, 76.0)
+    mission_label.size = Vector2(minf(520.0, viewport_size.x * 0.62), 64.0)
+    mission_label.add_theme_font_size_override("font_size", 16)
+    mission_label.add_theme_color_override("font_color", Color(0.94, 0.92, 0.82))
+    mission_label.add_theme_color_override("font_outline_color", Color(0.02, 0.025, 0.03, 0.92))
+    mission_label.add_theme_constant_override("outline_size", 3)
+    mission_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+    add_child(mission_label)
+    _refresh_mission_label()
 
     if not OS.has_feature("mobile"):
         return
@@ -98,3 +115,18 @@ func _add_action_button(parent: Control, caption: String, action: String, center
     label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
     label.mouse_filter = Control.MOUSE_FILTER_IGNORE
     parent.add_child(label)
+
+func _process(delta: float) -> void:
+    mission_refresh_timer += delta
+    if mission_refresh_timer < 0.25:
+        return
+    mission_refresh_timer = 0.0
+    _refresh_mission_label()
+
+func _refresh_mission_label() -> void:
+    if mission_label == null:
+        return
+    if mission_manager != null and mission_manager.has_method("get_current_objective"):
+        mission_label.text = "OBJECTIVE  •  " + str(mission_manager.call("get_current_objective")) + "\n" + str(mission_manager.call("get_progress_text"))
+    else:
+        mission_label.text = "OBJECTIVE  •  Explore the city"
