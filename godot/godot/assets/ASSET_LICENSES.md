@@ -79,3 +79,5 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - `tokyo_mixeduse_tower.glb` — Tokyo Highrise Mixeduse Podium Tower Kit; 12,092 triangles, 43 meshes, 13 materials and 15 textures; source describes a realistic mixed-use high-rise with a commercial podium. Source: https://3d.freegameui.net/en/models/tokyo-highrise-mixeduse-podium-tower-kit
 - Publisher: Free Game 3D Assets / freegameui.net. License: CC0 1.0 as declared on each asset page; free commercial use, modification and redistribution without attribution.
 - CI downsizes textures to 1K, optimizes GLB geometry and normalizes grounded pivots before Godot import. These are authored realistic-style assets, not photogrammetry scans.
+
+- Kenney Car Kit 3.1 (sedan, SUV, police vehicle GLBs): CC0 1.0. Pinned mirror: https://github.com/Papyszoo/CC0-Public-Domain-Models (revision 6eff5b79357bff6bf9b578f7a50b29d8cb42ed74); source pack: https://kenney.nl/assets/car-kit.
