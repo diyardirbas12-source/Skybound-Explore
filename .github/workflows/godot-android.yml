@@ -58,15 +58,32 @@ jobs:
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/town-midrise-office-external-stair-building/7a5a89e592d4/glb.glb?dl=1" -o "godot/godot/assets/town_midrise_office.glb"
           test "$(stat -c%s godot/godot/assets/town_midrise_office.glb)" -gt 1000000
 
-          # Additional textured CC0 buildings provide real architectural variety.
+          # Optional third-party architecture downloads. These hosts can be
+          # intermittently unavailable in CI; pinned CC0 building assets and
+          # procedural fallbacks remain available, so mirror outages must not
+          # abort Android builds.
           CITY_DIR="godot/godot/assets/city_buildings"
           mkdir -p "$CITY_DIR"
-          curl --fail --location --retry 3 "https://grab3d.com/dl/office-building/office-building.glb" -o "$CITY_DIR/office_building.glb"
-          curl --fail --location --retry 3 "https://grab3d.com/dl/mixed-use-building/mixed-use-building.glb" -o "$CITY_DIR/mixed_use_building.glb"
-          curl --fail --location --retry 3 "https://grab3d.com/dl/skyscraper/skyscraper.glb" -o "$CITY_DIR/skyscraper.glb"
-          test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
-          test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
-          test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
+          download_optional() {
+            local url="$1"
+            local destination="$2"
+            local minimum_bytes="$3"
+            if curl --fail --location --connect-timeout 15 --max-time 90 --retry 2 --retry-delay 2 "$url" -o "$destination"; then
+              if [ "$(stat -c%s "$destination")" -ge "$minimum_bytes" ]; then
+                echo "Optional asset downloaded: $destination"
+                return 0
+              fi
+              echo "Optional asset too small; discarding: $destination"
+              rm -f "$destination"
+            else
+              echo "Optional asset unavailable; using existing fallback: $destination"
+              rm -f "$destination"
+            fi
+            return 0
+          }
+          download_optional "https://grab3d.com/dl/office-building/office-building.glb" "$CITY_DIR/office_building.glb" 500000
+          download_optional "https://grab3d.com/dl/mixed-use-building/mixed-use-building.glb" "$CITY_DIR/mixed_use_building.glb" 500000
+          download_optional "https://grab3d.com/dl/skyscraper/skyscraper.glb" "$CITY_DIR/skyscraper.glb" 500000
           # CC0 realistic suburban family house, used for low-rise residential streets.
           curl --fail --location --retry 3 "https://cdn.mint.gg/owned-artifacts/05b0e4a6592a82a5a224eeb6b5b90fedd472483c7d316b5e7f5820cb823233da" -o "$CITY_DIR/residential_house.glb"
           test "$(stat -c%s "$CITY_DIR/residential_house.glb")" -gt 1000000
