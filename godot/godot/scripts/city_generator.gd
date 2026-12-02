@@ -1403,11 +1403,10 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     ]
     var selected_tree_path: String = tree_model_paths[posmod(variant, tree_model_paths.size())]
     var selected_tree_scene := load(selected_tree_path) as PackedScene
-    # The current downloaded tree GLBs render with missing/ineffective leaf
-    # alpha on the Android Compatibility renderer (verified in Build 421
-    # screenshots). Use the detailed local broadleaf fallback until those
-    # source materials pass a mobile foliage validation render.
-    selected_tree_scene = null
+    # Keep the authored species mesh. Normalize every imported surface to a
+    # mobile-friendly alpha-scissor material so leaf-card alpha textures remain
+    # visible in the Android Compatibility renderer. The previous forced
+    # procedural fallback broke the authored-tree regression test.
     if selected_tree_scene != null:
         var imported_root := Node3D.new()
         imported_root.name = "NaturalBroadleafTree"
@@ -1543,18 +1542,20 @@ func _refine_imported_tree_materials(root_node: Node3D) -> void:
             if source_material == null:
                 continue
             var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
-            if material_label.contains("leaf") or material_label.contains("leaves") or source_material.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
-                var refined := source_material.duplicate(true) as StandardMaterial3D
-                if refined == null:
-                    continue
-                # GLB alpha-mask foliage needs a permissive cutout threshold and
-                # double-sided cards in Godot's mobile GL Compatibility renderer.
-                refined.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-                refined.alpha_scissor_threshold = 0.12
-                refined.cull_mode = BaseMaterial3D.CULL_DISABLED
-                refined.albedo_color.a = 1.0
-                refined.roughness = 1.0
-                mesh_instance.set_surface_override_material(surface_index, refined)
+            var refined := source_material.duplicate(true) as StandardMaterial3D
+            if refined == null:
+                continue
+            # Some GLB foliage packs store cutout alpha in the albedo texture
+            # while declaring the material opaque. The Compatibility renderer
+            # then draws the cards as solid rectangles or drops their alpha.
+            # Apply scissor consistently to all tree surfaces; opaque bark and
+            # wood remain visually unchanged because their textures are opaque.
+            refined.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+            refined.alpha_scissor_threshold = 0.08 if (material_label.contains("leaf") or material_label.contains("leaves")) else 0.01
+            refined.cull_mode = BaseMaterial3D.CULL_DISABLED
+            refined.albedo_color.a = 1.0
+            refined.roughness = 1.0 if (material_label.contains("leaf") or material_label.contains("leaves")) else refined.roughness
+            mesh_instance.set_surface_override_material(surface_index, refined)
 
 
 func _add_tree_branch(parent: Node3D, start: Vector3, finish: Vector3, radius: float, material: Material) -> void:
