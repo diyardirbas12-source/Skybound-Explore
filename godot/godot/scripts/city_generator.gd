@@ -963,7 +963,9 @@ func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     var landmark_origins := [
         Vector3(64.7, 0.0, -26.8),
         Vector3(-55.45, 0.0, 42.84),
-        Vector3(-9.14, 0.0, -69.4)
+        Vector3(-9.14, 0.0, -69.4),
+        Vector3(122.0, 0.0, 122.0),
+        Vector3(-122.0, 0.0, -122.0)
     ]
     for landmark_origin in landmark_origins:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
@@ -1721,6 +1723,8 @@ func _build_enterable_building() -> void:
     _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
     _build_landmark(Vector3(-55.45, 0.0, 42.84), "MARKET HALL")
     _build_landmark(Vector3(-9.14, 0.0, -69.4), "COMMUNITY HOUSE")
+    _build_landmark(Vector3(122.0, 0.0, 122.0), "CLINIC")
+    _build_landmark(Vector3(-122.0, 0.0, -122.0), "AUTO WORKSHOP")
 
 func _build_landmark(origin: Vector3, label_text: String) -> void:
     var wall_mat := StandardMaterial3D.new()
