@@ -20,11 +20,13 @@ func _run_tests() -> void:
         _fail("Traffic manager did not create its six ring-road vehicles.")
         return
     var traffic_car := traffic_manager.get_child(0) as CharacterBody3D
-    if traffic_car.find_children("TrafficWheel_*", "MeshInstance3D", true, false).size() != 4:
-        _fail("AI traffic car must contain four animated wheels.")
+    var traffic_visual := traffic_car.get_node_or_null("TrafficVehicleGLB") as Node3D
+    if traffic_visual == null:
+        _fail("AI traffic car must use an imported GLB visual.")
         return
-    if traffic_car.get_node_or_null("FrontGrille") == null or traffic_car.get_node_or_null("FrontBumper") == null:
-        _fail("AI traffic car exterior detail set is incomplete.")
+    var vehicle_meshes := traffic_visual.find_children("*", "MeshInstance3D", true, false)
+    if vehicle_meshes.is_empty():
+        _fail("Imported traffic GLB contains no renderable meshes.")
         return
     var traffic_start := traffic_car.global_position
     for frame_index in range(8):
