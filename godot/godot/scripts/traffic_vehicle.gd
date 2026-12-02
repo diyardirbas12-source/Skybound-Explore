@@ -6,11 +6,16 @@ extends CharacterBody3D
 @export var travel_direction: float = 1.0
 @export var cruise_speed: float = 8.0
 @export var braking_rate: float = 8.0
+@export var acceleration_rate: float = 3.2
+@export var safe_following_distance: float = 10.0
+@export var emergency_braking_distance: float = 5.0
 
 var current_speed: float = 0.0
 var wheel_nodes: Array[MeshInstance3D] = []
 var obstacle_scan_timer: float = 0.0
 var obstacle_ahead: bool = false
+var lead_vehicle_distance: float = INF
+var lead_vehicle_speed: float = 0.0
 const OBSTACLE_SCAN_INTERVAL: float = 0.12
 
 func _ready() -> void:
@@ -36,13 +41,36 @@ func _physics_process(delta: float) -> void:
     if obstacle_scan_timer <= 0.0:
         obstacle_scan_timer = OBSTACLE_SCAN_INTERVAL
         var ray_start := global_position + Vector3.UP * 0.8
-        var ray_end := ray_start + forward * 8.0
-        var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, 3)
+        var ray_end := ray_start + forward * emergency_braking_distance
+        var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, 1)
         query.exclude = [get_rid()]
         obstacle_ahead = not get_world_3d().direct_space_state.intersect_ray(query).is_empty()
+        lead_vehicle_distance = INF
+        lead_vehicle_speed = cruise_speed
+        # Follow same-lane traffic with a speed gap instead of repeatedly
+        # stopping at another vehicle's collision proxy.
+        for candidate_node in get_tree().get_nodes_in_group("traffic_vehicles"):
+            var candidate := candidate_node as Node3D
+            if candidate == null or candidate == self or not is_instance_valid(candidate):
+                continue
+            var candidate_radial := Vector2(candidate.global_position.x, candidate.global_position.z)
+            var own_radial := Vector2(global_position.x, global_position.z)
+            if absf(candidate_radial.length() - ring_radius) > 2.8:
+                continue
+            var angular_gap := fposmod((atan2(candidate_radial.y, candidate_radial.x) - orbit_angle) * travel_direction, TAU)
+            var distance_ahead := angular_gap * ring_radius
+            if distance_ahead > 0.5 and distance_ahead < lead_vehicle_distance:
+                lead_vehicle_distance = distance_ahead
+                lead_vehicle_speed = float(candidate.get("current_speed"))
 
-    var target_speed := 0.0 if obstacle_ahead else cruise_speed
-    current_speed = move_toward(current_speed, target_speed, braking_rate * delta)
+    var target_speed := cruise_speed
+    if obstacle_ahead:
+        target_speed = 0.0
+    elif lead_vehicle_distance < safe_following_distance:
+        var gap_factor := clampf((lead_vehicle_distance - emergency_braking_distance) / maxf(0.1, safe_following_distance - emergency_braking_distance), 0.0, 1.0)
+        target_speed = minf(cruise_speed, lead_vehicle_speed * gap_factor)
+    var rate := braking_rate if target_speed < current_speed else acceleration_rate
+    current_speed = move_toward(current_speed, target_speed, rate * delta)
 
     velocity = forward * current_speed
     velocity.y = 0.0
