@@ -564,9 +564,9 @@ func _build_outer_districts() -> void:
                 "houses/bungalow", "houses/townhouses", "houses/mediterranean-villa"
             ]
             if ring_index == 0 and block_index % 3 == 0:
-                var house_asset: String = outer_house_cycle[(block_index / 3) % outer_house_cycle.size()]
+                var house_asset: String = outer_house_cycle[int(block_index / 3) % outer_house_cycle.size()]
                 placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(8.5, 12.5))
-            elif block_index % 4 != 0:
+            elif block_index % 10 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
                 # The procedural fallback remains deliberately lightweight.
