@@ -1,7 +1,8 @@
 extends Node3D
-## Spatial activation streamer for prebuilt city props and building collision.
-## Distant sectors are hidden and their physics proxies disabled, then reactivated
-## as the player approaches. Geometry remains cached in memory for fast reloads.
+## Distance-based sector streaming. Packed sectors are removed from the live
+## scene tree outside the unload radius and reinstantiated when approached.
+## If a generated sector cannot be packed safely, it falls back to visibility
+## and collision deactivation rather than risking lost world geometry.
 
 @export_range(48.0, 160.0, 8.0) var sector_size: float = 96.0
 @export_range(100.0, 280.0, 10.0) var load_radius: float = 190.0
@@ -12,6 +13,10 @@ var city: Node3D
 var player: Node3D
 var accumulator: float = 0.0
 var sector_nodes: Dictionary = {}
+var sector_centers: Dictionary = {}
+var packed_sectors: Dictionary = {}
+var active_instances: Dictionary = {}
+var fallback_nodes: Dictionary = {}
 var node_original_visibility: Dictionary = {}
 var body_collision_state: Dictionary = {}
 var active_sectors: Dictionary = {}
@@ -20,6 +25,7 @@ func configure(city_root: Node3D, player_node: Node3D) -> void:
     city = city_root
     player = player_node
     _index_city_props()
+    _update_active_sectors()
 
 func _process(delta: float) -> void:
     if not is_instance_valid(city) or not is_instance_valid(player):
@@ -33,6 +39,7 @@ func _process(delta: float) -> void:
 func _index_city_props() -> void:
     if not is_instance_valid(city):
         return
+    var grouped: Dictionary = {}
     for child in city.get_children():
         if not (child is Node3D):
             continue
@@ -40,19 +47,104 @@ func _index_city_props() -> void:
         if not _is_streamable_node(node):
             continue
         var key := _sector_key(node.global_position)
-        if not sector_nodes.has(key):
+        if not grouped.has(key):
+            grouped[key] = []
+        grouped[key].append(node)
+        sector_centers[key] = _sector_center(key)
+
+    for key in grouped.keys():
+        var nodes: Array = grouped[key]
+        var sector_root := Node3D.new()
+        sector_root.name = "PackedSector_%d_%d" % [key.x, key.y]
+        city.add_child(sector_root)
+        for node in nodes:
+            if is_instance_valid(node):
+                node.reparent(sector_root, true)
+        _assign_packed_owners(sector_root, sector_root)
+        var packed := PackedScene.new()
+        var pack_error := packed.pack(sector_root)
+        if pack_error == OK:
+            packed_sectors[key] = packed
             sector_nodes[key] = []
-        sector_nodes[key].append(node)
-        node_original_visibility[node.get_instance_id()] = node.visible
-        _cache_collision_state(node)
-        _set_sector_node_active(node, false)
+            # The packed resource now owns a serialized copy. Freeing the
+            # temporary hierarchy releases its live nodes and physics bodies.
+            sector_root.free()
+        else:
+            push_warning("Sector %s could not be packed (error %d); using safe deactivation." % [str(key), pack_error])
+            for node in nodes:
+                if is_instance_valid(node):
+                    node.reparent(city, true)
+                    node_original_visibility[node.get_instance_id()] = node.visible
+                    _cache_collision_state(node)
+                    _set_sector_node_active(node, false)
+            sector_nodes[key] = nodes
+            fallback_nodes[key] = true
+            sector_root.free()
+
+func _assign_packed_owners(root: Node, current: Node) -> void:
+    for child in current.get_children():
+        child.owner = root
+        _assign_packed_owners(root, child)
 
 func _is_streamable_node(node: Node3D) -> bool:
     var node_name := node.name
-    return node_name == "DetailedProceduralBuilding" or node_name.begins_with("Imported") or node_name.begins_with("NaturalBroadleafTree") or node_name.begins_with("Park") or node_name.begins_with("Plaza") or node_name.begins_with("BusShelter") or node_name.begins_with("Industrial") or node_name.begins_with("PolyHavenStreetLamp")
+    return node_name == "DetailedProceduralBuilding" \
+        or node_name.begins_with("Imported") \
+        or node_name.begins_with("NaturalBroadleafTree") \
+        or node_name.begins_with("Park") \
+        or node_name.begins_with("Plaza") \
+        or node_name.begins_with("BusShelter") \
+        or node_name.begins_with("Industrial") \
+        or node_name.begins_with("PolyHavenStreetLamp") \
+        or node_name.begins_with("ModularLamp") \
+        or node_name.begins_with("Waterfront")
 
 func _sector_key(position: Vector3) -> Vector2i:
     return Vector2i(floori(position.x / sector_size), floori(position.z / sector_size))
+
+func _sector_center(key: Vector2i) -> Vector3:
+    return Vector3((float(key.x) + 0.5) * sector_size, 0.0, (float(key.y) + 0.5) * sector_size)
+
+func _update_active_sectors() -> void:
+    if not is_instance_valid(player):
+        return
+    for key in sector_centers.keys():
+        var center: Vector3 = sector_centers[key]
+        var distance := Vector2(center.x - player.global_position.x, center.z - player.global_position.z).length()
+        var should_be_active := distance <= load_radius
+        if active_sectors.has(key) and distance <= unload_radius:
+            should_be_active = true
+        if should_be_active and not active_sectors.has(key):
+            _load_sector(key)
+        elif not should_be_active and active_sectors.has(key):
+            _unload_sector(key)
+
+func _load_sector(key: Vector2i) -> void:
+    if packed_sectors.has(key):
+        var packed := packed_sectors[key] as PackedScene
+        var instance := packed.instantiate() as Node3D if packed != null else null
+        if instance == null:
+            push_error("Could not instantiate packed city sector %s." % str(key))
+            return
+        city.add_child(instance)
+        active_instances[key] = instance
+    else:
+        for node in sector_nodes.get(key, []):
+            if is_instance_valid(node):
+                _set_sector_node_active(node, true)
+    active_sectors[key] = true
+
+func _unload_sector(key: Vector2i) -> void:
+    if active_instances.has(key):
+        var instance := active_instances[key] as Node3D
+        if is_instance_valid(instance):
+            instance.queue_free()
+        active_instances.erase(key)
+    elif fallback_nodes.has(key):
+        for node in sector_nodes.get(key, []):
+            if is_instance_valid(node):
+                _set_sector_node_active(node, false)
+    active_sectors.erase(key)
 
 func _cache_collision_state(root: Node) -> void:
     var stack: Array[Node] = [root]
@@ -69,32 +161,6 @@ func _cache_collision_state(root: Node) -> void:
             body_collision_state[body.get_instance_id()] = {"layer": body.collision_layer, "mask": body.collision_mask}
         for child in node.get_children():
             stack.append(child)
-
-func _update_active_sectors() -> void:
-    var player_key := _sector_key(player.global_position)
-    var new_active: Dictionary = {}
-    var radius_cells := ceili(load_radius / sector_size)
-    for x in range(-radius_cells, radius_cells + 1):
-        for z in range(-radius_cells, radius_cells + 1):
-            var key := player_key + Vector2i(x, z)
-            var center := Vector3((float(key.x) + 0.5) * sector_size, 0.0, (float(key.y) + 0.5) * sector_size)
-            if Vector2(center.x - player.global_position.x, center.z - player.global_position.z).length() <= load_radius + sector_size * 0.72:
-                new_active[key] = true
-
-    for key in sector_nodes.keys():
-        var should_be_active: bool = new_active.has(key)
-        if not should_be_active and active_sectors.has(key):
-            var center := Vector3((float(key.x) + 0.5) * sector_size, 0.0, (float(key.y) + 0.5) * sector_size)
-            should_be_active = Vector2(center.x - player.global_position.x, center.z - player.global_position.z).length() < unload_radius
-        if active_sectors.has(key) == should_be_active:
-            continue
-        for node in sector_nodes[key]:
-            if is_instance_valid(node):
-                _set_sector_node_active(node, should_be_active)
-        if should_be_active:
-            active_sectors[key] = true
-        else:
-            active_sectors.erase(key)
 
 func _set_sector_node_active(root: Node3D, active: bool) -> void:
     root.visible = bool(node_original_visibility.get(root.get_instance_id(), true)) if active else false
@@ -124,4 +190,10 @@ func get_active_sector_count() -> int:
     return active_sectors.size()
 
 func get_indexed_sector_count() -> int:
-    return sector_nodes.size()
+    return sector_centers.size()
+
+func get_packed_sector_count() -> int:
+    return packed_sectors.size()
+
+func get_loaded_packed_sector_count() -> int:
+    return active_instances.size()
