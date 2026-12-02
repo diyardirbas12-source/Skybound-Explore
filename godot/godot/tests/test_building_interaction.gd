@@ -297,8 +297,7 @@ func _run_tests() -> void:
             local_corner.x += office_bounds.size.x if (corner_index & 1) != 0 else 0.0
             local_corner.y += office_bounds.size.y if (corner_index & 2) != 0 else 0.0
             local_corner.z += office_bounds.size.z if (corner_index & 4) != 0 else 0.0
-            office_min_y = minf(office_min_y, office_mesh_instance.to_global(local_corner).y)
-    if office_min_y == INF or absf(office_min_y - (-0.15)) > 0.04:
+            office_min_y = minf(office_min_y, office_mesh_instance.to_global(local_corner).y)    if office_min_y == INF or absf(office_min_y - (-0.15)) > 0.04:
         _fail("Normalized office GLB is not grounded: world-space bottom Y=%s." % office_min_y)
         return
     if office_meshes.size() < 5:
@@ -429,8 +428,11 @@ func _run_tests() -> void:
             return
 
     var procedural_buildings := city_node.find_children("DetailedProceduralBuilding", "StaticBody3D", true, false)
-    if procedural_buildings.is_empty():
-        _fail("No detailed procedural buildings were generated.")
+    # Authored GLB buildings are the preferred production path. The legacy
+    # procedural shell is optional and is only expected when an authored asset
+    # cannot be loaded; imported building grounding/collision is validated above.
+    if procedural_buildings.is_empty() and imported_city_buildings.is_empty():
+        _fail("The city generated neither authored GLB buildings nor procedural fallbacks.")
         return
     for building_root in procedural_buildings:
         # Validate the primary structural shell independently of balconies,
@@ -598,7 +600,6 @@ func _run_tests() -> void:
         if player.global_position.distance_to(original_position + Vector3(0.0, 0.05, 0.0)) > 0.15:
             _fail("Player return position was not restored for building index %d." % index)
             return
-
         # The exterior doorway must be a clear ray path at standing chest height.
         var space := player.get_world_3d().direct_space_state
         var exterior_query := PhysicsRayQueryParameters3D.create(
