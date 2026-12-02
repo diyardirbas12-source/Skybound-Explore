@@ -64,10 +64,13 @@ func _spawn_traffic_vehicle(index: int) -> void:
 func _build_car_visual(car: CharacterBody3D, index: int) -> void:
     # Use authored CC0 GLB vehicles for traffic. Keep physics/collision separate
     # so a visual asset can never destabilize the driving simulation.
+    # Police liveries are reserved for PoliceManager. Civilian traffic
+    # cycles between the two civilian body styles instead of spawning an
+    # unmarked police cruiser as ordinary road traffic.
     var model_paths := [
         "res://assets/vehicles/sedan.glb",
         "res://assets/vehicles/suv.glb",
-        "res://assets/vehicles/police.glb"
+        "res://assets/vehicles/sedan.glb"
     ]
     var model_path: String = model_paths[index % model_paths.size()]
     var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
