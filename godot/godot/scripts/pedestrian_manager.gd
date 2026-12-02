@@ -119,7 +119,7 @@ func _process(delta: float) -> void:
             person.global_position += desired_direction * pace * ai_delta
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
             person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, ai_delta * 5.0))
-            _play_npc_animation(person, true)
+            _play_npc_animation(person, true, fleeing)
         else:
             _play_npc_animation(person, false)
 
@@ -217,19 +217,29 @@ func _spawn_pedestrian(index: int) -> void:
     destinations.append(Vector3.ZERO)
     _choose_next_destination(index)
 
-func _play_npc_animation(person: Node3D, moving: bool) -> void:
+func _play_npc_animation(person: Node3D, moving: bool, running: bool = false) -> void:
     var anim := npc_animations.get(person.get_instance_id()) as AnimationPlayer
     if anim == null:
         return
     var desired := ""
-    for animation_name in anim.get_animation_list():
-        var lowered := animation_name.to_lower()
-        if moving and lowered.contains("walk"):
-            desired = animation_name
-            break
-        if not moving and (lowered.contains("idle") or lowered.contains("stand")):
-            desired = animation_name
-            break
+    var available := anim.get_animation_list()
+    if moving and running:
+        for animation_name in available:
+            var lowered := animation_name.to_lower()
+            if lowered.contains("run") or lowered.contains("sprint"):
+                desired = animation_name
+                break
+    if moving and desired == "":
+        for animation_name in available:
+            if animation_name.to_lower().contains("walk"):
+                desired = animation_name
+                break
+    if not moving:
+        for animation_name in available:
+            var lowered := animation_name.to_lower()
+            if lowered.contains("idle") or lowered.contains("stand"):
+                desired = animation_name
+                break
     if desired != "" and anim.current_animation != desired:
         anim.play(desired, 0.2)
 
