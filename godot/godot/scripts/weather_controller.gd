@@ -1,6 +1,6 @@
 extends Node
 ## Low-cost weather director: clear, overcast, rain and fog with smooth transitions.
-## Uses Environment fog and lighting only; no expensive full-screen post effects.
+## Uses environment fog and ambient lighting; avoids expensive mobile post effects.
 
 @export_range(90.0, 900.0, 30.0) var weather_cycle_seconds: float = 360.0
 @export_range(0.1, 2.0, 0.1) var update_interval: float = 0.5
@@ -25,7 +25,10 @@ func _ready() -> void:
         var world := city.get_node_or_null("WorldEnvironment") as WorldEnvironment
         if world != null:
             environment = world.environment
-        sun = city.get_node_or_null("Sun") as DirectionalLight3D
+        for child in city.get_children():
+            if child is DirectionalLight3D:
+                sun = child as DirectionalLight3D
+                break
 
 func _process(delta: float) -> void:
     if not enable_dynamic_weather or environment == null:
