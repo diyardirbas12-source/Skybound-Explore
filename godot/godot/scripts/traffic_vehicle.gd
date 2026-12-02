@@ -23,9 +23,15 @@ func _ready() -> void:
     collision_layer = 2
     collision_mask = 1
     current_speed = cruise_speed
-    for wheel_node in find_children("TrafficWheel_*", "MeshInstance3D", true, false):
+    # Imported realistic vehicle assets expose authored wheel meshes with
+    # several naming conventions; discover them instead of relying on the old
+    # procedural TrafficWheel_* prefix.
+    for wheel_node in find_children("*", "MeshInstance3D", true, false):
         var wheel := wheel_node as MeshInstance3D
-        if wheel != null:
+        if wheel == null:
+            continue
+        var wheel_name := (wheel.name + " " + str(wheel.mesh.resource_name if wheel.mesh != null else "")).to_lower()
+        if wheel_name.contains("wheel") or wheel_name.contains("tyre") or wheel_name.contains("tire"):
             wheel_nodes.append(wheel)
 
 func _physics_process(delta: float) -> void:
