@@ -98,7 +98,7 @@ parts = [cylinder(.19, .12, (0, .06, 0), STEEL, 24),
 write("street_bollard", parts)
 
 # Municipal electrical/telecom cabinet with recessed access panel and vents.
-parts = [box((.82, 1.35, .58), (0, .72, 0), PAINT),
+parts = [box((.82, 1.35, .58), (0, .675, 0), PAINT),
          box((.66, 1.12, .035), (0, .74, .306), STEEL),
          box((.48, .035, .025), (0, 1.13, .33), LAMP),
          box((.48, .035, .025), (0, .35, .33), LAMP)]
