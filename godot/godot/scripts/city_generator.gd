@@ -998,7 +998,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
         instance.free()
         return false
     var building := Node3D.new()
-    building.name = "ImportedCityBuilding_" + asset_name
+    building.name = "ImportedCityBuilding_" + asset_name.replace("/", "_").replace("-", "_")
     building.add_child(instance)
     var uniform_scale := target_height / local_bounds.size.y
     building.scale = Vector3.ONE * uniform_scale
