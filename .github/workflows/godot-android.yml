@@ -121,6 +121,10 @@ jobs:
           curl --fail --location --retry 3 "$CHARACTER_BASE/clothing_tshirt.glb" -o "$CHARACTER_DIR/clothing_tshirt.glb"
           curl --fail --location --retry 3 "$CHARACTER_BASE/clothing_jeans.glb" -o "$CHARACTER_DIR/clothing_jeans.glb"
           curl --fail --location --retry 3 "$CHARACTER_BASE/clothing_shoes.glb" -o "$CHARACTER_DIR/clothing_shoes.glb"
+          # Additional licensed hair and outerwear variants for a less cloned crowd.
+          for MODEL in hair_short04 hair_afro01 hair_bob01 hair_long01 clothing_hoodie clothing_jacket clothing_shirt clothing_trenchcoat; do
+            curl --fail --location --retry 3 "$CHARACTER_BASE/$MODEL.glb" -o "$CHARACTER_DIR/$MODEL.glb"
+          done
           test "$(stat -c%s "$CHARACTER_DIR/human_base_anim.glb")" -gt 7000000
           test "$(stat -c%s "$CHARACTER_DIR/hair_short02.glb")" -gt 500000
           test "$(stat -c%s "$CHARACTER_DIR/clothing_tshirt.glb")" -gt 100000
@@ -197,7 +201,7 @@ jobs:
           CHARACTER_DIR="godot/godot/assets/character"
           # Godot's importer is sensitive to sparse accessor buffer views.
           # Convert quantized attributes and serialize sparse accessors as dense arrays.
-          for MODEL in human_base_anim hair_short02 clothing_tshirt clothing_jeans clothing_shoes; do
+          for MODEL in human_base_anim hair_short02 hair_short04 hair_afro01 hair_bob01 hair_long01 clothing_tshirt clothing_jeans clothing_shoes clothing_hoodie clothing_jacket clothing_shirt clothing_trenchcoat; do
             INPUT="$CHARACTER_DIR/$MODEL.glb"
             OUTPUT="$CHARACTER_DIR/$MODEL.godot.glb"
             npx gltf-transform dequantize "$INPUT" "$OUTPUT"
