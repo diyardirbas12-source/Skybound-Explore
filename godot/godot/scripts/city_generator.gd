@@ -1542,20 +1542,39 @@ func _refine_imported_tree_materials(root_node: Node3D) -> void:
             if source_material == null:
                 continue
             var material_label := (source_material.resource_name + " " + mesh_instance.name).to_lower()
+            var named_foliage := material_label.contains("leaf") or material_label.contains("leaves") or material_label.contains("foliage")
+            var alpha_cutout := _texture_has_cutout_alpha(source_material.albedo_texture)
+            # Do not force alpha-scissor on bark, branches or opaque trunk surfaces.
+            # Some imported GLBs use opaque wood materials; changing their render
+            # mode can create unexpected sorting and visibility differences.
+            if not named_foliage and not alpha_cutout:
+                continue
             var refined := source_material.duplicate(true) as StandardMaterial3D
             if refined == null:
                 continue
-            # Some GLB foliage packs store cutout alpha in the albedo texture
-            # while declaring the material opaque. The Compatibility renderer
-            # then draws the cards as solid rectangles or drops their alpha.
-            # Apply scissor consistently to all tree surfaces; opaque bark and
-            # wood remain visually unchanged because their textures are opaque.
             refined.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-            refined.alpha_scissor_threshold = 0.08 if (material_label.contains("leaf") or material_label.contains("leaves")) else 0.01
+            refined.alpha_scissor_threshold = 0.38 if named_foliage else 0.22
             refined.cull_mode = BaseMaterial3D.CULL_DISABLED
-            refined.albedo_color.a = 1.0
-            refined.roughness = 1.0 if (material_label.contains("leaf") or material_label.contains("leaves")) else refined.roughness
+            refined.roughness = maxf(refined.roughness, 0.88)
             mesh_instance.set_surface_override_material(surface_index, refined)
+
+
+func _texture_has_cutout_alpha(texture: Texture2D) -> bool:
+    if texture == null:
+        return false
+    var image := texture.get_image()
+    if image == null or image.is_empty() or image.get_format() == Image.FORMAT_RGB8:
+        return false
+    var width := image.get_width()
+    var height := image.get_height()
+    if width < 2 or height < 2:
+        return false
+    # Sparse sampling keeps the one-time import/material pass inexpensive.
+    for y in range(0, height, maxi(1, int(height / 12))):
+        for x in range(0, width, maxi(1, int(width / 12))):
+            if image.get_pixel(x, y).a < 0.92:
+                return true
+    return false
 
 
 func _add_tree_branch(parent: Node3D, start: Vector3, finish: Vector3, radius: float, material: Material) -> void:
