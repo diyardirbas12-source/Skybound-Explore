@@ -21,6 +21,7 @@ var destinations: Array[Vector3] = []
 var speeds: Array[float] = []
 var player: Node3D
 var character_scene: PackedScene
+var npc_character_scenes: Array[PackedScene] = []
 var npc_animations: Dictionary = {}
 var ai_tick_accumulator: float = 0.0
 @export_range(0.05, 0.20, 0.01) var ai_tick_interval: float = 0.10
@@ -29,6 +30,24 @@ func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
     character_scene = load("res://assets/character/human_base_anim.glb") as PackedScene if ResourceLoader.exists("res://assets/character/human_base_anim.glb") else null
+    # Prefer individually authored, rigged people with their own faces, body proportions,
+    # clothing textures and embedded locomotion clips. The legacy modular character is
+    # retained only as a safe fallback for editor sessions without the downloaded pack.
+    var people_paths: Array[String] = [
+        "res://assets/people/casual-man.glb",
+        "res://assets/people/casual-woman.glb",
+        "res://assets/people/business-man.glb",
+        "res://assets/people/business-woman.glb",
+        "res://assets/people/construction-worker.glb",
+        "res://assets/people/soldier.glb",
+        "res://assets/people/doctor.glb",
+        "res://assets/people/runner-woman.glb"
+    ]
+    for people_path in people_paths:
+        if ResourceLoader.exists(people_path):
+            var people_scene := load(people_path) as PackedScene
+            if people_scene != null:
+                npc_character_scenes.append(people_scene)
     for index in range(pedestrian_count):
         _spawn_pedestrian(index)
 
@@ -191,35 +210,35 @@ func _spawn_pedestrian(index: int) -> void:
         shoe.material_override = footwear
         person.add_child(shoe)
 
-    if character_scene != null:
+    var selected_scene: PackedScene = character_scene
+    if not npc_character_scenes.is_empty():
+        selected_scene = npc_character_scenes[index % npc_character_scenes.size()]
+    if selected_scene != null:
         for child in person.get_children():
             if child is MeshInstance3D:
                 (child as MeshInstance3D).visible = false
-        var character_instance := character_scene.instantiate() as Node3D
+        var character_instance := selected_scene.instantiate() as Node3D
         if character_instance != null:
             character_instance.name = "RiggedPedestrian"
-            character_instance.scale = Vector3.ONE * 0.9
+            character_instance.scale = Vector3.ONE * 0.98
             person.add_child(character_instance)
-            var hair_variants: Array[String] = [
-                "hair_short02", "hair_short04", "hair_afro01",
-                "hair_bob01", "hair_long01"
-            ]
-            var top_variants: Array[String] = [
-                "clothing_tshirt", "clothing_hoodie",
-                "clothing_jacket", "clothing_shirt", "clothing_trenchcoat"
-            ]
-            var selected_hair := hair_variants[index % hair_variants.size()]
-            var selected_top := top_variants[(index * 3) % top_variants.size()]
-            CharacterAssembler.attach_skinned_parts(character_instance, PackedStringArray([
-                "res://assets/character/%s.glb" % selected_hair,
-                "res://assets/character/%s.glb" % selected_top,
-                "res://assets/character/clothing_jeans.glb",
-                "res://assets/character/clothing_shoes.glb"
-            ]))
-            _customize_pedestrian(character_instance, index)
+            # The old MakeHuman base is only used when the dedicated varied
+            # character pack is unavailable; its skinned parts remain compatible.
+            if npc_character_scenes.is_empty():
+                CharacterAssembler.attach_skinned_parts(character_instance, PackedStringArray([
+                    "res://assets/character/hair_short02.glb",
+                    "res://assets/character/clothing_tshirt.glb",
+                    "res://assets/character/clothing_jeans.glb",
+                    "res://assets/character/clothing_shoes.glb"
+                ]))
+                _customize_pedestrian(character_instance, index)
             var npc_anim := CharacterAssembler.find_animation_player(character_instance)
+            if npc_anim == null:
+                var animation_nodes := character_instance.find_children("*", "AnimationPlayer", true, false)
+                if not animation_nodes.is_empty():
+                    npc_anim = animation_nodes[0] as AnimationPlayer
             if npc_anim != null:
-                npc_anim.speed_scale = rng.randf_range(0.90, 1.12)
+                npc_anim.speed_scale = rng.randf_range(0.94, 1.06)
                 npc_animations[person.get_instance_id()] = npc_anim
     add_child(person)
     pedestrians.append(person)
