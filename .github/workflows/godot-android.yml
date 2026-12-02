@@ -70,6 +70,25 @@ jobs:
           # CC0 realistic suburban family house, used for low-rise residential streets.
           curl --fail --location --retry 3 "https://cdn.mint.gg/owned-artifacts/05b0e4a6592a82a5a224eeb6b5b90fedd472483c7d316b5e7f5820cb823233da" -o "$CITY_DIR/residential_house.glb"
           test "$(stat -c%s "$CITY_DIR/residential_house.glb")" -gt 1000000
+          # Real-scale, detailed suburban and European residential architecture (CC BY 4.0).
+          HOUSE_DIR="$CITY_DIR/houses"
+          mkdir -p "$HOUSE_DIR"
+          for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
+            curl --fail --location --retry 3 "https://models.vinish.dev/houses/$MODEL.glb" -o "$HOUSE_DIR/$MODEL.glb"
+            test "$(stat -c%s "$HOUSE_DIR/$MODEL.glb")" -gt 250000
+          done
+          # Additional realistic traffic silhouettes with authored interiors and separate wheels.
+          for MODEL in sport-sedan boxy-off-roader rear-engine-sports-coupe hot-hatchback; do
+            curl --fail --location --retry 3 "https://models.vinish.dev/realistic-cars/$MODEL.glb" -o "$VEHICLE_DIR/$MODEL.glb"
+            test "$(stat -c%s "$VEHICLE_DIR/$MODEL.glb")" -gt 2500000
+          done
+          # Eight distinct rigged pedestrians with painted faces, PBR clothing and baked idle/walk/run clips.
+          PEOPLE_DIR="godot/godot/assets/people"
+          mkdir -p "$PEOPLE_DIR"
+          for MODEL in casual-man casual-woman business-man business-woman construction-worker soldier doctor runner-woman; do
+            curl --fail --location --retry 3 "https://models.vinish.dev/people/$MODEL.glb" -o "$PEOPLE_DIR/$MODEL.glb"
+            test "$(stat -c%s "$PEOPLE_DIR/$MODEL.glb")" -gt 650000
+          done
 
           # Realistic CC0 downtown landmarks: textured Japanese-style office,
           # rounded retail tower and mixed-use podium high-rise.
@@ -164,7 +183,7 @@ jobs:
           # then the city placement code scales it to an 8.5-10.5m building height.
           python .github/scripts/normalize_grounded_glb.py "$CITY_DIR/residential_house.glb" 0.5
           # Reduce realistic vehicle meshes for the target Mali-G52 mobile GPU while retaining authored wheel nodes.
-          for MODEL in sedan suv; do
+          for MODEL in sedan suv sport-sedan boxy-off-roader rear-engine-sports-coupe hot-hatchback; do
             # Do not quantize vehicle vertex attributes: gltf-transform emits KHR_mesh_quantization,
           # which this pinned Godot importer does not support. Texture WebP compression remains enabled.
           npx gltf-transform optimize "$VEHICLE_DIR/$MODEL.glb" "$VEHICLE_DIR/$MODEL.optimized.glb" --simplify-ratio 0.18 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress false
@@ -188,6 +207,11 @@ jobs:
             else
               python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/ruins/$MODEL.glb"
             fi
+          done
+          for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
+            npx gltf-transform optimize "$CITY_DIR/houses/$MODEL.glb" "$CITY_DIR/houses/$MODEL.optimized.glb" --simplify-ratio 0.72 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress false
+            mv "$CITY_DIR/houses/$MODEL.optimized.glb" "$CITY_DIR/houses/$MODEL.glb"
+            python .github/scripts/normalize_grounded_glb.py "$CITY_DIR/houses/$MODEL.glb"
           done
           for MODEL in apartment_block korean_apartment_tower mixed_tenant_block; do
             npx gltf-transform optimize "godot/godot/assets/waterfront/$MODEL.glb" "godot/godot/assets/waterfront/$MODEL.optimized.glb" --texture-size 1024 --texture-compress webp --compress quantize
