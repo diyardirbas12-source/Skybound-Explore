@@ -339,7 +339,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          test -s "$PROJECT_DIR/assets/people/casual-man.glb" || true
+          test -s "$PROJECT_DIR/assets/people/casual-man.glb"
           grep -q 'res://assets/people/casual-man.glb' "$PROJECT_DIR/scenes/main.tscn"
           grep -q '_refine_imported_building_materials(instance)' "$PROJECT_DIR/scripts/city_generator.gd"
           grep -q 'env.ambient_light_energy = 0.66' "$PROJECT_DIR/scripts/city_generator.gd"
