@@ -209,6 +209,7 @@ func _spawn_pedestrian(index: int) -> void:
             _customize_pedestrian(character_instance, index)
             var npc_anim := CharacterAssembler.find_animation_player(character_instance)
             if npc_anim != null:
+                npc_anim.speed_scale = rng.randf_range(0.90, 1.12)
                 npc_animations[person.get_instance_id()] = npc_anim
     add_child(person)
     pedestrians.append(person)
