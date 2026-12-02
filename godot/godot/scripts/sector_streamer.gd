@@ -1,7 +1,7 @@
 extends Node3D
 ## Spatial activation streamer for prebuilt city props and building collision.
-## Geometry is generated deterministically once; distant sectors are hidden and
-## their physics proxies disabled, then reactivated as the player approaches.
+## Distant sectors are hidden and their physics proxies disabled, then reactivated
+## as the player approaches. Geometry remains cached in memory for fast reloads.
 
 @export_range(48.0, 160.0, 8.0) var sector_size: float = 96.0
 @export_range(100.0, 280.0, 10.0) var load_radius: float = 190.0
@@ -20,9 +20,6 @@ func configure(city_root: Node3D, player_node: Node3D) -> void:
     city = city_root
     player = player_node
     _index_city_props()
-
-func _ready() -> void:
-    set_process(true)
 
 func _process(delta: float) -> void:
     if not is_instance_valid(city) or not is_instance_valid(player):
@@ -48,10 +45,11 @@ func _index_city_props() -> void:
         sector_nodes[key].append(node)
         node_original_visibility[node.get_instance_id()] = node.visible
         _cache_collision_state(node)
+        _set_sector_node_active(node, false)
 
 func _is_streamable_node(node: Node3D) -> bool:
     var node_name := node.name
-    return node_name == "DetailedProceduralBuilding"         or node_name.begins_with("Imported")         or node_name.begins_with("NaturalBroadleafTree")         or node_name.begins_with("Park")         or node_name.begins_with("Plaza")         or node_name.begins_with("BusShelter")         or node_name.begins_with("Industrial")         or node_name.begins_with("PolyHavenStreetLamp")
+    return node_name == "DetailedProceduralBuilding" or node_name.begins_with("Imported") or node_name.begins_with("NaturalBroadleafTree") or node_name.begins_with("Park") or node_name.begins_with("Plaza") or node_name.begins_with("BusShelter") or node_name.begins_with("Industrial") or node_name.begins_with("PolyHavenStreetLamp")
 
 func _sector_key(position: Vector3) -> Vector2i:
     return Vector2i(floori(position.x / sector_size), floori(position.z / sector_size))
@@ -68,10 +66,7 @@ func _cache_collision_state(root: Node) -> void:
             body_collision_state[polygon.get_instance_id()] = {"disabled": polygon.disabled}
         elif node is CollisionObject3D:
             var body := node as CollisionObject3D
-            body_collision_state[body.get_instance_id()] = {
-                "layer": body.collision_layer,
-                "mask": body.collision_mask
-            }
+            body_collision_state[body.get_instance_id()] = {"layer": body.collision_layer, "mask": body.collision_mask}
         for child in node.get_children():
             stack.append(child)
 
@@ -87,14 +82,13 @@ func _update_active_sectors() -> void:
                 new_active[key] = true
 
     for key in sector_nodes.keys():
-        var nodes: Array = sector_nodes[key]
-        var should_be_active := new_active.has(key)
+        var should_be_active: bool = new_active.has(key)
         if not should_be_active and active_sectors.has(key):
             var center := Vector3((float(key.x) + 0.5) * sector_size, 0.0, (float(key.y) + 0.5) * sector_size)
             should_be_active = Vector2(center.x - player.global_position.x, center.z - player.global_position.z).length() < unload_radius
         if active_sectors.has(key) == should_be_active:
             continue
-        for node in nodes:
+        for node in sector_nodes[key]:
             if is_instance_valid(node):
                 _set_sector_node_active(node, should_be_active)
         if should_be_active:
