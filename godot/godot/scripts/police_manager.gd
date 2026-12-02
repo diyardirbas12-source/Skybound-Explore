@@ -163,7 +163,7 @@ func _spawn_police_unit(index: int) -> void:
     _add_siren_bar(unit)
     var player_angle := atan2(player.global_position.z, player.global_position.x)
     var spawn_angle := player_angle + angle
-    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0]
+    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
     var player_radius := Vector2(player.global_position.x, player.global_position.z).length()
     var road_radius: float = road_radii[0]
     var best_error := INF
@@ -172,7 +172,7 @@ func _spawn_police_unit(index: int) -> void:
         if error < best_error:
             best_error = error
             road_radius = float(candidate_radius)
-    var lane_offset := -1.7 if index % 2 == 0 else 1.7
+    var lane_offset := -1.5 if index % 2 == 0 else 1.5
     var spawn_radius_on_lane := road_radius + lane_offset
     unit.global_position = Vector3(cos(spawn_angle) * spawn_radius_on_lane, 0.0, sin(spawn_angle) * spawn_radius_on_lane)
     unit.look_at(Vector3(player.global_position.x, unit.global_position.y, player.global_position.z), Vector3.UP)
