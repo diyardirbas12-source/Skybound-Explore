@@ -1184,25 +1184,37 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
 func _build_realistic_building_fallback(pos: Vector3, district: int, angle: float) -> void:
     # Procedural box architecture is now the last-resort path only. Retry
     # several authored, textured GLB buildings before allowing a primitive shell.
-    var authored_candidates: Array[String] = [
-        "houses/family-house",
-        "houses/modern-house",
-        "houses/stone-cottage",
-        "houses/bungalow",
-        "houses/townhouses",
-        "houses/mediterranean-villa",
-        "residential_house",
-        "office_building",
-        "mixed_use_building",
-        "waterfront/apartment_block",
-        "waterfront/mixed_tenant_block",
-        "tokyo_grid_tower",
-        "tokyo_rounded_corner"
-    ]
+    # Keep the skyline coherent by district: the inner rings use commercial
+    # architecture while outer neighbourhoods use detached houses and low-rise
+    # residential buildings. This avoids random villas appearing between towers.
+    var authored_candidates: Array[String]
+    if district <= 1:
+        authored_candidates = [
+            "office_building",
+            "mixed_use_building",
+            "tokyo_grid_tower",
+            "tokyo_rounded_corner",
+            "waterfront/mixed_tenant_block",
+            "waterfront/apartment_block"
+        ]
+    else:
+        authored_candidates = [
+            "houses/family-house",
+            "houses/modern-house",
+            "houses/stone-cottage",
+            "houses/bungalow",
+            "houses/townhouses",
+            "houses/mediterranean-villa",
+            "residential_house",
+            "waterfront/apartment_block"
+        ]
     var start_index := rng.randi_range(0, authored_candidates.size() - 1)
     for offset in range(authored_candidates.size()):
         var candidate: String = authored_candidates[posmod(start_index + offset, authored_candidates.size())]
-        var target_height := rng.randf_range(8.5, 13.0) if candidate.begins_with("houses/") or candidate == "residential_house" else rng.randf_range(13.0, 27.0)
+        var is_house := candidate.begins_with("houses/") or candidate == "residential_house"
+        var target_height := rng.randf_range(7.5, 12.5) if is_house else rng.randf_range(15.0, 30.0)
+        if candidate == "waterfront/apartment_block" or candidate == "waterfront/mixed_tenant_block":
+            target_height = rng.randf_range(16.0, 24.0) if district > 1 else rng.randf_range(22.0, 34.0)
         if _build_imported_city_building(pos, angle, candidate, target_height):
             return
     # Preserve a playable fallback if an asset is genuinely missing at runtime.
@@ -1971,8 +1983,8 @@ func _build_lighting() -> void:
     sky_material = ProceduralSkyMaterial.new()
     # Natural daylight gradient with a soft cloud layer; avoid the flat,
     # uniform cyan sky that made the city read like a blockout scene.
-    sky_material.sky_top_color = Color(0.12, 0.29, 0.52)
-    sky_material.sky_horizon_color = Color(0.66, 0.73, 0.79)
+    sky_material.sky_top_color = Color(0.075, 0.23, 0.46)
+    sky_material.sky_horizon_color = Color(0.50, 0.68, 0.84)
     sky_material.sky_curve = 0.24
     sky_material.sky_cover = _create_cloud_cover_texture()
     sky_material.sky_cover_modulate = Color(0.94, 0.97, 1.0, 0.28)
@@ -2073,8 +2085,8 @@ func _update_day_night() -> void:
     env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
     env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.34, 0.51, 0.70), daylight)
     if sky_material != null:
-        sky_material.sky_top_color = Color(0.012, 0.022, 0.055).lerp(Color(0.075, 0.245, 0.53), daylight)
-        sky_material.sky_horizon_color = Color(0.035, 0.045, 0.085).lerp(Color(0.49, 0.64, 0.81), daylight)
+        sky_material.sky_top_color = Color(0.012, 0.022, 0.055).lerp(Color(0.075, 0.23, 0.49), daylight)
+        sky_material.sky_horizon_color = Color(0.035, 0.045, 0.085).lerp(Color(0.52, 0.69, 0.86), daylight)
         sky_material.ground_bottom_color = Color(0.015, 0.018, 0.03).lerp(Color(0.20, 0.22, 0.21), daylight)
         sky_material.ground_horizon_color = Color(0.07, 0.08, 0.12).lerp(Color(0.58, 0.60, 0.57), daylight)
         if warm_factor > 0.0:
