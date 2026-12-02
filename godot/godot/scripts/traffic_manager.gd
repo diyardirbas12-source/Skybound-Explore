@@ -96,19 +96,23 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
     _build_fallback_vehicle(car, index)
 
 func _get_visual_bounds(root: Node3D) -> AABB:
+    # Return bounds in the imported root's local space. Using world-space bounds
+    # here adds the traffic car's city position a second time when centering the
+    # GLB, which displaced vehicles farther from the origin.
     var result := AABB()
     var found := false
-    for node in root.find_children("*", "MeshInstance3D", true, false):
+    var inverse_root := root.global_transform.affine_inverse()
+    var mesh_nodes := root.find_children("*", "MeshInstance3D", true, false)
+    if root is MeshInstance3D:
+        mesh_nodes.push_front(root)
+    for node in mesh_nodes:
         var mesh_node := node as MeshInstance3D
         if mesh_node == null or mesh_node.mesh == null:
             continue
-        var local := mesh_node.mesh.get_aabb()
-        var transformed := mesh_node.global_transform * local
-        if not found:
-            result = transformed
-            found = true
-        else:
-            result = result.merge(transformed)
+        var relative_transform := inverse_root * mesh_node.global_transform
+        var transformed: AABB = mesh_node.mesh.get_aabb() * relative_transform
+        result = transformed if not found else result.merge(transformed)
+        found = true
     return result
 
 func _apply_vehicle_material_quality(root: Node) -> void:
