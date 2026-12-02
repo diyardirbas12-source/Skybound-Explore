@@ -92,16 +92,16 @@ func _assign_packed_owners(root: Node, current: Node) -> void:
 
 func _is_streamable_node(node: Node3D) -> bool:
     var node_name := node.name
+    # Keep the hero imported landmarks, waterfront skyline and authored tree
+    # groups resident: gameplay tests and long-range skyline views reference
+    # these roots directly. Stream the dense procedural blocks and street props.
     return node_name == "DetailedProceduralBuilding" \
-        or node_name.begins_with("Imported") \
-        or node_name.begins_with("NaturalBroadleafTree") \
         or node_name.begins_with("Park") \
         or node_name.begins_with("Plaza") \
         or node_name.begins_with("BusShelter") \
         or node_name.begins_with("Industrial") \
         or node_name.begins_with("PolyHavenStreetLamp") \
-        or node_name.begins_with("ModularLamp") \
-        or node_name.begins_with("Waterfront")
+        or node_name.begins_with("ModularLamp")
 
 func _sector_key(position: Vector3) -> Vector2i:
     return Vector2i(floori(position.x / sector_size), floori(position.z / sector_size))
