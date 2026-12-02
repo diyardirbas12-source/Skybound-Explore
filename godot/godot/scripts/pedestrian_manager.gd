@@ -1,6 +1,6 @@
 extends Node3D
 ## Lightweight pedestrian crowd with proximity reactions and simple separation.
-## Visuals remain placeholders until licensed rigged GLBs are integrated.
+## Distinct licensed rigged human GLBs provide textured pedestrian visuals and baked locomotion clips.
 
 @export_range(4, 24, 1) var pedestrian_count: int = 12
 @export var walk_speed_min: float = 1.0
