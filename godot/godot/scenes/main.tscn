@@ -9,6 +9,7 @@
 [ext_resource type="Script" path="res://scripts/adaptive_quality.gd" id="7_quality"]
 [ext_resource type="Script" path="res://scripts/building_interior.gd" id="8_interior"]
 [ext_resource type="Script" path="res://scripts/traffic_manager.gd" id="9_traffic"]
+[ext_resource type="Script" path="res://scripts/police_manager.gd" id="11_police"]
 [ext_resource type="PackedScene" path="res://assets/character/human_base_anim.glb" id="10_character"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
@@ -62,6 +63,9 @@ script = ExtResource("4_save")
 
 [node name="TrafficManager" type="Node3D" parent="."]
 script = ExtResource("9_traffic")
+
+[node name="PoliceManager" type="Node3D" parent="."]
+script = ExtResource("11_police")
 
 [node name="AdaptiveQuality" type="Node" parent="."]
 script = ExtResource("7_quality")
