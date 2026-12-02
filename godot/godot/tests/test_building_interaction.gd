@@ -430,6 +430,19 @@ func _run_tests() -> void:
         _fail("City environment updates are not throttled for mobile performance.")
         return
 
+    var sector_streamer := city_node.get_node_or_null("SectorStreamer")
+    if sector_streamer == null or not sector_streamer.has_method("get_active_sector_count") or int(sector_streamer.call("get_indexed_sector_count")) < 1 or int(sector_streamer.call("get_active_sector_count")) < 1:
+        _fail("City sector streaming did not index and activate nearby sectors.")
+        return
+    var weather_controller := city_node.get_node_or_null("WeatherController")
+    if weather_controller == null or not weather_controller.has_method("get_weather_name"):
+        _fail("Dynamic weather controller is missing.")
+        return
+    var mission_manager := world.get_node_or_null("MissionManager")
+    if mission_manager == null or not mission_manager.has_method("get_current_objective") or str(mission_manager.call("get_current_objective")).is_empty():
+        _fail("Mission manager did not initialize a current objective.")
+        return
+
     var quality := world.get_node("AdaptiveQuality")
     quality.set("quality_tier", 0)
     quality.call("_apply_quality")
@@ -451,6 +464,9 @@ func _run_tests() -> void:
     if vehicle.vehicle_wheels.size() != 4 or vehicle.front_wheels.size() != 2:
         _fail("Player vehicle wheel setup is incomplete.")
         return
+    if float(vehicle.get("lateral_grip")) <= 0.0 or float(vehicle.get("suspension_stiffness")) <= 0.0:
+        _fail("Vehicle tyre grip or suspension tuning is missing.")
+        return
     if vehicle.get_node_or_null("FrontGrille") == null or vehicle.get_node_or_null("Headlamp") == null:
         _fail("Player vehicle exterior details are incomplete.")
         return
@@ -463,7 +479,10 @@ func _run_tests() -> void:
         _fail("Player could not exit the driveable vehicle cleanly.")
         return
 
-    for index in range(3):
+    if city_node.get_node_or_null("Clinic_Enterable") == null or city_node.get_node_or_null("AutoWorkshop_Enterable") == null:
+        _fail("Clinic or auto workshop exterior landmark is missing.")
+        return
+    for index in range(5):
         var door: Vector3 = manager.get_door_position(index)
         var original_position := door + Vector3(0.0, 1.05, -1.0)
         player.global_position = original_position
@@ -571,8 +590,8 @@ func _run_tests() -> void:
     if police_unit.get_node_or_null("PoliceVehicleGLB") == null:
         _fail("Police response unit did not instantiate the imported police vehicle GLB.")
         return
-    if not police_manager.has_method("_get_road_route_direction"):
-        _fail("Police pursuit is missing its ring-road/radial-avenue route planner.")
+    if not police_manager.has_method("_get_road_route_direction") or not police_manager.has_method("_get_obstacle_aware_direction"):
+        _fail("Police pursuit is missing its road route planner or obstacle-aware steering.")
         return
     var police_route_direction: Vector3 = police_manager.call("_get_road_route_direction", police_unit)
     if police_route_direction.length_squared() < 0.5 or absf(police_route_direction.y) > 0.001:
