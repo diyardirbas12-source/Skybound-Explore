@@ -489,8 +489,17 @@ func _build_district_blocks() -> void:
             elif ring_index == 0 and i == 7:
                 if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
                     _build_building(block_position, ring_index, angle)
+            elif ring_index == 1 and i % 12 == 5:
+                # Use authored residential GLBs inside the walkable city too;
+                # previously these assets appeared only at the distant waterfront.
+                var residential_asset := "waterfront/apartment_block" if i % 24 == 5 else "waterfront/mixed_tenant_block"
+                if not _build_imported_city_building(block_position, angle, residential_asset, 14.0):
+                    _build_building(block_position, ring_index, angle)
             elif ring_index == 1 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "office_building", 15.0):
+                    _build_building(block_position, ring_index, angle)
+            elif ring_index == 2 and i % 18 == 4:
+                if not _build_imported_city_building(block_position, angle, "waterfront/korean_apartment_tower", 18.0):
                     _build_building(block_position, ring_index, angle)
             elif ring_index == 2 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "mixed_use_building", 12.0):
@@ -944,7 +953,7 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
 
 
 func _build_imported_city_building(pos: Vector3, angle: float, asset_name: String, target_height: float) -> bool:
-    var asset_path := "res://assets/city_buildings/%s.glb" % asset_name
+    var asset_path := "res://assets/%s.glb" % asset_name if asset_name.begins_with("waterfront/") else "res://assets/city_buildings/%s.glb" % asset_name
     var packed := load(asset_path) as PackedScene
     if packed == null:
         push_warning("Textured city building unavailable: " + asset_path)
@@ -1040,7 +1049,62 @@ func _build_building(pos: Vector3, district: int, angle: float) -> void:
     _add_facade_windows(building, width, height, depth)
     _add_facade_architecture(building, width, height, depth, district)
     _add_roof_details(building, width, height, depth)
+    if district >= 2:
+        _add_residential_roof_and_entry(building, width, height, depth, facade)
     _apply_building_visibility_lod(building)
+
+
+func _add_residential_roof_and_entry(parent: Node3D, width: float, height: float, depth: float, facade: StandardMaterial3D) -> void:
+    # Low-rise blocks receive a pitched roof, visible eaves, a defined entrance
+    # and ground-floor shop/home glazing instead of ending as flat rectangular boxes.
+    var roof_material := StandardMaterial3D.new()
+    roof_material.albedo_color = Color(0.24, 0.19, 0.16) if rng.randf() < 0.55 else Color(0.34, 0.29, 0.23)
+    roof_material.roughness = 0.94
+    var eaves_material := StandardMaterial3D.new()
+    eaves_material.albedo_color = facade.albedo_color.darkened(0.18)
+    eaves_material.roughness = 0.9
+
+    var roof_half_width := width * 0.29
+    var roof_rise := clampf(width * 0.16, 1.0, 1.8)
+    for side in [-1.0, 1.0]:
+        var roof := MeshInstance3D.new()
+        roof.name = "PitchedRoof_%s" % str(side)
+        var roof_mesh := BoxMesh.new()
+        roof_mesh.size = Vector3(width * 0.62, 0.20, depth + 0.55)
+        roof.mesh = roof_mesh
+        roof.position = Vector3(side * roof_half_width, height * 0.5 + roof_rise * 0.5, 0.0)
+        roof.rotation.z = -side * atan2(roof_rise, roof_half_width * 2.0)
+        roof.material_override = roof_material
+        parent.add_child(roof)
+
+    var fascia := MeshInstance3D.new()
+    var fascia_mesh := BoxMesh.new()
+    fascia_mesh.size = Vector3(width + 0.28, 0.22, 0.18)
+    fascia.mesh = fascia_mesh
+    fascia.position = Vector3(0.0, height * 0.5 + 0.10, depth * 0.5 + 0.04)
+    fascia.material_override = eaves_material
+    parent.add_child(fascia)
+
+    var entrance_mat := StandardMaterial3D.new()
+    entrance_mat.albedo_color = Color(0.19, 0.13, 0.095)
+    entrance_mat.roughness = 0.76
+    var entrance := MeshInstance3D.new()
+    entrance.name = "ResidentialEntranceDoor"
+    var entrance_mesh := BoxMesh.new()
+    entrance_mesh.size = Vector3(1.05, 2.25, 0.10)
+    entrance.mesh = entrance_mesh
+    entrance.position = Vector3(width * 0.22, -height * 0.5 + 1.15, depth * 0.5 + 0.09)
+    entrance.material_override = entrance_mat
+    parent.add_child(entrance)
+
+    var porch := MeshInstance3D.new()
+    porch.name = "ResidentialPorchCanopy"
+    var porch_mesh := BoxMesh.new()
+    porch_mesh.size = Vector3(2.0, 0.12, 0.95)
+    porch.mesh = porch_mesh
+    porch.position = Vector3(width * 0.22, -height * 0.5 + 2.35, depth * 0.5 + 0.48)
+    porch.material_override = eaves_material
+    parent.add_child(porch)
 
 
 func _add_facade_architecture(parent: Node3D, width: float, height: float, depth: float, district: int) -> void:
