@@ -485,25 +485,25 @@ func _build_district_blocks() -> void:
                 continue
             if ring_index == 0 and i == 2:
                 if not _build_imported_office_building(block_position, angle, 24.0):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             elif ring_index == 0 and i == 7:
                 if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             elif ring_index == 1 and i % 6 == 2:
                 # Use authored residential GLBs inside the walkable city too;
                 # previously these assets appeared only at the distant waterfront.
                 var residential_asset := "waterfront/apartment_block" if i % 12 == 2 else "houses/townhouses"
                 if not _build_imported_city_building(block_position, angle, residential_asset, 14.0):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             elif ring_index == 1 and i % 9 == 5:
                 if not _build_imported_city_building(block_position, angle, "office_building", 15.0):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             elif ring_index == 2 and i % 18 == 4:
                 if not _build_imported_city_building(block_position, angle, "waterfront/korean_apartment_tower", 18.0):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             elif ring_index == 2 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "mixed_use_building", 12.0):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
             elif rng.randf() < 0.82:
@@ -529,9 +529,9 @@ func _build_district_blocks() -> void:
                     if asset.begins_with("houses/") or asset == "residential_house":
                         target_height = rng.randf_range(8.5, 12.5)
                 if not _build_imported_city_building(block_position, angle, asset, target_height):
-                    _build_building(block_position, ring_index, angle)
+                    _build_realistic_building_fallback(block_position, ring_index, angle)
             else:
-                _build_building(block_position, ring_index, angle)
+                _build_realistic_building_fallback(block_position, ring_index, angle)
     _build_ruined_district()
     _build_waterfront_district()
     _build_outer_districts()
@@ -581,7 +581,7 @@ func _build_outer_districts() -> void:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
                 # The procedural fallback remains deliberately lightweight.
-                _build_building(position, 1 if ring_index == 0 else 2, angle)
+                _build_realistic_building_fallback(position, 1 if ring_index == 0 else 2, angle)
 
 
 func _build_residential_street() -> void:
@@ -1144,6 +1144,34 @@ func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
             return true
     return false
+
+func _build_realistic_building_fallback(pos: Vector3, district: int, angle: float) -> void:
+    # Procedural box architecture is now the last-resort path only. Retry
+    # several authored, textured GLB buildings before allowing a primitive shell.
+    var authored_candidates: Array[String] = [
+        "houses/family-house",
+        "houses/modern-house",
+        "houses/stone-cottage",
+        "houses/bungalow",
+        "houses/townhouses",
+        "houses/mediterranean-villa",
+        "residential_house",
+        "office_building",
+        "mixed_use_building",
+        "waterfront/apartment_block",
+        "waterfront/mixed_tenant_block",
+        "tokyo_grid_tower",
+        "tokyo_rounded_corner"
+    ]
+    var start_index := rng.randi_range(0, authored_candidates.size() - 1)
+    for offset in range(authored_candidates.size()):
+        var candidate: String = authored_candidates[posmod(start_index + offset, authored_candidates.size())]
+        var target_height := rng.randf_range(8.5, 13.0) if candidate.begins_with("houses/") or candidate == "residential_house" else rng.randf_range(13.0, 27.0)
+        if _build_imported_city_building(pos, angle, candidate, target_height):
+            return
+    # Preserve a playable fallback if an asset is genuinely missing at runtime.
+    _build_building(pos, district, angle)
+
 
 func _build_building(pos: Vector3, district: int, angle: float) -> void:
     var height := rng.randf_range(15.0, 29.0) if district == 0 else (rng.randf_range(8.0, 18.0) if district == 1 else rng.randf_range(5.0, 11.0))
