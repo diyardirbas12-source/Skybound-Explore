@@ -814,13 +814,36 @@ func _build_waterfront_district() -> void:
     water.name = "WaterfrontSea"
     var water_mesh := PlaneMesh.new()
     water_mesh.size = Vector2(180.0, city_radius * 2.6)
+    water_mesh.subdivide_width = 40
+    water_mesh.subdivide_depth = 96
     water.mesh = water_mesh
-    var water_material := StandardMaterial3D.new()
-    water_material.albedo_color = Color(0.055, 0.24, 0.31, 1.0)
-    water_material.metallic = 0.16
-    water_material.roughness = 0.19
-    water_material.uv1_scale = Vector3(0.16, 0.16, 0.16)
+    var water_shader := Shader.new()
+    water_shader.code = """
+shader_type spatial;
+render_mode cull_disabled;
+uniform vec3 deep_color : source_color = vec3(0.025, 0.115, 0.16);
+uniform vec3 reflected_sky_color : source_color = vec3(0.34, 0.48, 0.55);
+uniform float wave_amplitude = 0.075;
+void vertex() {
+    float wave_a = sin(VERTEX.x * 0.045 + TIME * 0.72);
+    float wave_b = sin(VERTEX.z * 0.022 - TIME * 0.46);
+    float wave_c = sin((VERTEX.x + VERTEX.z) * 0.018 + TIME * 0.31);
+    VERTEX.y += (wave_a * 0.45 + wave_b * 0.40 + wave_c * 0.15) * wave_amplitude;
+}
+void fragment() {
+    float facing = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+    float fresnel = pow(1.0 - facing, 3.0);
+    ALBEDO = mix(deep_color, reflected_sky_color, fresnel * 0.42);
+    METALLIC = 0.18;
+    ROUGHNESS = mix(0.24, 0.075, fresnel);
+    SPECULAR = 0.72;
+}
+"""
+    var water_material := ShaderMaterial.new()
+    water_material.shader = water_shader
     water.material_override = water_material
+    water.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    water.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
     water.position = Vector3(351.0, -0.085, 0.0)
     add_child(water)
 
