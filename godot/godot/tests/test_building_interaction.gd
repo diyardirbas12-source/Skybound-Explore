@@ -516,6 +516,14 @@ func _run_tests() -> void:
     if first_traffic_car == null or first_traffic_car.get_node_or_null("TrafficVehicleGLB") == null:
         _fail("Traffic vehicle is not using the imported GLB model.")
         return
+    var quality_manager := world.get_node_or_null("AdaptiveQuality")
+    if quality_manager == null or not quality_manager.has_method("get_average_fps") or not quality_manager.has_method("get_quality_tier"):
+        _fail("Adaptive quality governor is missing its smoothed performance telemetry API.")
+        return
+    if float(quality_manager.get("sample_interval")) < 1.0:
+        _fail("Adaptive quality sampling interval is too aggressive for mobile stability.")
+        return
+
     var police_manager := world.get_node_or_null("PoliceManager")
     if police_manager == null or not police_manager.has_method("raise_wanted_level"):
         _fail("Police pursuit manager is missing its wanted-level API.")
