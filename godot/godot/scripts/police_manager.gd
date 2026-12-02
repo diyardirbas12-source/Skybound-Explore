@@ -116,7 +116,7 @@ func _spawn_police_unit(index: int) -> void:
     # Enter the scene tree before querying imported mesh world bounds.
     add_child(unit)
 
-    var path := "res://assets/vehicles/police.glb"
+    var path := "res://assets/vehicles/suv.glb"
     var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
     if packed != null:
         var model := packed.instantiate() as Node3D
@@ -130,8 +130,23 @@ func _spawn_police_unit(index: int) -> void:
                 model.position = Vector3(-bounds.get_center().x * fit, 0.02 - bounds.position.y * fit, -bounds.get_center().z * fit)
             for mesh_node in model.find_children("*", "MeshInstance3D", true, false):
                 var mesh_instance := mesh_node as MeshInstance3D
-                if mesh_instance != null:
-                    mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+                if mesh_instance == null:
+                    continue
+                mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+                # Convert the detailed civilian SUV shell into an unbranded
+                # dark-navy patrol vehicle while preserving glass, chrome,
+                # interior upholstery and all authored PBR maps.
+                for surface_index in range(mesh_instance.mesh.get_surface_count() if mesh_instance.mesh != null else 0):
+                    var source_material := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+                    if source_material == null:
+                        continue
+                    var material_name := source_material.resource_name.to_lower()
+                    if material_name.contains("paint") or material_name.contains("body"):
+                        var patrol_paint := source_material.duplicate(true) as StandardMaterial3D
+                        if patrol_paint != null:
+                            patrol_paint.albedo_color = Color(0.035, 0.075, 0.14)
+                            patrol_paint.roughness = 0.34
+                            mesh_instance.set_surface_override_material(surface_index, patrol_paint)
     if unit.get_node_or_null("PoliceVehicleGLB") == null:
         push_warning("PoliceManager: police GLB missing; using fallback vehicle.")
         var fallback := MeshInstance3D.new()
