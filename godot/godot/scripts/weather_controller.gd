@@ -15,10 +15,10 @@ var update_timer: float = 0.0
 var weather_index: int = 0
 var weather_blend: float = 0.0
 var weather_targets: Array[Dictionary] = [
-    {"name": "Clear", "fog": 0.00045, "wetness": 0.98, "tint": Color(0.62, 0.70, 0.75)},
-    {"name": "Overcast", "fog": 0.0025, "wetness": 0.80, "tint": Color(0.52, 0.60, 0.67)},
-    {"name": "Rain", "fog": 0.0065, "wetness": 0.62, "tint": Color(0.39, 0.49, 0.58)},
-    {"name": "Mist", "fog": 0.018, "wetness": 0.92, "tint": Color(0.65, 0.70, 0.72)}
+    {"name": "Clear", "fog": 0.00045, "wetness": 0.98, "metallic": 0.0, "tint": Color(0.62, 0.70, 0.75)},
+    {"name": "Overcast", "fog": 0.0025, "wetness": 0.80, "metallic": 0.025, "tint": Color(0.52, 0.60, 0.67)},
+    {"name": "Rain", "fog": 0.0065, "wetness": 0.62, "metallic": 0.10, "tint": Color(0.39, 0.49, 0.58)},
+    {"name": "Mist", "fog": 0.018, "wetness": 0.92, "metallic": 0.015, "tint": Color(0.65, 0.70, 0.72)}
 ]
 
 func _ready() -> void:
@@ -81,6 +81,7 @@ func _process(delta: float) -> void:
     environment.fog_light_color = environment.fog_light_color.lerp(target["tint"], weather_blend * 0.14)
     if road_material != null:
         road_material.roughness = lerpf(road_material.roughness, float(target["wetness"]), weather_blend * 0.14)
+        road_material.metallic = lerpf(road_material.metallic, float(target["metallic"]), weather_blend * 0.14)
     if rain_particles != null:
         rain_particles.emitting = weather_index == 2
 
