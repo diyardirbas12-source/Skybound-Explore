@@ -46,6 +46,7 @@ jobs:
           # These replace the low-poly Kenney cars; the workflow credits the author.
           curl --fail --location --retry 3 "https://models.vinish.dev/realistic-cars/executive-sedan.glb" -o "$VEHICLE_DIR/sedan.glb"
           curl --fail --location --retry 3 "https://models.vinish.dev/realistic-cars/luxury-suv.glb" -o "$VEHICLE_DIR/suv.glb"
+          VEHICLE_BASE="https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models"
           curl --fail --location --retry 3 "$VEHICLE_BASE/police/police.glb" -o "$VEHICLE_DIR/police.glb"
           test "$(stat -c%s "$VEHICLE_DIR/sedan.glb")" -gt 2000000
           test "$(stat -c%s "$VEHICLE_DIR/suv.glb")" -gt 2000000
