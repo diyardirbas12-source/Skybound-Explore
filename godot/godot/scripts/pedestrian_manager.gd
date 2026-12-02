@@ -200,9 +200,19 @@ func _spawn_pedestrian(index: int) -> void:
             character_instance.name = "RiggedPedestrian"
             character_instance.scale = Vector3.ONE * 0.9
             person.add_child(character_instance)
+            var hair_variants: Array[String] = [
+                "hair_short02", "hair_short04", "hair_afro01",
+                "hair_bob01", "hair_long01"
+            ]
+            var top_variants: Array[String] = [
+                "clothing_tshirt", "clothing_hoodie",
+                "clothing_jacket", "clothing_shirt", "clothing_trenchcoat"
+            ]
+            var selected_hair := hair_variants[index % hair_variants.size()]
+            var selected_top := top_variants[(index * 3) % top_variants.size()]
             CharacterAssembler.attach_skinned_parts(character_instance, PackedStringArray([
-                "res://assets/character/hair_short02.glb",
-                "res://assets/character/clothing_tshirt.glb",
+                "res://assets/character/%s.glb" % selected_hair,
+                "res://assets/character/%s.glb" % selected_top,
                 "res://assets/character/clothing_jeans.glb",
                 "res://assets/character/clothing_shoes.glb"
             ]))
