@@ -140,6 +140,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Each GitHub Actions step runs in a fresh shell: re-declare asset
+          # directories here rather than relying on variables from download step.
+          CITY_DIR="godot/godot/assets/city_buildings"
+          VEHICLE_DIR="godot/godot/assets/vehicles"
           python -m pip install --user --quiet trimesh numpy
           npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions @gltf-transform/cli meshoptimizer
           python .github/scripts/generate_urban_assets.py
