@@ -60,95 +60,84 @@ func _spawn_traffic_vehicle(index: int) -> void:
     traffic_vehicles.append(car)
 
 func _build_car_visual(car: CharacterBody3D, index: int) -> void:
-    var paint := StandardMaterial3D.new()
-    var palette := [
-        Color(0.58, 0.12, 0.10), Color(0.12, 0.25, 0.48),
-        Color(0.68, 0.66, 0.58), Color(0.12, 0.34, 0.27),
-        Color(0.68, 0.42, 0.12), Color(0.18, 0.19, 0.22)
+    # Use authored CC0 GLB vehicles for traffic. Keep physics/collision separate
+    # so a visual asset can never destabilize the driving simulation.
+    var model_paths := [
+        "res://assets/vehicles/sedan.glb",
+        "res://assets/vehicles/suv.glb",
+        "res://assets/vehicles/police.glb"
     ]
+    var model_path: String = model_paths[index % model_paths.size()]
+    var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
+    if packed != null:
+        var visual := packed.instantiate() as Node3D
+        if visual != null:
+            visual.name = "TrafficVehicleGLB"
+            var bounds := _get_visual_bounds(visual)
+            if bounds.size.x > 0.01 and bounds.size.y > 0.01 and bounds.size.z > 0.01:
+                # Fit the imported model to the established 4.1 m traffic footprint.
+                var fit := minf(2.0 / bounds.size.x, minf(1.48 / bounds.size.y, 4.1 / bounds.size.z))
+                visual.scale = Vector3.ONE * fit
+                visual.position = Vector3(
+                    -bounds.get_center().x * fit,
+                    0.02 - bounds.position.y * fit,
+                    -bounds.get_center().z * fit
+                )
+            car.add_child(visual)
+            _apply_vehicle_material_quality(visual)
+            return
+    # A missing asset is a build error, but retain a safe visible fallback for
+    # editor sessions where the CI-downloaded GLB pack has not been imported.
+    push_warning("TrafficManager: missing GLB vehicle asset: " + model_path)
+    _build_fallback_vehicle(car, index)
+
+func _get_visual_bounds(root: Node3D) -> AABB:
+    var result := AABB()
+    var found := false
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_node := node as MeshInstance3D
+        if mesh_node == null or mesh_node.mesh == null:
+            continue
+        var local := mesh_node.mesh.get_aabb()
+        var transformed := mesh_node.global_transform * local
+        if not found:
+            result = transformed
+            found = true
+        else:
+            result = result.merge(transformed)
+    return result
+
+func _apply_vehicle_material_quality(root: Node) -> void:
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_node := node as MeshInstance3D
+        if mesh_node == null:
+            continue
+        mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+
+func _build_fallback_vehicle(car: CharacterBody3D, index: int) -> void:
+    var paint := StandardMaterial3D.new()
+    var palette := [Color(0.58, 0.12, 0.10), Color(0.12, 0.25, 0.48), Color(0.68, 0.66, 0.58)]
     paint.albedo_color = palette[index % palette.size()]
-    paint.metallic = 0.38
-    paint.roughness = 0.34
-
-    var glass := StandardMaterial3D.new()
-    glass.albedo_color = Color(0.10, 0.18, 0.22)
-    glass.metallic = 0.24
-    glass.roughness = 0.18
-
-    var chassis := MeshInstance3D.new()
-    var chassis_mesh := BoxMesh.new()
-    chassis_mesh.size = Vector3(2.0, 0.68, 4.1)
-    chassis.mesh = chassis_mesh
-    chassis.position.y = 0.58
-    chassis.material_override = paint
-    car.add_child(chassis)
-
+    paint.metallic = 0.3
+    paint.roughness = 0.42
+    var body := MeshInstance3D.new()
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(1.9, 0.65, 4.0)
+    body.mesh = mesh
+    body.position.y = 0.58
+    body.material_override = paint
+    car.add_child(body)
     var cabin := MeshInstance3D.new()
     var cabin_mesh := BoxMesh.new()
-    cabin_mesh.size = Vector3(1.52, 0.76, 2.05)
+    cabin_mesh.size = Vector3(1.5, 0.7, 2.0)
     cabin.mesh = cabin_mesh
-    cabin.position = Vector3(0.0, 1.25, 0.18)
+    cabin.position = Vector3(0.0, 1.15, 0.1)
+    var glass := StandardMaterial3D.new()
+    glass.albedo_color = Color(0.08, 0.13, 0.17)
+    glass.roughness = 0.18
     cabin.material_override = glass
     car.add_child(cabin)
-
-    var wheel_mat := StandardMaterial3D.new()
-    wheel_mat.albedo_color = Color(0.035, 0.04, 0.045)
-    for x in [-1.0, 1.0]:
-        for z in [-1.32, 1.32]:
-            var wheel := MeshInstance3D.new()
-            var wheel_mesh := CylinderMesh.new()
-            wheel_mesh.top_radius = 0.38
-            wheel_mesh.bottom_radius = 0.38
-            wheel_mesh.height = 0.24
-            wheel.mesh = wheel_mesh
-            wheel.rotation.z = PI * 0.5
-            wheel.position = Vector3(x, 0.37, z)
-            wheel.material_override = wheel_mat
-            wheel.name = "TrafficWheel_%s_%s" % [str(x), str(z)]
-            car.add_child(wheel)
-
-            var hub := MeshInstance3D.new()
-            var hub_mesh := CylinderMesh.new()
-            hub_mesh.top_radius = 0.17
-            hub_mesh.bottom_radius = 0.17
-            hub_mesh.height = 0.255
-            hub.mesh = hub_mesh
-            hub.rotation.z = PI * 0.5
-            hub.position = Vector3(x * 1.006, 0.37, z)
-            var hub_mat := StandardMaterial3D.new()
-            hub_mat.albedo_color = Color(0.44, 0.47, 0.50)
-            hub_mat.metallic = 0.84
-            hub_mat.roughness = 0.25
-            hub.material_override = hub_mat
-            car.add_child(hub)
-
-    var trim := StandardMaterial3D.new()
-    trim.albedo_color = Color(0.045, 0.05, 0.055)
-    var chrome := StandardMaterial3D.new()
-    chrome.albedo_color = Color(0.5, 0.54, 0.57)
-    chrome.metallic = 0.88
-    chrome.roughness = 0.22
-    _add_car_detail(car, "FrontBumper", Vector3(1.9, 0.15, 0.15), Vector3(0, 0.42, -2.08), trim)
-    _add_car_detail(car, "RearBumper", Vector3(1.9, 0.15, 0.15), Vector3(0, 0.42, 2.08), trim)
-    _add_car_detail(car, "FrontGrille", Vector3(0.66, 0.22, 0.045), Vector3(0, 0.67, -2.09), chrome)
-    for x in [-0.67, 0.67]:
-        _add_car_detail(car, "SideMirror", Vector3(0.18, 0.13, 0.22), Vector3(x * 1.38, 1.34, -0.78), trim)
-        _add_car_detail(car, "RearLamp", Vector3(0.34, 0.19, 0.055), Vector3(x, 0.75, 2.08), _make_emissive(Color(0.72, 0.025, 0.018)))
-    var lamp_mat := StandardMaterial3D.new()
-    lamp_mat.albedo_color = Color(1.0, 0.88, 0.62)
-    lamp_mat.emission_enabled = true
-    lamp_mat.emission = Color(1.0, 0.72, 0.35)
-    for x in [-0.66, 0.66]:
-        var lamp := MeshInstance3D.new()
-        var lamp_mesh := BoxMesh.new()
-        lamp_mesh.size = Vector3(0.34, 0.18, 0.08)
-        lamp.mesh = lamp_mesh
-        lamp.position = Vector3(x, 0.68, -2.08)
-        lamp.material_override = lamp_mat
-        car.add_child(lamp)
-
-    _add_car_detail(car, "FrontPlate", Vector3(0.42, 0.10, 0.025), Vector3(0, 0.50, -2.13), chrome)
-    _add_car_detail(car, "RearPlate", Vector3(0.42, 0.10, 0.025), Vector3(0, 0.50, 2.13), chrome)
 
 
 func _make_emissive(color: Color) -> StandardMaterial3D:
