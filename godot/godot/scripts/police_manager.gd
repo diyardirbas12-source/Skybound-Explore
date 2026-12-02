@@ -19,6 +19,7 @@ var siren_materials: Array[StandardMaterial3D] = []
 var siren_phase: float = 0.0
 var pursuit_speeds: Dictionary = {}
 var obstacle_scan_timers: Dictionary = {}
+var obstacle_directions: Dictionary = {}
 
 func _ready() -> void:
     _resolve_player()
@@ -78,6 +79,7 @@ func _prune_invalid_units() -> void:
             if is_instance_valid(unit):
                 pursuit_speeds.erase(unit.get_instance_id())
                 obstacle_scan_timers.erase(unit.get_instance_id())
+                obstacle_directions.erase(unit.get_instance_id())
 
 func raise_wanted_level(levels: int = 1) -> void:
     wanted_level = clampi(wanted_level + maxi(0, levels), 0, 3)
@@ -92,6 +94,7 @@ func clear_wanted_level() -> void:
     police_units.clear()
     pursuit_speeds.clear()
     obstacle_scan_timers.clear()
+    obstacle_directions.clear()
     siren_materials.clear()
 
 func get_active_police_count() -> int:
@@ -288,24 +291,51 @@ func _update_pursuit(delta: float) -> void:
         var scan_timer := float(obstacle_scan_timers.get(instance_id, 0.0)) - delta
         if scan_timer <= 0.0:
             scan_timer = 0.25
-            var ray_start := unit.global_position + Vector3.UP * 0.85
-            var ray_end := ray_start + direction * 5.0
-            var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, obstacle_collision_mask)
-            query.exclude = [unit.get_rid()]
-            var hit := get_world_3d().direct_space_state.intersect_ray(query)
-            if not hit.is_empty():
-                var normal: Vector3 = hit.get("normal", Vector3.ZERO)
-                normal.y = 0.0
-                if normal.length_squared() > 0.01:
-                    var side := direction.cross(Vector3.UP).normalized()
-                    direction = (side * (1.0 if unit.get_instance_id() % 2 == 0 else -1.0) + normal.normalized() * 0.35).normalized()
-            obstacle_scan_timers[instance_id] = scan_timer
-
+            obstacle_directions[instance_id] = _get_obstacle_aware_direction(unit, direction)
+        obstacle_scan_timers[instance_id] = scan_timer
+        var safe_direction: Vector3 = obstacle_directions.get(instance_id, direction)
         var current_speed := float(pursuit_speeds.get(instance_id, 0.0))
-        current_speed = move_toward(current_speed, pursuit_speed, acceleration * delta)
+        var target_speed := pursuit_speed if safe_direction.length_squared() > 0.001 else 0.0
+        var speed_rate := acceleration if target_speed > current_speed else acceleration * 2.4
+        current_speed = move_toward(current_speed, target_speed, speed_rate * delta)
         pursuit_speeds[instance_id] = current_speed
-        unit.velocity = direction * current_speed
+        unit.velocity = safe_direction * current_speed if safe_direction.length_squared() > 0.001 else Vector3.ZERO
         unit.velocity.y = 0.0
         unit.move_and_slide()
-        var desired_yaw := atan2(direction.x, direction.z)
-        unit.rotation.y = lerp_angle(unit.rotation.y, desired_yaw, minf(1.0, delta * 3.5))
+        if safe_direction.length_squared() > 0.001:
+            var desired_yaw := atan2(safe_direction.x, safe_direction.z)
+            unit.rotation.y = lerp_angle(unit.rotation.y, desired_yaw, minf(1.0, delta * 3.5))
+
+
+func _get_obstacle_aware_direction(unit: Node3D, desired_direction: Vector3) -> Vector3:
+    var base_direction := desired_direction
+    base_direction.y = 0.0
+    if base_direction.length_squared() < 0.001:
+        return Vector3.ZERO
+    base_direction = base_direction.normalized()
+    var space := get_world_3d().direct_space_state
+    var ray_start := unit.global_position + Vector3.UP * 0.85
+    var offsets: Array[float] = [0.0, 0.32, -0.32, 0.66, -0.66, 0.98, -0.98]
+    var best_direction := Vector3.ZERO
+    var best_score := -INF
+    for angle_offset in offsets:
+        var candidate := base_direction.rotated(Vector3.UP, angle_offset).normalized()
+        var query := PhysicsRayQueryParameters3D.create(ray_start, ray_start + candidate * 6.5, obstacle_collision_mask)
+        query.exclude = [unit.get_rid()]
+        if not space.intersect_ray(query).is_empty():
+            continue
+        var probe := unit.global_position + candidate * 6.5
+        var radius := Vector2(probe.x, probe.z).length()
+        var ring_error := INF
+        for road_radius in [42.0, 88.0, 145.0, 205.0, 300.0, 390.0]:
+            ring_error = minf(ring_error, absf(radius - float(road_radius)))
+        var angle := atan2(probe.z, probe.x)
+        var radial_step := TAU / 12.0
+        var nearest_avenue := roundf(angle / radial_step) * radial_step
+        var avenue_error := absf(sin(wrapf(angle - nearest_avenue, -PI, PI))) * radius
+        var road_error := minf(ring_error, avenue_error)
+        var score := candidate.dot(base_direction) * 5.0 - road_error * 0.55 - absf(angle_offset) * 0.12
+        if score > best_score:
+            best_score = score
+            best_direction = candidate
+    return best_direction
