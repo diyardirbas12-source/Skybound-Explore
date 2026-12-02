@@ -479,7 +479,7 @@ func _run_tests() -> void:
         _fail("Player could not exit the driveable vehicle cleanly.")
         return
 
-    if city_node.get_node_or_null("Clinic_Enterable") == null or city_node.get_node_or_null("AutoWorkshop_Enterable") == null:
+    if city_node.get_node_or_null("CLINIC_Enterable") == null or city_node.get_node_or_null("AUTOWORKSHOP_Enterable") == null:
         _fail("Clinic or auto workshop exterior landmark is missing.")
         return
     for index in range(5):
@@ -602,7 +602,7 @@ func _run_tests() -> void:
         _fail("Clearing the wanted level did not remove active police units.")
         return
 
-    print("WORLD_TESTS_OK: GLB imports, traffic movement and lane retention, pedestrian AI hooks, three building interiors, collision, save/load, adaptive quality and police response lifecycle passed.")
+    print("WORLD_TESTS_OK: GLB imports, traffic movement and lane retention, pedestrian AI hooks, five themed building interiors, mission objectives, collision, save/load, adaptive quality and police response lifecycle passed.")
     quit(0)
 
 func _fail(message: String) -> void:
