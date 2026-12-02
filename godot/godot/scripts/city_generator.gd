@@ -506,6 +506,24 @@ func _build_district_blocks() -> void:
                     _build_building(block_position, ring_index, angle)
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
+            elif rng.randf() < 0.58:
+                # Prefer authored, textured architecture for most ordinary
+                # blocks. Procedural shells remain as a fallback and visual
+                # variation, rather than dominating the skyline as plain boxes.
+                var architecture_cycle: Array[String] = [
+                    "office_building", "mixed_use_building", "skyscraper",
+                    "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower"
+                ]
+                var residential_cycle: Array[String] = [
+                    "waterfront/apartment_block", "waterfront/mixed_tenant_block",
+                    "waterfront/korean_apartment_tower"
+                ]
+                var asset := architecture_cycle[rng.randi_range(0, architecture_cycle.size() - 1)]
+                var target_height := rng.randf_range(12.0, 27.0) if ring_index == 0 else rng.randf_range(9.0, 21.0)
+                if ring_index == 2 and rng.randf() < 0.62:
+                    asset = residential_cycle[rng.randi_range(0, residential_cycle.size() - 1)]
+                if not _build_imported_city_building(block_position, angle, asset, target_height):
+                    _build_building(block_position, ring_index, angle)
             else:
                 _build_building(block_position, ring_index, angle)
     _build_ruined_district()
@@ -1660,36 +1678,59 @@ func _build_lighting() -> void:
     var env := Environment.new()
     var sky := Sky.new()
     sky_material = ProceduralSkyMaterial.new()
-    sky_material.sky_top_color = Color(0.20, 0.37, 0.58)
-    sky_material.sky_horizon_color = Color(0.70, 0.76, 0.79)
-    sky_material.sky_curve = 0.22
-    sky_material.ground_bottom_color = Color(0.20, 0.22, 0.21)
-    sky_material.ground_horizon_color = Color(0.58, 0.60, 0.57)
-    sky_material.ground_curve = 0.28
-    sky_material.sun_angle_max = 18.0
-    sky_material.sun_curve = 0.12
+    # Natural daylight gradient with a soft cloud layer; avoid the flat,
+    # uniform cyan sky that made the city read like a blockout scene.
+    sky_material.sky_top_color = Color(0.105, 0.265, 0.49)
+    sky_material.sky_horizon_color = Color(0.66, 0.735, 0.79)
+    sky_material.sky_curve = 0.24
+    sky_material.sky_cover = _create_cloud_cover_texture()
+    sky_material.sky_cover_modulate = Color(0.92, 0.95, 1.0, 0.34)
+    sky_material.ground_bottom_color = Color(0.16, 0.18, 0.17)
+    sky_material.ground_horizon_color = Color(0.54, 0.58, 0.57)
+    sky_material.ground_curve = 0.30
+    sky_material.sun_angle_max = 12.0
+    sky_material.sun_curve = 0.10
     sky.sky_material = sky_material
+    sky.radiance_size = Sky.RADIANCE_SIZE_128
     env.background_mode = Environment.BG_SKY
     env.sky = sky
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 1.0
-    env.tonemap_white = 6.0
+    env.tonemap_exposure = 1.05
+    env.tonemap_white = 5.2
     env.adjustment_enabled = true
-    env.adjustment_brightness = 1.02
-    env.adjustment_contrast = 1.06
-    env.adjustment_saturation = 1.08
-    env.background_color = Color(0.48, 0.62, 0.72)
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-    env.ambient_light_color = Color(0.55, 0.62, 0.72)
-    env.ambient_light_energy = 0.78
+    env.adjustment_brightness = 1.0
+    env.adjustment_contrast = 1.10
+    env.adjustment_saturation = 0.94
+    env.background_color = Color(0.45, 0.58, 0.69)
+    env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+    env.ambient_light_color = Color(0.62, 0.69, 0.78)
+    env.ambient_light_energy = 0.72
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
-    env.fog_light_color = Color(0.62, 0.70, 0.75)
-    env.fog_density = 0.00045
+    env.fog_light_color = Color(0.66, 0.72, 0.77)
+    env.fog_density = 0.00028
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
     _update_day_night()
+
+func _create_cloud_cover_texture() -> Texture2D:
+    # Deterministic low-frequency cloud masks generated once at startup.
+    # This is a lightweight sky texture, not a costly volumetric cloud system.
+    var noise := FastNoiseLite.new()
+    noise.seed = seed_value + 991
+    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
+    noise.frequency = 0.018
+    noise.fractal_octaves = 4
+    noise.fractal_gain = 0.48
+    var image := Image.create(512, 256, false, Image.FORMAT_RGBA8)
+    for y in range(256):
+        for x in range(512):
+            var sample := noise.get_noise_2d(float(x), float(y))
+            var cloud := smoothstep(0.04, 0.48, sample)
+            image.set_pixel(x, y, Color(cloud, cloud, cloud, 1.0))
+    return ImageTexture.create_from_image(image)
+
 
 func _build_street_lighting() -> void:
     for index in range(16):
