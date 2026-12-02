@@ -81,3 +81,15 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - CI downsizes textures to 1K, optimizes GLB geometry and normalizes grounded pivots before Godot import. These are authored realistic-style assets, not photogrammetry scans.
 
 - Kenney Car Kit 3.1 (sedan, SUV, police vehicle GLBs): CC0 1.0. Pinned mirror: https://github.com/Papyszoo/CC0-Public-Domain-Models (revision 6eff5b79357bff6bf9b578f7a50b29d8cb42ed74); source pack: https://kenney.nl/assets/car-kit.
+
+
+## Real-scale residential houses, detailed civilian cars and rigged people — CC BY 4.0
+- Residential GLBs downloaded by CI into `assets/city_buildings/houses/`: Family House, Modern House, Stone Cottage, Bungalow, Townhouses and Mediterranean Villa.
+- Creator/source: vinish.dev, https://vinish.dev/free-3d-models/houses
+- Civilian vehicle GLBs downloaded into `assets/vehicles/`: Sport Sedan, Boxy Off-Roader, Rear-Engine Sports Coupe and Hot Hatchback, alongside the existing Executive Sedan and Luxury SUV.
+- Creator/source: vinish.dev, https://vinish.dev/free-3d-models/realistic-cars
+- Distinct animated pedestrian GLBs downloaded into `assets/people/`: Casual Man, Casual Woman, Business Man, Business Woman, Construction Worker, Soldier, Doctor and Runner Woman.
+- Creator/source: vinish.dev, https://vinish.dev/free-3d-models/people
+- License for all above models: Creative Commons Attribution 4.0 International. Commercial use and modification are permitted with attribution.
+- Required credit: "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". Models are original authored game assets with textured materials and rigging where stated; they are not photogrammetry scans or copies of real-world branded products.
+- CI simplifies the detailed vehicles and residential models for the target mobile GPU and limits texture dimensions to 1K. Human crowd models retain their authored PBR textures and embedded idle/walk/run clips.
