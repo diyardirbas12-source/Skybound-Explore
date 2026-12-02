@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=14 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
@@ -10,6 +10,7 @@
 [ext_resource type="Script" path="res://scripts/building_interior.gd" id="8_interior"]
 [ext_resource type="Script" path="res://scripts/traffic_manager.gd" id="9_traffic"]
 [ext_resource type="Script" path="res://scripts/police_manager.gd" id="11_police"]
+[ext_resource type="Script" path="res://scripts/mission_manager.gd" id="12_missions"]
 [ext_resource type="PackedScene" path="res://assets/character/human_base_anim.glb" id="10_character"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
@@ -72,3 +73,6 @@ script = ExtResource("7_quality")
 
 [node name="BuildingInterior" type="Node3D" parent="."]
 script = ExtResource("8_interior")
+
+[node name="MissionManager" type="Node" parent="."]
+script = ExtResource("12_missions")
