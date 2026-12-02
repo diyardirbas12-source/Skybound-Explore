@@ -1,40 +1,70 @@
 extends Node
-## Low-cost weather director: clear, overcast, rain and fog with smooth transitions.
-## Uses environment fog and ambient lighting; avoids expensive mobile post effects.
+## Low-cost dynamic weather: clear, overcast, rain and mist.
+## Rain uses a capped CPU particle emitter; no screen-space post-processing.
 
 @export_range(90.0, 900.0, 30.0) var weather_cycle_seconds: float = 360.0
 @export_range(0.1, 2.0, 0.1) var update_interval: float = 0.5
 @export var enable_dynamic_weather: bool = true
 
 var environment: Environment
-var sun: DirectionalLight3D
+var road_material: StandardMaterial3D
+var player: Node3D
+var rain_particles: CPUParticles3D
 var timer: float = 0.0
 var update_timer: float = 0.0
 var weather_index: int = 0
 var weather_blend: float = 0.0
 var weather_targets: Array[Dictionary] = [
-    {"name": "Clear", "fog": 0.000, "ambient": 1.0, "sun": 1.0, "tint": Color(0.70, 0.78, 0.86)},
-    {"name": "Overcast", "fog": 0.004, "ambient": 0.82, "sun": 0.72, "tint": Color(0.52, 0.59, 0.66)},
-    {"name": "Rain", "fog": 0.012, "ambient": 0.62, "sun": 0.48, "tint": Color(0.40, 0.48, 0.56)},
-    {"name": "Mist", "fog": 0.020, "ambient": 0.70, "sun": 0.58, "tint": Color(0.62, 0.67, 0.70)}
+    {"name": "Clear", "fog": 0.00045, "wetness": 0.98, "tint": Color(0.62, 0.70, 0.75)},
+    {"name": "Overcast", "fog": 0.0025, "wetness": 0.80, "tint": Color(0.52, 0.60, 0.67)},
+    {"name": "Rain", "fog": 0.0065, "wetness": 0.62, "tint": Color(0.39, 0.49, 0.58)},
+    {"name": "Mist", "fog": 0.018, "wetness": 0.92, "tint": Color(0.65, 0.70, 0.72)}
 ]
 
 func _ready() -> void:
     var city := get_parent()
-    if city != null:
-        var world := city.get_node_or_null("WorldEnvironment") as WorldEnvironment
-        if world != null:
-            environment = world.environment
-        for child in city.get_children():
-            if child is DirectionalLight3D:
-                sun = child as DirectionalLight3D
-                break
+    if city == null:
+        return
+    var world := city.get_node_or_null("WorldEnvironment") as WorldEnvironment
+    if world != null:
+        environment = world.environment
+    road_material = city.get("road_mat") as StandardMaterial3D
+    player = city.get_parent().get_node_or_null("Player") as Node3D
+    _create_rain_emitter()
+
+func _create_rain_emitter() -> void:
+    rain_particles = CPUParticles3D.new()
+    rain_particles.name = "RainParticles"
+    rain_particles.amount = 160
+    rain_particles.lifetime = 1.1
+    rain_particles.emitting = false
+    rain_particles.local_coords = true
+    rain_particles.emission_shape = CPUParticles3D.EMISSION_SHAPE_BOX
+    rain_particles.emission_box_extents = Vector3(18.0, 7.0, 18.0)
+    rain_particles.direction = Vector3(0.0, -1.0, 0.0)
+    rain_particles.spread = 4.0
+    rain_particles.gravity = Vector3(0.0, -18.0, 0.0)
+    rain_particles.initial_velocity_min = 13.0
+    rain_particles.initial_velocity_max = 18.0
+    rain_particles.fixed_fps = 30
+    rain_particles.fract_delta = true
+    var drop_mesh := BoxMesh.new()
+    drop_mesh.size = Vector3(0.018, 0.42, 0.018)
+    rain_particles.mesh = drop_mesh
+    var drop_material := StandardMaterial3D.new()
+    drop_material.albedo_color = Color(0.48, 0.63, 0.72, 0.72)
+    drop_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+    drop_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+    rain_particles.material_override = drop_material
+    add_child(rain_particles)
 
 func _process(delta: float) -> void:
     if not enable_dynamic_weather or environment == null:
         return
     timer += delta
     update_timer += delta
+    if is_instance_valid(player) and rain_particles != null:
+        rain_particles.global_position = player.global_position + Vector3(0.0, 7.0, 0.0)
     if update_timer < update_interval:
         return
     var step := update_timer
@@ -46,15 +76,13 @@ func _process(delta: float) -> void:
         weather_blend = 0.0
     weather_blend = minf(1.0, weather_blend + step / 18.0)
     var target: Dictionary = weather_targets[weather_index]
-    var fog_target := float(target["fog"])
-    var ambient_target := float(target["ambient"])
-    var sun_target := float(target["sun"])
-    environment.fog_enabled = fog_target > 0.001
-    environment.fog_density = lerpf(environment.fog_density, fog_target, weather_blend * 0.12)
-    environment.ambient_light_energy = lerpf(environment.ambient_light_energy, ambient_target, weather_blend * 0.12)
-    environment.ambient_light_color = environment.ambient_light_color.lerp(target["tint"], weather_blend * 0.12)
-    if sun != null:
-        sun.light_energy = lerpf(sun.light_energy, sun_target, weather_blend * 0.12)
+    environment.fog_enabled = weather_index != 0
+    environment.fog_density = lerpf(environment.fog_density, float(target["fog"]), weather_blend * 0.14)
+    environment.fog_light_color = environment.fog_light_color.lerp(target["tint"], weather_blend * 0.14)
+    if road_material != null:
+        road_material.roughness = lerpf(road_material.roughness, float(target["wetness"]), weather_blend * 0.14)
+    if rain_particles != null:
+        rain_particles.emitting = weather_index == 2
 
 func get_weather_name() -> String:
     return str(weather_targets[weather_index]["name"])
