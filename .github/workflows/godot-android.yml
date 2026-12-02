@@ -39,6 +39,17 @@ jobs:
             curl --fail --location --retry 3 "$ASSET_BASE/building-type-$MODEL.glb" -o "$TARGET/building-type-$MODEL.glb"
             test "$(stat -c%s "$TARGET/building-type-$MODEL.glb")" -gt 10000
           done
+          # Kenney Car Kit 3.1 CC0 vehicles (pinned source revision and SHA-256).
+          VEHICLE_DIR="godot/godot/assets/vehicles"
+          mkdir -p "$VEHICLE_DIR"
+          VEHICLE_BASE="https://raw.githubusercontent.com/Papyszoo/CC0-Public-Domain-Models/6eff5b79357bff6bf9b578f7a50b29d8cb42ed74/packs/kenney-car-kit/models"
+          curl --fail --location --retry 3 "$VEHICLE_BASE/sedan/sedan.glb" -o "$VEHICLE_DIR/sedan.glb"
+          curl --fail --location --retry 3 "$VEHICLE_BASE/suv/suv.glb" -o "$VEHICLE_DIR/suv.glb"
+          curl --fail --location --retry 3 "$VEHICLE_BASE/police/police.glb" -o "$VEHICLE_DIR/police.glb"
+          echo "00049bc36f86a7ddf2ee392bd439dd6fcf2c0f326a9c75eda96ccc2661270d4a  $VEHICLE_DIR/sedan.glb" | sha256sum --check
+          echo "b991b85867a1e1df9cae6e84a8332b2b3c62d73dae1c39a7ae3f0ee9c2741e16  $VEHICLE_DIR/suv.glb" | sha256sum --check
+          test "$(stat -c%s "$VEHICLE_DIR/police.glb")" -gt 50000
+
           mkdir -p "$TARGET/Textures"
           curl --fail --location --retry 3 "$ASSET_BASE/Textures/colormap.png" -o "$TARGET/Textures/colormap.png"
           test "$(stat -c%s "$TARGET/Textures/colormap.png")" -gt 1000
