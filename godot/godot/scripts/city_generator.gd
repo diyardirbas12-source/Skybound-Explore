@@ -1108,6 +1108,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
         push_warning("Textured city building has invalid normalized bounds: " + str(local_bounds))
         instance.free()
         return false
+    _refine_imported_building_materials(instance)
     var building := Node3D.new()
     building.name = "ImportedCityBuilding_" + (instance_label if not instance_label.is_empty() else asset_name.replace("/", "_").replace("-", "_"))
     building.add_child(instance)
@@ -1144,6 +1145,41 @@ func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
             return true
     return false
+
+
+func _refine_imported_building_materials(root_node: Node3D) -> void:
+    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
+    if root_node is MeshInstance3D:
+        mesh_nodes.push_front(root_node)
+    for node in mesh_nodes:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        for surface_index in range(mesh_instance.mesh.get_surface_count()):
+            var source := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
+            if source == null:
+                continue
+            var refined := source.duplicate(true) as StandardMaterial3D
+            if refined == null:
+                continue
+            var label := (source.resource_name + " " + mesh_instance.name).to_lower()
+            if label.contains("glass") or label.contains("window"):
+                refined.metallic = minf(refined.metallic, 0.22)
+                refined.roughness = minf(refined.roughness, 0.24)
+                refined.clearcoat_enabled = true
+                refined.clearcoat = 0.35
+            elif label.contains("metal") or label.contains("steel") or label.contains("aluminium"):
+                refined.metallic = maxf(refined.metallic, 0.58)
+                refined.roughness = clampf(refined.roughness, 0.28, 0.52)
+            elif label.contains("brick") or label.contains("concrete") or label.contains("stone") or label.contains("plaster"):
+                refined.metallic = 0.0
+                refined.roughness = maxf(refined.roughness, 0.82)
+            else:
+                refined.metallic = minf(refined.metallic, 0.12)
+                refined.roughness = maxf(refined.roughness, 0.68)
+            mesh_instance.set_surface_override_material(surface_index, refined)
+
 
 func _build_realistic_building_fallback(pos: Vector3, district: int, angle: float) -> void:
     # Procedural box architecture is now the last-resort path only. Retry
@@ -1449,9 +1485,10 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
             imported_tree.name = "ImportedTreeModel"
             _refine_imported_tree_materials(imported_tree)
             imported_root.add_child(imported_tree)
-            # Authored GLB foliage already contains its real canopy. Do not add
-            # fixed-height procedural spheres: they detach from scanned trunks
-            # whenever the source pivot, species height or instance scale differs.
+            # Some mobile exports lose thin alpha-tested leaf cards. Add a
+            # bounds-fitted canopy layer to restore a full, natural crown without
+            # changing the scanned trunk, branch geometry or source pivot.
+            _add_imported_tree_canopy(imported_tree, variant)
             _apply_tree_visibility_lod(imported_root)
             add_child(imported_root)
             return
@@ -1556,6 +1593,84 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_instance.material_override = canopy_material
     root_node.add_child(canopy_instance)
     _apply_tree_visibility_lod(root_node)
+
+
+func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
+    var bounds := _get_local_mesh_bounds(imported_tree)
+    if bounds.size.y < 2.0 or bounds.size.x < 0.5 or bounds.size.z < 0.5:
+        return
+
+    var canopy_radius := clampf(maxf(bounds.size.x, bounds.size.z) * 0.34, 0.72, 2.25)
+    var canopy_center_y := bounds.position.y + bounds.size.y * 0.77
+    var canopy_half_height := maxf(0.55, bounds.size.y * 0.15)
+    var green_palette := [
+        Color(0.18, 0.34, 0.13),
+        Color(0.22, 0.39, 0.15),
+        Color(0.15, 0.30, 0.12),
+        Color(0.25, 0.40, 0.17)
+    ]
+
+    var leaf_material := StandardMaterial3D.new()
+    leaf_material.albedo_color = green_palette[posmod(variant, green_palette.size())]
+    leaf_material.vertex_color_use_as_albedo = true
+    leaf_material.albedo_texture = leaf_card_texture
+    leaf_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
+    leaf_material.alpha_scissor_threshold = 0.28
+    leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
+    leaf_material.roughness = 0.96
+
+    var leaf_mesh := PlaneMesh.new()
+    leaf_mesh.size = Vector2(0.36, 0.58)
+    var leaves := MultiMesh.new()
+    leaves.transform_format = MultiMesh.TRANSFORM_3D
+    leaves.use_colors = true
+    leaves.mesh = leaf_mesh
+    leaves.instance_count = 260
+    for index in range(leaves.instance_count):
+        var angle := rng.randf_range(0.0, TAU)
+        var radial := sqrt(rng.randf()) * canopy_radius
+        var y := canopy_center_y + rng.randf_range(-canopy_half_height, canopy_half_height)
+        var position := Vector3(cos(angle) * radial, y, sin(angle) * radial)
+        var yaw := rng.randf_range(0.0, TAU)
+        var pitch := rng.randf_range(-0.9, 0.9)
+        var roll := rng.randf_range(-0.7, 0.7)
+        var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
+        var scale_factor := rng.randf_range(0.72, 1.30)
+        basis = basis.scaled(Vector3(scale_factor, scale_factor, scale_factor))
+        leaves.set_instance_transform(index, Transform3D(basis, position))
+        var tint := rng.randf_range(0.78, 1.12)
+        leaves.set_instance_color(index, Color(tint, tint * rng.randf_range(0.94, 1.04), tint * 0.76, 1.0))
+
+    var foliage := MultiMeshInstance3D.new()
+    foliage.name = "BoundsFittedLeafCanopy"
+    foliage.multimesh = leaves
+    foliage.material_override = leaf_material
+    imported_tree.add_child(foliage)
+
+    # A small number of smooth, overlapping crown volumes prevents distant
+    # foliage from disappearing between individual alpha-tested leaves.
+    var crown_material := StandardMaterial3D.new()
+    crown_material.albedo_color = green_palette[posmod(variant, green_palette.size())]
+    crown_material.roughness = 1.0
+    var crown_mesh := SphereMesh.new()
+    crown_mesh.radial_segments = 24
+    crown_mesh.rings = 12
+    var crowns := MultiMesh.new()
+    crowns.transform_format = MultiMesh.TRANSFORM_3D
+    crowns.mesh = crown_mesh
+    crowns.instance_count = 11
+    for index in range(crowns.instance_count):
+        var angle := TAU * float(index) / float(crowns.instance_count) + rng.randf_range(-0.2, 0.2)
+        var radial := rng.randf_range(0.0, canopy_radius * 0.66)
+        var position := Vector3(cos(angle) * radial, canopy_center_y + rng.randf_range(-canopy_half_height * 0.72, canopy_half_height * 0.72), sin(angle) * radial)
+        var crown_scale := Vector3(rng.randf_range(0.42, 0.72), rng.randf_range(0.34, 0.56), rng.randf_range(0.42, 0.72))
+        crowns.set_instance_transform(index, Transform3D(Basis.from_scale(crown_scale), position))
+    var crown_instance := MultiMeshInstance3D.new()
+    crown_instance.name = "DistantCanopyFill"
+    crown_instance.multimesh = crowns
+    crown_instance.material_override = crown_material
+    imported_tree.add_child(crown_instance)
+
 
 func _refine_imported_tree_materials(root_node: Node3D) -> void:
     var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
