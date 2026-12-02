@@ -615,6 +615,9 @@ func _build_residential_street() -> void:
             _box(self, Vector3(1.25, 0.72, 0.18), Vector3(house_x + side * 10.0, 0.36, z_position - 12.0), trim_mat)
             _box(self, Vector3(1.25, 0.72, 0.18), Vector3(house_x + side * 10.0, 0.36, z_position + 12.0), trim_mat)
             _build_tree(Vector3(house_x + side * 12.0, 0.0, z_position - 8.0), 0.78, house_index + 3)
+            if house_index in [0, 2, 5, 7]:
+                var parked_path := "res://assets/vehicles/sedan.glb" if house_index % 2 == 0 else "res://assets/vehicles/suv.glb"
+                _place_residential_vehicle(parked_path, "ResidentialParkedCar_%02d" % house_index, Vector3(street_center_x + side * 16.0, 0.0, z_position), PI * 0.5 if side < 0.0 else -PI * 0.5)
             house_index += 1
 
     # Street furniture and a small planted traffic-calming island give the
@@ -2021,6 +2024,39 @@ func _build_modular_urban_props() -> void:
         if index % 2 == 0:
             var bollard_pos := Vector3(cos(angle) * (radius + side * 2.0), 0.02, sin(angle) * (radius + side * 2.0))
             _place_urban_glb("res://assets/urban_modular/street_bollard.glb", "StreetBollard_%02d" % index, bollard_pos, tangent, 1.0)
+
+
+func _place_residential_vehicle(path: String, node_name: String, world_pos: Vector3, yaw: float) -> void:
+    if not ResourceLoader.exists(path):
+        push_warning("Residential parked vehicle missing: " + path)
+        return
+    var packed := load(path) as PackedScene
+    if packed == null:
+        push_warning("Residential parked vehicle failed to import: " + path)
+        return
+    var root := Node3D.new()
+    root.name = node_name
+    root.position = world_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+    root.rotation.y = yaw
+    root.add_to_group("residential_parked_vehicles")
+    add_child(root)
+    var model := packed.instantiate() as Node3D
+    if model == null:
+        root.queue_free()
+        return
+    root.add_child(model)
+    var bounds := _get_local_mesh_bounds(model)
+    if bounds.size.x < 0.5 or bounds.size.y < 0.4 or bounds.size.z < 1.0:
+        root.queue_free()
+        return
+    var fit := minf(1.95 / bounds.size.x, minf(1.62 / bounds.size.y, 4.55 / bounds.size.z))
+    model.scale = Vector3.ONE * fit
+    model.position = Vector3(-bounds.get_center().x * fit, -bounds.position.y * fit, -bounds.get_center().z * fit)
+    for mesh_node in model.find_children("*", "MeshInstance3D", true, false):
+        var mesh_instance := mesh_node as MeshInstance3D
+        if mesh_instance != null:
+            mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+            mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
 func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
