@@ -110,6 +110,8 @@ func _spawn_police_unit(index: int) -> void:
     collision.shape = box
     collision.position.y = 0.7
     unit.add_child(collision)
+    # Enter the scene tree before querying imported mesh world bounds.
+    add_child(unit)
 
     var path := "res://assets/vehicles/police.glb"
     var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
@@ -141,7 +143,6 @@ func _spawn_police_unit(index: int) -> void:
         unit.add_child(fallback)
 
     _add_siren_bar(unit)
-    add_child(unit)
     var player_angle := atan2(player.global_position.z, player.global_position.x)
     var spawn_angle := player_angle + angle
     var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0]
