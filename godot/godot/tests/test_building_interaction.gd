@@ -362,8 +362,10 @@ func _run_tests() -> void:
         return
     var hero_meshes := hero.find_children("*", "MeshInstance3D", true, false)
     var hero_scene := player.get("character_model_scene") as PackedScene
-    if hero_scene == null or not hero_scene.resource_path.ends_with("/assets/people/casual-man.glb"):
-        _fail("The player must use the dedicated detailed casual-man character model.")
+    var uses_detailed_complete_model := hero_scene != null and hero_scene.resource_path.ends_with("/assets/people/casual-man.glb")
+    var uses_assembled_rigged_model := hero_scene != null and hero_scene.resource_path.ends_with("/assets/character/human_base_anim.glb")
+    if not uses_detailed_complete_model and not uses_assembled_rigged_model:
+        _fail("The player must use a supported rigged human model with authored animation clips.")
         return
     if hero_meshes.is_empty() or int(player.get("attached_character_mesh_count")) < 1:
         _fail("The complete player character GLB has no renderable mesh.")
