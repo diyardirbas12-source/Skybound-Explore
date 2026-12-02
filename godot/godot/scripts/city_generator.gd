@@ -597,7 +597,7 @@ func _build_residential_street() -> void:
         "houses/family-house", "houses/modern-house",
         "houses/stone-cottage", "houses/bungalow",
         "houses/townhouses", "houses/mediterranean-villa",
-        "residential_house", "houses/modern-house"
+        "residential_house"
     ]
     var house_z_positions: Array[float] = [154.0, 196.0, 238.0, 280.0]
     var house_index := 0
@@ -606,10 +606,24 @@ func _build_residential_street() -> void:
         var house_x: float = street_center_x + side * 31.0
         for z_position in house_z_positions:
             var house_position := Vector3(house_x, 0.0, z_position)
-            var house_asset: String = house_models[house_index % house_models.size()]
             var house_height := 9.0 + float(house_index % 3) * 0.85
-            var placed := _build_imported_city_building(house_position, PI * 0.5 if side < 0.0 else -PI * 0.5, house_asset, house_height)
+            var placed := false
+            # Try every authored house model deterministically. A single GLB with
+            # unusual bounds must not silently reduce the number of real homes.
+            for candidate_offset in range(house_models.size()):
+                var candidate_index := (house_index + candidate_offset) % house_models.size()
+                var candidate_asset: String = house_models[candidate_index]
+                if _build_imported_city_building(
+                    house_position,
+                    PI * 0.5 if side < 0.0 else -PI * 0.5,
+                    candidate_asset,
+                    house_height,
+                    "houses_%02d" % house_index
+                ):
+                    placed = true
+                    break
             if not placed:
+                push_error("Residential street could not place an imported house at index %d." % house_index)
                 _build_building(house_position, 1, 0.0)
             # Front garden, path and a short driveway tie every home to the street.
             _box(self, Vector3(20.0, 0.10, 25.0), house_position + Vector3(0.0, -0.08, 0.0), park_mat)
@@ -1069,7 +1083,7 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
     return true
 
 
-func _build_imported_city_building(pos: Vector3, angle: float, asset_name: String, target_height: float) -> bool:
+func _build_imported_city_building(pos: Vector3, angle: float, asset_name: String, target_height: float, instance_label: String = "") -> bool:
     var asset_path := "res://assets/%s.glb" % asset_name if asset_name.begins_with("waterfront/") else "res://assets/city_buildings/%s.glb" % asset_name
     var packed := load(asset_path) as PackedScene
     if packed == null:
@@ -1085,7 +1099,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
         instance.free()
         return false
     var building := Node3D.new()
-    building.name = "ImportedCityBuilding_" + asset_name.replace("/", "_").replace("-", "_")
+    building.name = "ImportedCityBuilding_" + (instance_label if not instance_label.is_empty() else asset_name.replace("/", "_").replace("-", "_"))
     building.add_child(instance)
     var uniform_scale := target_height / local_bounds.size.y
     building.scale = Vector3.ONE * uniform_scale
