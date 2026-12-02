@@ -88,3 +88,45 @@ parts = [box((4.3, .12, 1.55), (0, 2.48, 0), PAINT),
 for x in (-1.95, 1.95):
     parts.append(box((.09, 2.45, .09), (x, 1.22, .69), STEEL))
 write("bus_shelter", parts)
+
+
+# Street bollard with reflective collar and weighted base.
+parts = [cylinder(.19, .12, (0, .06, 0), STEEL, 24),
+         cylinder(.075, .78, (0, .51, 0), PAINT, 20),
+         cylinder(.078, .10, (0, .79, 0), LAMP, 20),
+         cylinder(.068, .045, (0, .70, 0), LAMP, 20)]
+write("street_bollard", parts)
+
+# Municipal electrical/telecom cabinet with recessed access panel and vents.
+parts = [box((.82, 1.35, .58), (0, .72, 0), PAINT),
+         box((.66, 1.12, .035), (0, .74, .306), STEEL),
+         box((.48, .035, .025), (0, 1.13, .33), LAMP),
+         box((.48, .035, .025), (0, .35, .33), LAMP)]
+for y in (.52, .60, .68, .76, .84, .92):
+    parts.append(box((.24, .018, .018), (-.16, y, .333), STEEL))
+write("utility_cabinet", parts)
+
+# Concrete street planter with soil and a layered low-maintenance shrub.
+CONCRETE = material((112, 111, 103), 0.0, .96)
+SOIL = material((53, 43, 31), 0.0, 1.0)
+FOLIAGE = material((52, 83, 47), 0.0, .98)
+parts = [box((1.45, .55, 1.05), (0, .275, 0), CONCRETE),
+         box((1.22, .035, .82), (0, .565, 0), SOIL)]
+for x, z, radius, height in [(-.30, -.12, .28, .56), (0.0, .12, .32, .68), (.31, -.10, .25, .48)]:
+    shrub = trimesh.creation.icosphere(subdivisions=2, radius=radius)
+    shrub.apply_scale([1.0, height / (radius * 2.0), 0.9])
+    shrub.apply_translation([x, .58 + height * .38, z])
+    shrub.visual = trimesh.visual.TextureVisuals(material=FOLIAGE)
+    parts.append(shrub)
+write("street_planter", parts)
+
+# Fire hydrant with side outlets, cap and dark base flange.
+HYDRANT_RED = material((154, 42, 30), .08, .55)
+parts = [cylinder(.23, .10, (0, .05, 0), STEEL, 24),
+         cylinder(.14, .56, (0, .38, 0), HYDRANT_RED, 24),
+         cylinder(.16, .12, (0, .72, 0), HYDRANT_RED, 24),
+         cylinder(.09, .12, (0, .84, 0), LAMP, 20)]
+for side in (-1.0, 1.0):
+    parts.append(cylinder(.07, .24, (side * .17, .47, 0), HYDRANT_RED, 20))
+    parts.append(cylinder(.085, .06, (side * .29, .47, 0), LAMP, 20))
+write("street_hydrant", parts)
