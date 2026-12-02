@@ -128,6 +128,33 @@ func _apply_vehicle_material_quality(root: Node) -> void:
             continue
         mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
         mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+        if mesh_node.mesh == null:
+            continue
+        for surface_index in range(mesh_node.mesh.get_surface_count()):
+            var source := mesh_node.get_active_material(surface_index) as StandardMaterial3D
+            if source == null:
+                continue
+            var refined := source.duplicate(true) as StandardMaterial3D
+            if refined == null:
+                continue
+            var label := (source.resource_name + " " + mesh_node.name).to_lower()
+            if label.contains("glass") or label.contains("window"):
+                refined.metallic = 0.0
+                refined.roughness = minf(refined.roughness, 0.16)
+                refined.clearcoat_enabled = true
+                refined.clearcoat = 0.55
+            elif label.contains("tire") or label.contains("tyre") or label.contains("rubber"):
+                refined.metallic = 0.0
+                refined.roughness = maxf(refined.roughness, 0.88)
+            elif label.contains("chrome") or label.contains("metal") or label.contains("rim"):
+                refined.metallic = maxf(refined.metallic, 0.72)
+                refined.roughness = clampf(refined.roughness, 0.22, 0.42)
+            else:
+                refined.metallic = maxf(refined.metallic, 0.18)
+                refined.roughness = clampf(refined.roughness, 0.28, 0.48)
+                refined.clearcoat_enabled = true
+                refined.clearcoat = 0.28
+            mesh_node.set_surface_override_material(surface_index, refined)
 
 func _build_fallback_vehicle(car: CharacterBody3D, index: int) -> void:
     var paint := StandardMaterial3D.new()
