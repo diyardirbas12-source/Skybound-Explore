@@ -134,8 +134,8 @@ func _run_tests() -> void:
             _fail("A detailed residential house GLB failed to import: " + house_path)
             return
     var placed_residential_houses := city_node.find_children("ImportedCityBuilding_houses_*", "Node3D", true, false)
-    if placed_residential_houses.size() < 3:
-        _fail("The outer residential district must visibly place multiple imported house models.")
+    if placed_residential_houses.size() < 8:
+        _fail("The residential street must place eight imported houses; found %d." % placed_residential_houses.size())
         return
     var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
     if imported_city_buildings.size() < 3:
