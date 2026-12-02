@@ -72,6 +72,26 @@ func _run_tests() -> void:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
         return
     var city_node := world.get_node("City")
+    var sector_streamer_for_snapshot := city_node.get_node_or_null("SectorStreamer")
+    if sector_streamer_for_snapshot != null and sector_streamer_for_snapshot.has_method("get_inactive_packed_sectors"):
+        var sector_snapshot_root := Node3D.new()
+        sector_snapshot_root.name = "SectorValidationSnapshot"
+        city_node.add_child(sector_snapshot_root)
+        var packed_snapshots: Array = sector_streamer_for_snapshot.call("get_inactive_packed_sectors")
+        for packed_variant in packed_snapshots:
+            var packed_scene := packed_variant as PackedScene
+            if packed_scene == null:
+                continue
+            var preview := packed_scene.instantiate() as Node3D
+            if preview == null:
+                continue
+            preview.visible = false
+            sector_snapshot_root.add_child(preview)
+            for collision_variant in preview.find_children("*", "CollisionObject3D", true, false):
+                var collision := collision_variant as CollisionObject3D
+                if collision != null:
+                    collision.collision_layer = 0
+                    collision.collision_mask = 0
     var urban_glb_paths := [
         "res://assets/urban_modular/street_bench.glb",
         "res://assets/urban_modular/street_bin.glb",
