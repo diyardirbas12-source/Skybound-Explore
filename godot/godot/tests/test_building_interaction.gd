@@ -297,7 +297,8 @@ func _run_tests() -> void:
             local_corner.x += office_bounds.size.x if (corner_index & 1) != 0 else 0.0
             local_corner.y += office_bounds.size.y if (corner_index & 2) != 0 else 0.0
             local_corner.z += office_bounds.size.z if (corner_index & 4) != 0 else 0.0
-            office_min_y = minf(office_min_y, office_mesh_instance.to_global(local_corner).y)    if office_min_y == INF or absf(office_min_y - (-0.15)) > 0.04:
+            office_min_y = minf(office_min_y, office_mesh_instance.to_global(local_corner).y)
+    if office_min_y == INF or absf(office_min_y - (-0.15)) > 0.04:
         _fail("Normalized office GLB is not grounded: world-space bottom Y=%s." % office_min_y)
         return
     if office_meshes.size() < 5:
