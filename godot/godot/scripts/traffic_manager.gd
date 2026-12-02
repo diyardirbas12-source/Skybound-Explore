@@ -73,6 +73,9 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
         var visual := packed.instantiate() as Node3D
         if visual != null:
             visual.name = "TrafficVehicleGLB"
+            # Add to the active scene tree before reading global transforms.
+            # Calling global_transform on an unparented GLB produces engine errors.
+            car.add_child(visual)
             var bounds := _get_visual_bounds(visual)
             if bounds.size.x > 0.01 and bounds.size.y > 0.01 and bounds.size.z > 0.01:
                 # Fit the imported model to the established 4.1 m traffic footprint.
@@ -83,7 +86,6 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
                     0.02 - bounds.position.y * fit,
                     -bounds.get_center().z * fit
                 )
-            car.add_child(visual)
             _apply_vehicle_material_quality(visual)
             return
     # A missing asset is a build error, but retain a safe visible fallback for
