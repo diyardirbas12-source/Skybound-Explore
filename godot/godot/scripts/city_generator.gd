@@ -515,6 +515,9 @@ func _build_district_blocks() -> void:
                     "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower"
                 ]
                 var residential_cycle: Array[String] = [
+                    "houses/family-house", "houses/modern-house",
+                    "houses/stone-cottage", "houses/bungalow",
+                    "houses/townhouses", "houses/mediterranean-villa",
                     "residential_house", "waterfront/apartment_block",
                     "waterfront/mixed_tenant_block", "waterfront/korean_apartment_tower"
                 ]
@@ -522,8 +525,8 @@ func _build_district_blocks() -> void:
                 var target_height := rng.randf_range(12.0, 27.0) if ring_index == 0 else rng.randf_range(9.0, 21.0)
                 if ring_index == 2 and rng.randf() < 0.72:
                     asset = residential_cycle[rng.randi_range(0, residential_cycle.size() - 1)]
-                    if asset == "residential_house":
-                        target_height = rng.randf_range(8.5, 10.5)
+                    if asset.begins_with("houses/") or asset == "residential_house":
+                        target_height = rng.randf_range(8.5, 12.5)
                 if not _build_imported_city_building(block_position, angle, asset, target_height):
                     _build_building(block_position, ring_index, angle)
             else:
@@ -556,8 +559,13 @@ func _build_outer_districts() -> void:
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
             var target_height: float = [24.0, 38.0, 54.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
+            var outer_house_cycle: Array[String] = [
+                "houses/family-house", "houses/modern-house", "houses/stone-cottage",
+                "houses/bungalow", "houses/townhouses", "houses/mediterranean-villa"
+            ]
             if ring_index == 0 and block_index % 3 == 0:
-                placed = _build_imported_city_building(position, angle, "residential_house", rng.randf_range(8.5, 10.5))
+                var house_asset: String = outer_house_cycle[(block_index / 3) % outer_house_cycle.size()]
+                placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(8.5, 12.5))
             elif block_index % 4 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
