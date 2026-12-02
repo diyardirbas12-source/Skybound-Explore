@@ -41,6 +41,12 @@ func _run_tests() -> void:
     if absf(traffic_radius - authored_radius) > 0.15:
         _fail("AI traffic vehicle drifted outside its authored circular lane: expected %.2f, got %.2f." % [authored_radius, traffic_radius])
         return
+    if float(traffic_car.get("acceleration_rate")) <= 0.0 or float(traffic_car.get("braking_rate")) <= float(traffic_car.get("acceleration_rate")):
+        _fail("Traffic AI must use distinct smooth acceleration and stronger braking rates.")
+        return
+    if float(traffic_car.get("safe_following_distance")) <= float(traffic_car.get("emergency_braking_distance")):
+        _fail("Traffic AI following-distance thresholds are invalid.")
+        return
     if crowd_manager == null or not crowd_manager.has_method("set_crowd_limit"):
         _fail("PedestrianManager script did not load cleanly.")
         return
@@ -51,6 +57,16 @@ func _run_tests() -> void:
     if crowd_manager.get("pedestrians").size() < 4:
         _fail("The city must retain a minimum active pedestrian population.")
         return
+    var pedestrian_destinations: Array = crowd_manager.get("destinations")
+    var sidewalk_radii: Array = crowd_manager.get("sidewalk_radii")
+    for destination in pedestrian_destinations:
+        var destination_radius := Vector2(destination.x, destination.z).length()
+        var nearest_sidewalk_error := INF
+        for sidewalk_radius in sidewalk_radii:
+            nearest_sidewalk_error = minf(nearest_sidewalk_error, absf(destination_radius - float(sidewalk_radius)))
+        if nearest_sidewalk_error > 0.6:
+            _fail("Pedestrian route destination left its authored sidewalk ring.")
+            return
     var office_model := load("res://assets/town_midrise_office.glb") as PackedScene
     if office_model == null:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
