@@ -520,8 +520,28 @@ func _run_tests() -> void:
     if police_manager == null or not police_manager.has_method("raise_wanted_level"):
         _fail("Police pursuit manager is missing its wanted-level API.")
         return
+    if not police_manager.has_method("get_active_police_count") or not police_manager.has_method("clear_wanted_level"):
+        _fail("Police manager is missing its active-unit inspection or clear API.")
+        return
+    police_manager.set("response_delay", 0.0)
+    police_manager.call("raise_wanted_level", 1)
+    await create_timer(0.35).timeout
+    if int(police_manager.call("get_active_police_count")) != 1:
+        _fail("A wanted-level event did not spawn exactly one police response unit.")
+        return
+    var police_unit := police_manager.get("police_units")[0] as Node3D
+    if police_unit == null or police_unit.get_node_or_null("PoliceLightbar") == null:
+        _fail("Police response unit is missing its visual emergency lightbar.")
+        return
+    if police_unit.get_node_or_null("PoliceVehicleGLB") == null:
+        _fail("Police response unit did not instantiate the imported police vehicle GLB.")
+        return
+    police_manager.call("clear_wanted_level")
+    if int(police_manager.call("get_active_police_count")) != 0:
+        _fail("Clearing the wanted level did not remove active police units.")
+        return
 
-    print("WORLD_TESTS_OK: CC0 GLBs imported and placed, traffic vehicles moving, pedestrian and traffic quality hooks loaded, 3 interiors with entry/exit, return positions and collision checks passed.")
+    print("WORLD_TESTS_OK: GLB imports, traffic movement and lane retention, pedestrian AI hooks, three building interiors, collision, save/load, adaptive quality and police response lifecycle passed.")
     quit(0)
 
 func _fail(message: String) -> void:
