@@ -571,6 +571,13 @@ func _run_tests() -> void:
     if police_unit.get_node_or_null("PoliceVehicleGLB") == null:
         _fail("Police response unit did not instantiate the imported police vehicle GLB.")
         return
+    if not police_manager.has_method("_get_road_route_direction"):
+        _fail("Police pursuit is missing its ring-road/radial-avenue route planner.")
+        return
+    var police_route_direction: Vector3 = police_manager.call("_get_road_route_direction", police_unit)
+    if police_route_direction.length_squared() < 0.5 or absf(police_route_direction.y) > 0.001:
+        _fail("Police road-route planner returned an invalid or non-planar pursuit direction.")
+        return
     police_manager.call("clear_wanted_level")
     if int(police_manager.call("get_active_police_count")) != 0:
         _fail("Clearing the wanted level did not remove active police units.")
