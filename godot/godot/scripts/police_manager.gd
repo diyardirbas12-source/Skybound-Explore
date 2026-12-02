@@ -118,6 +118,15 @@ func _spawn_police_unit(index: int) -> void:
         if model != null:
             model.name = "PoliceVehicleGLB"
             unit.add_child(model)
+            var bounds := _get_vehicle_bounds(model)
+            if bounds.size.x > 0.01 and bounds.size.y > 0.01 and bounds.size.z > 0.01:
+                var fit := minf(2.0 / bounds.size.x, minf(1.48 / bounds.size.y, 4.1 / bounds.size.z))
+                model.scale = Vector3.ONE * fit
+                model.position = Vector3(-bounds.get_center().x * fit, 0.02 - bounds.position.y * fit, -bounds.get_center().z * fit)
+            for mesh_node in model.find_children("*", "MeshInstance3D", true, false):
+                var mesh_instance := mesh_node as MeshInstance3D
+                if mesh_instance != null:
+                    mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
     if unit.get_node_or_null("PoliceVehicleGLB") == null:
         push_warning("PoliceManager: police GLB missing; using fallback vehicle.")
         var fallback := MeshInstance3D.new()
@@ -133,38 +142,77 @@ func _spawn_police_unit(index: int) -> void:
 
     _add_siren_bar(unit)
     add_child(unit)
-    var spawn_offset := Vector3(cos(angle), 0.0, sin(angle)) * spawn_radius
-    unit.global_position = player.global_position + spawn_offset
+    var player_angle := atan2(player.global_position.z, player.global_position.x)
+    var spawn_angle := player_angle + angle
+    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0]
+    var player_radius := Vector2(player.global_position.x, player.global_position.z).length()
+    var road_radius: float = road_radii[0]
+    var best_error := INF
+    for candidate_radius in road_radii:
+        var error := absf(float(candidate_radius) - player_radius)
+        if error < best_error:
+            best_error = error
+            road_radius = float(candidate_radius)
+    var lane_offset := -1.7 if index % 2 == 0 else 1.7
+    var spawn_radius_on_lane := road_radius + lane_offset
+    unit.global_position = Vector3(cos(spawn_angle) * spawn_radius_on_lane, 0.0, sin(spawn_angle) * spawn_radius_on_lane)
     unit.look_at(Vector3(player.global_position.x, unit.global_position.y, player.global_position.z), Vector3.UP)
     police_units.append(unit)
     pursuit_speeds[unit.get_instance_id()] = 0.0
     obstacle_scan_timers[unit.get_instance_id()] = 0.0
 
 func _add_siren_bar(unit: Node3D) -> void:
-    var bar := MeshInstance3D.new()
+    var bar := Node3D.new()
     bar.name = "PoliceLightbar"
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(0.92, 0.13, 0.24)
-    bar.mesh = mesh
     bar.position = Vector3(0.0, 1.48, -0.12)
-    var material := StandardMaterial3D.new()
-    material.albedo_color = Color(0.12, 0.20, 0.95)
-    material.emission_enabled = true
-    material.emission = Color(0.1, 0.2, 1.0)
-    material.emission_energy_multiplier = 2.0
-    bar.material_override = material
     unit.add_child(bar)
-    siren_materials.append(material)
+    for side in [-1.0, 1.0]:
+        var lens := MeshInstance3D.new()
+        lens.name = "BlueLens" if side < 0.0 else "RedLens"
+        var mesh := BoxMesh.new()
+        mesh.size = Vector3(0.42, 0.13, 0.24)
+        lens.mesh = mesh
+        lens.position.x = side * 0.23
+        var material := StandardMaterial3D.new()
+        material.albedo_color = Color(0.12, 0.20, 0.95) if side < 0.0 else Color(0.85, 0.06, 0.05)
+        material.emission_enabled = true
+        material.emission = Color(0.1, 0.2, 1.0) if side < 0.0 else Color(1.0, 0.025, 0.01)
+        material.emission_energy_multiplier = 2.0
+        lens.material_override = material
+        bar.add_child(lens)
+        siren_materials.append(material)
+
+
+func _get_vehicle_bounds(root: Node3D) -> AABB:
+    root.force_update_transform()
+    var combined := AABB()
+    var found := false
+    for node in root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_node := node as MeshInstance3D
+        if mesh_node == null or mesh_node.mesh == null:
+            continue
+        mesh_node.force_update_transform()
+        var bounds: AABB = mesh_node.mesh.get_aabb() * mesh_node.global_transform
+        combined = bounds if not found else combined.merge(bounds)
+        found = true
+    return combined
 
 func _animate_siren(delta: float) -> void:
     if siren_materials.is_empty():
         return
     siren_phase = fposmod(siren_phase + delta * 5.0, TAU)
     var blue_on := sin(siren_phase) >= 0.0
-    for material in siren_materials:
-        if is_instance_valid(material):
-            material.albedo_color = Color(0.10, 0.20, 0.95) if blue_on else Color(0.85, 0.06, 0.05)
-            material.emission = Color(0.08, 0.18, 1.0) if blue_on else Color(1.0, 0.025, 0.01)
+    for index in range(siren_materials.size()):
+        var material := siren_materials[index]
+        if not is_instance_valid(material):
+            continue
+        var is_blue := index % 2 == 0
+        var active := is_blue == blue_on
+        var base_color := Color(0.10, 0.20, 0.95) if is_blue else Color(0.85, 0.06, 0.05)
+        var glow_color := Color(0.08, 0.18, 1.0) if is_blue else Color(1.0, 0.025, 0.01)
+        material.albedo_color = base_color if active else base_color.darkened(0.72)
+        material.emission = glow_color if active else Color.BLACK
+        material.emission_energy_multiplier = 2.0 if active else 0.0
 
 func _update_pursuit(delta: float) -> void:
     for unit in police_units:
