@@ -506,7 +506,7 @@ func _build_district_blocks() -> void:
                     _build_building(block_position, ring_index, angle)
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
-            elif rng.randf() < 0.58:
+            elif rng.randf() < 0.82:
                 # Prefer authored, textured architecture for most ordinary
                 # blocks. Procedural shells remain as a fallback and visual
                 # variation, rather than dominating the skyline as plain boxes.
@@ -515,13 +515,15 @@ func _build_district_blocks() -> void:
                     "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower"
                 ]
                 var residential_cycle: Array[String] = [
-                    "waterfront/apartment_block", "waterfront/mixed_tenant_block",
-                    "waterfront/korean_apartment_tower"
+                    "residential_house", "waterfront/apartment_block",
+                    "waterfront/mixed_tenant_block", "waterfront/korean_apartment_tower"
                 ]
                 var asset := architecture_cycle[rng.randi_range(0, architecture_cycle.size() - 1)]
                 var target_height := rng.randf_range(12.0, 27.0) if ring_index == 0 else rng.randf_range(9.0, 21.0)
-                if ring_index == 2 and rng.randf() < 0.62:
+                if ring_index == 2 and rng.randf() < 0.72:
                     asset = residential_cycle[rng.randi_range(0, residential_cycle.size() - 1)]
+                    if asset == "residential_house":
+                        target_height = rng.randf_range(8.5, 10.5)
                 if not _build_imported_city_building(block_position, angle, asset, target_height):
                     _build_building(block_position, ring_index, angle)
             else:
@@ -554,7 +556,9 @@ func _build_outer_districts() -> void:
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
             var target_height: float = [24.0, 38.0, 54.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
-            if block_index % 4 != 0:
+            if ring_index == 0 and block_index % 3 == 0:
+                placed = _build_imported_city_building(position, angle, "residential_house", rng.randf_range(8.5, 10.5))
+            elif block_index % 4 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
                 # The procedural fallback remains deliberately lightweight.
