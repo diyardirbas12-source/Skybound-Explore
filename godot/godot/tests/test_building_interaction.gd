@@ -467,8 +467,11 @@ func _run_tests() -> void:
     if float(vehicle.get("lateral_grip")) <= 0.0 or float(vehicle.get("suspension_stiffness")) <= 0.0:
         _fail("Vehicle tyre grip or suspension tuning is missing.")
         return
-    if vehicle.get_node_or_null("FrontGrille") == null or vehicle.get_node_or_null("Headlamp") == null:
-        _fail("Player vehicle exterior details are incomplete.")
+    if vehicle.get_node_or_null("FallbackVehicleVisual/FrontGrille") == null or vehicle.get_node_or_null("FallbackVehicleVisual/Headlamp") == null:
+        _fail("Player vehicle fallback exterior details are incomplete.")
+        return
+    if ResourceLoader.exists("res://assets/vehicles/suv.glb") and vehicle.get_node_or_null("PlayerVehicleGLB") == null:
+        _fail("Imported CC0 SUV was available but was not attached to the player vehicle.")
         return
     vehicle.enter_vehicle(player)
     if vehicle.driver != player or player.visible:
