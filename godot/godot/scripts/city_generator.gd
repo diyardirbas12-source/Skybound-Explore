@@ -1612,9 +1612,9 @@ func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
     if bounds.size.y < 2.0 or bounds.size.x < 0.5 or bounds.size.z < 0.5:
         return
 
-    var canopy_radius := clampf(maxf(bounds.size.x, bounds.size.z) * 0.34, 0.72, 2.25)
+    var canopy_radius := clampf(maxf(bounds.size.x, bounds.size.z) * 0.42, 0.90, 2.65)
     var canopy_center_y := bounds.position.y + bounds.size.y * 0.77
-    var canopy_half_height := maxf(0.55, bounds.size.y * 0.15)
+    var canopy_half_height := maxf(0.72, bounds.size.y * 0.19)
     var green_palette := [
         Color(0.18, 0.34, 0.13),
         Color(0.22, 0.39, 0.15),
@@ -1637,7 +1637,7 @@ func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
     leaves.transform_format = MultiMesh.TRANSFORM_3D
     leaves.use_colors = true
     leaves.mesh = leaf_mesh
-    leaves.instance_count = 260
+    leaves.instance_count = 420
     for index in range(leaves.instance_count):
         var angle := rng.randf_range(0.0, TAU)
         var radial := sqrt(rng.randf()) * canopy_radius
@@ -1657,30 +1657,33 @@ func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
     foliage.name = "BoundsFittedLeafCanopy"
     foliage.multimesh = leaves
     foliage.material_override = leaf_material
+    foliage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     imported_tree.add_child(foliage)
 
     # A small number of smooth, overlapping crown volumes prevents distant
     # foliage from disappearing between individual alpha-tested leaves.
     var crown_material := StandardMaterial3D.new()
-    crown_material.albedo_color = green_palette[posmod(variant, green_palette.size())]
+    crown_material.albedo_color = green_palette[posmod(variant, green_palette.size())].lightened(0.12)
     crown_material.roughness = 1.0
+    crown_material.cull_mode = BaseMaterial3D.CULL_DISABLED
     var crown_mesh := SphereMesh.new()
     crown_mesh.radial_segments = 24
     crown_mesh.rings = 12
     var crowns := MultiMesh.new()
     crowns.transform_format = MultiMesh.TRANSFORM_3D
     crowns.mesh = crown_mesh
-    crowns.instance_count = 11
+    crowns.instance_count = 18
     for index in range(crowns.instance_count):
         var angle := TAU * float(index) / float(crowns.instance_count) + rng.randf_range(-0.2, 0.2)
         var radial := rng.randf_range(0.0, canopy_radius * 0.66)
         var position := Vector3(cos(angle) * radial, canopy_center_y + rng.randf_range(-canopy_half_height * 0.72, canopy_half_height * 0.72), sin(angle) * radial)
-        var crown_scale := Vector3(rng.randf_range(0.42, 0.72), rng.randf_range(0.34, 0.56), rng.randf_range(0.42, 0.72))
+        var crown_scale := Vector3(rng.randf_range(0.34, 0.58), rng.randf_range(0.30, 0.48), rng.randf_range(0.34, 0.58))
         crowns.set_instance_transform(index, Transform3D(Basis.from_scale(crown_scale), position))
     var crown_instance := MultiMeshInstance3D.new()
     crown_instance.name = "DistantCanopyFill"
     crown_instance.multimesh = crowns
     crown_instance.material_override = crown_material
+    crown_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     imported_tree.add_child(crown_instance)
 
 
@@ -1711,6 +1714,10 @@ func _refine_imported_tree_materials(root_node: Node3D) -> void:
             refined.alpha_scissor_threshold = 0.38 if named_foliage else 0.22
             refined.cull_mode = BaseMaterial3D.CULL_DISABLED
             refined.roughness = maxf(refined.roughness, 0.88)
+            # Thin alpha-tested foliage creates oversized, noisy shadow patches
+            # on mobile renderers. Keep the leaf cards lit by the sun but do not
+            # let every card contribute a hard shadow to the road below.
+            mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             mesh_instance.set_surface_override_material(surface_index, refined)
 
 
@@ -1973,10 +1980,11 @@ func _build_lighting() -> void:
     sun_light = DirectionalLight3D.new()
     sun_light.rotation_degrees = Vector3(-48, -32, 0)
     sun_light.shadow_enabled = true
-    sun_light.directional_shadow_max_distance = 120.0
+    sun_light.shadow_opacity = 0.58
+    sun_light.directional_shadow_max_distance = 90.0
     sun_light.directional_shadow_blend_splits = true
-    sun_light.shadow_bias = 0.07
-    sun_light.shadow_normal_bias = 1.35
+    sun_light.shadow_bias = 0.10
+    sun_light.shadow_normal_bias = 1.75
     add_child(sun_light)
     var env := Environment.new()
     var sky := Sky.new()
@@ -1998,16 +2006,16 @@ func _build_lighting() -> void:
     env.background_mode = Environment.BG_SKY
     env.sky = sky
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 0.96
+    env.tonemap_exposure = 1.02
     env.tonemap_white = 4.8
     env.adjustment_enabled = true
     env.adjustment_brightness = 1.0
-    env.adjustment_contrast = 1.10
+    env.adjustment_contrast = 1.04
     env.adjustment_saturation = 0.94
     env.background_color = Color(0.45, 0.58, 0.69)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
     env.ambient_light_color = Color(0.62, 0.69, 0.78)
-    env.ambient_light_energy = 0.66
+    env.ambient_light_energy = 0.82
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
     env.fog_light_color = Color(0.61, 0.68, 0.74)
