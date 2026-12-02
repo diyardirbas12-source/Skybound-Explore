@@ -1,51 +1,82 @@
 extends Node3D
-## Bounded police response and pursuit. Raise the wanted level from gameplay events
-## through raise_wanted_level(); the number of active police units is capped.
+## Mobile-friendly police response with bounded pursuit units and obstacle-aware steering.
 
-@export var response_delay: float = 2.0
+@export_range(0.0, 15.0, 0.1) var response_delay: float = 2.0
 @export_range(1, 3, 1) var max_police_units: int = 2
-@export var pursuit_speed: float = 13.5
-@export var spawn_radius: float = 34.0
-@export var lose_radius: float = 95.0
+@export_range(5.0, 24.0, 0.5) var pursuit_speed: float = 13.5
+@export_range(5.0, 80.0, 1.0) var spawn_radius: float = 34.0
+@export_range(30.0, 220.0, 1.0) var lose_radius: float = 95.0
+@export_range(0.1, 1.0, 0.05) var steering_interval: float = 0.20
+@export_range(0.5, 8.0, 0.1) var acceleration: float = 4.5
+@export_flags_3d_physics var obstacle_collision_mask: int = 1
 
 var player: Node3D
 var wanted_level: int = 0
 var response_timer: float = 0.0
 var scan_accumulator: float = 0.0
 var police_units: Array[CharacterBody3D] = []
-const SCAN_INTERVAL := 0.20
+var siren_materials: Array[StandardMaterial3D] = []
+var siren_phase: float = 0.0
+var pursuit_speeds: Dictionary = {}
+var obstacle_scan_timers: Dictionary = {}
 
 func _ready() -> void:
-    player = get_parent().get_node_or_null("Player") as Node3D
+    _resolve_player()
+
+func _resolve_player() -> void:
+    if not is_instance_valid(player):
+        player = get_parent().get_node_or_null("Player") as Node3D
 
 func _process(delta: float) -> void:
+    _resolve_player()
     if not is_instance_valid(player):
         return
+    _prune_invalid_units()
     scan_accumulator += delta
-    if scan_accumulator < SCAN_INTERVAL:
+    if scan_accumulator < steering_interval:
+        _animate_siren(delta)
         return
-    var step := scan_accumulator
+    var step := minf(scan_accumulator, steering_interval * 2.0)
     scan_accumulator = 0.0
+
     if wanted_level > 0:
-        var nearest := INF
-        for unit in police_units:
-            if is_instance_valid(unit):
-                nearest = minf(nearest, unit.global_position.distance_to(player.global_position))
-        if police_units.is_empty() or nearest > lose_radius:
+        var nearest := _nearest_police_distance()
+        if police_units.size() < mini(max_police_units, wanted_level):
+            if police_units.is_empty() or nearest > lose_radius:
+                response_timer += step
+            else:
+                response_timer = 0.0
+            if response_timer >= response_delay:
+                _spawn_police_unit(police_units.size())
+                response_timer = 0.0
+        elif nearest > lose_radius * 1.8:
             response_timer += step
+            if response_timer >= 18.0:
+                clear_wanted_level()
         else:
             response_timer = 0.0
-        if response_timer >= response_delay and police_units.size() < min(max_police_units, wanted_level):
-            _spawn_police_unit(police_units.size())
-            response_timer = 0.0
-        if not police_units.is_empty() and nearest > lose_radius * 1.8:
-            response_timer += step
-            if response_timer > 18.0:
-                clear_wanted_level()
+
     _update_pursuit(step)
+    _animate_siren(step)
+
+func _nearest_police_distance() -> float:
+    var nearest := INF
+    for unit in police_units:
+        if is_instance_valid(unit):
+            nearest = minf(nearest, unit.global_position.distance_to(player.global_position))
+    return nearest
+
+func _prune_invalid_units() -> void:
+    for index in range(police_units.size() - 1, -1, -1):
+        var unit := police_units[index]
+        if not is_instance_valid(unit) or unit.is_queued_for_deletion():
+            police_units.remove_at(index)
+            if is_instance_valid(unit):
+                pursuit_speeds.erase(unit.get_instance_id())
+                obstacle_scan_timers.erase(unit.get_instance_id())
 
 func raise_wanted_level(levels: int = 1) -> void:
-    wanted_level = clampi(wanted_level + levels, 0, 3)
+    wanted_level = clampi(wanted_level + maxi(0, levels), 0, 3)
     response_timer = 0.0
 
 func clear_wanted_level() -> void:
@@ -55,6 +86,12 @@ func clear_wanted_level() -> void:
         if is_instance_valid(unit):
             unit.queue_free()
     police_units.clear()
+    pursuit_speeds.clear()
+    obstacle_scan_timers.clear()
+
+func get_active_police_count() -> int:
+    _prune_invalid_units()
+    return police_units.size()
 
 func _spawn_police_unit(index: int) -> void:
     var angle := PI + TAU * float(index) / float(maxi(1, max_police_units))
@@ -62,34 +99,67 @@ func _spawn_police_unit(index: int) -> void:
     unit.name = "PolicePursuit_%02d" % index
     unit.collision_layer = 2
     unit.collision_mask = 1
-    unit.position = player.global_position + Vector3(cos(angle), 0.0, sin(angle)) * spawn_radius
     var collision := CollisionShape3D.new()
     var box := BoxShape3D.new()
     box.size = Vector3(2.0, 1.4, 4.2)
     collision.shape = box
     collision.position.y = 0.7
     unit.add_child(collision)
+
     var path := "res://assets/vehicles/police.glb"
     var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
     if packed != null:
         var model := packed.instantiate() as Node3D
         if model != null:
             model.name = "PoliceVehicleGLB"
-            model.scale = Vector3.ONE * 1.0
             unit.add_child(model)
     if unit.get_node_or_null("PoliceVehicleGLB") == null:
-        push_warning("PoliceManager: police GLB missing; using minimal fallback.")
+        push_warning("PoliceManager: police GLB missing; using fallback vehicle.")
         var fallback := MeshInstance3D.new()
         var mesh := BoxMesh.new()
         mesh.size = Vector3(1.9, 0.7, 4.0)
         fallback.mesh = mesh
         fallback.position.y = 0.6
         var material := StandardMaterial3D.new()
-        material.albedo_color = Color(0.06, 0.12, 0.22)
+        material.albedo_color = Color(0.045, 0.09, 0.17)
+        material.roughness = 0.48
         fallback.material_override = material
         unit.add_child(fallback)
+
+    _add_siren_bar(unit)
     add_child(unit)
+    var spawn_offset := Vector3(cos(angle), 0.0, sin(angle)) * spawn_radius
+    unit.global_position = player.global_position + spawn_offset
+    unit.look_at(Vector3(player.global_position.x, unit.global_position.y, player.global_position.z), Vector3.UP)
     police_units.append(unit)
+    pursuit_speeds[unit.get_instance_id()] = 0.0
+    obstacle_scan_timers[unit.get_instance_id()] = 0.0
+
+func _add_siren_bar(unit: Node3D) -> void:
+    var bar := MeshInstance3D.new()
+    bar.name = "PoliceLightbar"
+    var mesh := BoxMesh.new()
+    mesh.size = Vector3(0.92, 0.13, 0.24)
+    bar.mesh = mesh
+    bar.position = Vector3(0.0, 1.48, -0.12)
+    var material := StandardMaterial3D.new()
+    material.albedo_color = Color(0.12, 0.20, 0.95)
+    material.emission_enabled = true
+    material.emission = Color(0.1, 0.2, 1.0)
+    material.emission_energy_multiplier = 2.0
+    bar.material_override = material
+    unit.add_child(bar)
+    siren_materials.append(material)
+
+func _animate_siren(delta: float) -> void:
+    if siren_materials.is_empty():
+        return
+    siren_phase = fposmod(siren_phase + delta * 5.0, TAU)
+    var blue_on := sin(siren_phase) >= 0.0
+    for material in siren_materials:
+        if is_instance_valid(material):
+            material.albedo_color = Color(0.10, 0.20, 0.95) if blue_on else Color(0.85, 0.06, 0.05)
+            material.emission = Color(0.08, 0.18, 1.0) if blue_on else Color(1.0, 0.025, 0.01)
 
 func _update_pursuit(delta: float) -> void:
     for unit in police_units:
@@ -98,8 +168,32 @@ func _update_pursuit(delta: float) -> void:
         var offset := player.global_position - unit.global_position
         offset.y = 0.0
         if offset.length_squared() < 0.1:
+            unit.velocity = Vector3.ZERO
             continue
+
         var direction := offset.normalized()
-        unit.velocity = direction * pursuit_speed
+        var instance_id := unit.get_instance_id()
+        var scan_timer := float(obstacle_scan_timers.get(instance_id, 0.0)) - delta
+        if scan_timer <= 0.0:
+            scan_timer = 0.25
+            var ray_start := unit.global_position + Vector3.UP * 0.85
+            var ray_end := ray_start + direction * 5.0
+            var query := PhysicsRayQueryParameters3D.create(ray_start, ray_end, obstacle_collision_mask)
+            query.exclude = [unit.get_rid()]
+            var hit := get_world_3d().direct_space_state.intersect_ray(query)
+            if not hit.is_empty():
+                var normal: Vector3 = hit.get("normal", Vector3.ZERO)
+                normal.y = 0.0
+                if normal.length_squared() > 0.01:
+                    var side := direction.cross(Vector3.UP).normalized()
+                    direction = (side * (1.0 if unit.get_instance_id() % 2 == 0 else -1.0) + normal.normalized() * 0.35).normalized()
+            obstacle_scan_timers[instance_id] = scan_timer
+
+        var current_speed := float(pursuit_speeds.get(instance_id, 0.0))
+        current_speed = move_toward(current_speed, pursuit_speed, acceleration * delta)
+        pursuit_speeds[instance_id] = current_speed
+        unit.velocity = direction * current_speed
+        unit.velocity.y = 0.0
         unit.move_and_slide()
-        unit.rotation.y = lerp_angle(unit.rotation.y, atan2(direction.x, direction.z), minf(1.0, delta * 4.5))
+        var desired_yaw := atan2(direction.x, direction.z)
+        unit.rotation.y = lerp_angle(unit.rotation.y, desired_yaw, minf(1.0, delta * 3.5))
