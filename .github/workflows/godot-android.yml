@@ -209,6 +209,13 @@ jobs:
 
           for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_mixeduse_tower; do
             MODEL_PATH="godot/godot/assets/city_buildings/$MODEL.glb"
+            # The first three models are optional downloads. Never fail the
+            # entire Android pipeline when their third-party host is unavailable;
+            # the city generator has authored/pinned and procedural fallbacks.
+            if [ ! -s "$MODEL_PATH" ]; then
+              echo "Optional architecture model missing; generator will use fallback: $MODEL_PATH"
+              continue
+            fi
             # Repack external and long-named source textures into compact embedded
             # WebP payloads. This avoids Godot importer cache failures on the
             # rounded-corner model's generated external PNG texture names.
