@@ -245,45 +245,50 @@ func _play_npc_animation(person: Node3D, moving: bool, running: bool = false) ->
 
 
 func _customize_pedestrian(character_root: Node3D, index: int) -> void:
-    # Share the imported skeleton and animation rig, but vary outfit colors,
-    # body proportions and gait speed to avoid a cloned crowd.
+    # Preserve the imported character's authored PBR textures and normal maps.
+    # Only tint existing surface materials; replacing them with new flat-color
+    # overrides erased skin/clothing detail and made the rig look synthetic.
     var shirt_colors := [
-        Color(0.16, 0.25, 0.39), Color(0.42, 0.20, 0.16),
-        Color(0.18, 0.34, 0.25), Color(0.48, 0.43, 0.34),
-        Color(0.28, 0.29, 0.34), Color(0.55, 0.49, 0.38),
-        Color(0.32, 0.22, 0.39), Color(0.68, 0.67, 0.60)
+        Color(0.82, 0.88, 0.96), Color(0.94, 0.76, 0.70),
+        Color(0.76, 0.91, 0.80), Color(0.96, 0.88, 0.73),
+        Color(0.82, 0.84, 0.92), Color(0.96, 0.91, 0.80),
+        Color(0.88, 0.78, 0.94), Color(0.98, 0.98, 0.92)
     ]
     var trouser_colors := [
-        Color(0.08, 0.10, 0.13), Color(0.18, 0.20, 0.24),
-        Color(0.25, 0.22, 0.18), Color(0.12, 0.19, 0.17)
+        Color(0.72, 0.76, 0.84), Color(0.82, 0.84, 0.90),
+        Color(0.88, 0.82, 0.73), Color(0.76, 0.86, 0.82)
     ]
-    var shirt := StandardMaterial3D.new()
-    shirt.albedo_color = shirt_colors[index % shirt_colors.size()]
-    shirt.roughness = 0.88
-    var trousers := StandardMaterial3D.new()
-    trousers.albedo_color = trouser_colors[(index * 3) % trouser_colors.size()]
-    trousers.roughness = 0.94
-    var skin := StandardMaterial3D.new()
-    var skin_tones := [
-        Color(0.72, 0.53, 0.40), Color(0.53, 0.35, 0.25),
-        Color(0.82, 0.66, 0.52), Color(0.36, 0.23, 0.17),
-        Color(0.64, 0.43, 0.31)
+    var skin_tints := [
+        Color(1.0, 0.94, 0.88), Color(0.91, 0.82, 0.75),
+        Color(1.0, 0.98, 0.91), Color(0.84, 0.75, 0.68),
+        Color(0.96, 0.87, 0.80)
     ]
-    skin.albedo_color = skin_tones[(index * 2) % skin_tones.size()]
     for node in character_root.find_children("*", "MeshInstance3D", true, false):
         var mesh_node := node as MeshInstance3D
-        if mesh_node == null:
+        if mesh_node == null or mesh_node.mesh == null:
             continue
-        var mesh_name := mesh_node.name.to_lower()
-        if mesh_name.contains("shirt") or mesh_name.contains("tshirt") or mesh_name.contains("top"):
-            mesh_node.material_override = shirt
-        elif mesh_name.contains("jean") or mesh_name.contains("trouser") or mesh_name.contains("pant"):
-            mesh_node.material_override = trousers
-        elif mesh_name.contains("skin") or mesh_name.contains("body") or mesh_name.contains("head"):
-            mesh_node.material_override = skin
-    var body_scale := rng.randf_range(0.94, 1.06)
+        var mesh_name := (mesh_node.name + " " + str(mesh_node.mesh.resource_name)).to_lower()
+        for surface_index in range(mesh_node.mesh.get_surface_count()):
+            var source := mesh_node.get_active_material(surface_index) as StandardMaterial3D
+            if source == null:
+                continue
+            var refined := source.duplicate(true) as StandardMaterial3D
+            if refined == null:
+                continue
+            if mesh_name.contains("shirt") or mesh_name.contains("tshirt") or mesh_name.contains("top"):
+                refined.albedo_color = refined.albedo_color * shirt_colors[index % shirt_colors.size()]
+                refined.roughness = maxf(refined.roughness, 0.72)
+            elif mesh_name.contains("jean") or mesh_name.contains("trouser") or mesh_name.contains("pant"):
+                refined.albedo_color = refined.albedo_color * trouser_colors[(index * 3) % trouser_colors.size()]
+                refined.roughness = maxf(refined.roughness, 0.82)
+            elif mesh_name.contains("skin") or mesh_name.contains("body") or mesh_name.contains("head"):
+                refined.albedo_color = refined.albedo_color * skin_tints[(index * 2) % skin_tints.size()]
+                refined.roughness = clampf(refined.roughness, 0.48, 0.78)
+                refined.subsurf_scatter_enabled = true
+                refined.subsurf_scatter_strength = 0.08
+            mesh_node.set_surface_override_material(surface_index, refined)
+    var body_scale := rng.randf_range(0.97, 1.03)
     character_root.scale = Vector3.ONE * body_scale
-
 
 func _project_to_sidewalk_ring(point: Vector3) -> Vector3:
     if sidewalk_radii.is_empty():
