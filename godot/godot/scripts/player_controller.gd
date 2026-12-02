@@ -92,18 +92,18 @@ func _refine_character_materials(root_node: Node3D) -> void:
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.18
             elif material_label.contains("skin") or material_label.contains("body") or material_label.contains("face"):
-                refined.roughness = 0.72
+                refined.roughness = 0.58
                 refined.metallic = 0.0
-                refined.metallic_specular = 0.38
+                refined.metallic_specular = 0.48
                 refined.subsurf_scatter_enabled = true
-                refined.subsurf_scatter_strength = 0.05
-                refined.subsurf_scatter_transmittance_color = Color(0.82, 0.48, 0.34)
+                refined.subsurf_scatter_strength = 0.12
+                refined.subsurf_scatter_transmittance_color = Color(0.88, 0.56, 0.43)
             elif material_label.contains("hair"):
-                refined.roughness = 0.68
+                refined.roughness = 0.48
                 refined.metallic = 0.0
-                refined.metallic_specular = 0.30
+                refined.metallic_specular = 0.42
                 refined.anisotropy_enabled = true
-                refined.anisotropy = 0.18
+                refined.anisotropy = 0.32
             else:
                 refined.roughness = maxf(refined.roughness, 0.76)
                 refined.metallic = minf(refined.metallic, 0.06)
