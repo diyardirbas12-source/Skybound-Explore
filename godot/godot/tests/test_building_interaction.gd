@@ -434,6 +434,20 @@ func _run_tests() -> void:
     if sector_streamer == null or not sector_streamer.has_method("get_active_sector_count") or int(sector_streamer.call("get_indexed_sector_count")) < 1 or int(sector_streamer.call("get_active_sector_count")) < 1:
         _fail("City sector streaming did not index and activate nearby sectors.")
         return
+    if not sector_streamer.has_method("get_packed_sector_count") or int(sector_streamer.call("get_packed_sector_count")) < 1 or int(sector_streamer.call("get_loaded_packed_sector_count")) < 1:
+        _fail("Packed city sectors were not serialized and loaded into the live scene.")
+        return
+    var saved_player_position := player.global_position
+    player.global_position = Vector3(900.0, 0.0, 900.0)
+    sector_streamer.call("_update_active_sectors")
+    if int(sector_streamer.call("get_active_sector_count")) != 0:
+        _fail("Distant city sectors did not unload from the active scene.")
+        return
+    player.global_position = saved_player_position
+    sector_streamer.call("_update_active_sectors")
+    if int(sector_streamer.call("get_loaded_packed_sector_count")) < 1:
+        _fail("City sectors did not reload when the player returned.")
+        return
     var weather_controller := city_node.get_node_or_null("WeatherController")
     if weather_controller == null or not weather_controller.has_method("get_weather_name"):
         _fail("Dynamic weather controller is missing.")
