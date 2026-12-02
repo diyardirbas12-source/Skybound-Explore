@@ -52,12 +52,14 @@ func _index_city_props() -> void:
         grouped[key].append(node)
         sector_centers[key] = _sector_center(key)
 
-    for key in grouped.keys():
+    for key_variant in grouped.keys():
+        var key: Vector2i = key_variant
         var nodes: Array = grouped[key]
         var sector_root := Node3D.new()
         sector_root.name = "PackedSector_%d_%d" % [key.x, key.y]
         city.add_child(sector_root)
-        for node in nodes:
+        for node_variant in nodes:
+            var node := node_variant as Node3D
             if is_instance_valid(node):
                 node.reparent(sector_root, true)
         _assign_packed_owners(sector_root, sector_root)
@@ -71,9 +73,11 @@ func _index_city_props() -> void:
             sector_root.free()
         else:
             push_warning("Sector %s could not be packed (error %d); using safe deactivation." % [str(key), pack_error])
-            for node in nodes:
+            for node_variant in nodes:
+                var node := node_variant as Node3D
                 if is_instance_valid(node):
                     node.reparent(city, true)
+                    _assign_packed_owners(city, node)
                     node_original_visibility[node.get_instance_id()] = node.visible
                     _cache_collision_state(node)
                     _set_sector_node_active(node, false)
@@ -108,7 +112,8 @@ func _sector_center(key: Vector2i) -> Vector3:
 func _update_active_sectors() -> void:
     if not is_instance_valid(player):
         return
-    for key in sector_centers.keys():
+    for key_variant in sector_centers.keys():
+        var key: Vector2i = key_variant
         var center: Vector3 = sector_centers[key]
         var distance := Vector2(center.x - player.global_position.x, center.z - player.global_position.z).length()
         var should_be_active := distance <= load_radius
@@ -129,7 +134,8 @@ func _load_sector(key: Vector2i) -> void:
         city.add_child(instance)
         active_instances[key] = instance
     else:
-        for node in sector_nodes.get(key, []):
+        for node_variant in sector_nodes.get(key, []):
+            var node := node_variant as Node3D
             if is_instance_valid(node):
                 _set_sector_node_active(node, true)
     active_sectors[key] = true
@@ -141,7 +147,8 @@ func _unload_sector(key: Vector2i) -> void:
             instance.queue_free()
         active_instances.erase(key)
     elif fallback_nodes.has(key):
-        for node in sector_nodes.get(key, []):
+        for node_variant in sector_nodes.get(key, []):
+            var node := node_variant as Node3D
             if is_instance_valid(node):
                 _set_sector_node_active(node, false)
     active_sectors.erase(key)
