@@ -568,7 +568,8 @@ func _build_outer_districts() -> void:
             # Keep the outer belts human-scaled: detached homes and apartment
             # blocks dominate the first belt, mid-rise housing the second, and
             # high-rise landmarks are concentrated toward the skyline belt.
-            var residential_chance := [0.72, 0.48, 0.18][ring_index]
+            var residential_chances: Array[float] = [0.72, 0.48, 0.18]
+            var residential_chance: float = residential_chances[ring_index]
             if rng.randf() < residential_chance:
                 if ring_index == 0 or rng.randf() < 0.55:
                     var house_asset: String = outer_house_cycle[int(block_index / 3 + ring_index) % outer_house_cycle.size()]
