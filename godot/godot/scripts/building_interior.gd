@@ -4,12 +4,16 @@ extends Node3D
 const EXTERIOR_DOORS: Array[Vector3] = [
     Vector3(64.7, 0.0, -32.8),
     Vector3(-55.45, 0.0, 36.84),
-    Vector3(-9.14, 0.0, -75.4)
+    Vector3(-9.14, 0.0, -75.4),
+    Vector3(122.0, 0.0, 116.0),
+    Vector3(-122.0, 0.0, -128.0)
 ]
 const INTERIOR_ORIGINS: Array[Vector3] = [
     Vector3(500.0, 0.0, 500.0),
     Vector3(500.0, 0.0, 540.0),
-    Vector3(500.0, 0.0, 580.0)
+    Vector3(500.0, 0.0, 580.0),
+    Vector3(500.0, 0.0, 620.0),
+    Vector3(500.0, 0.0, 660.0)
 ]
 const INTERACTION_DISTANCE := 4.2
 
@@ -67,12 +71,12 @@ func _leave(player: CharacterBody3D) -> void:
 
 func _build_room(index: int) -> void:
     interior_root = Node3D.new()
-    interior_root.name = ["CivicHouseInterior", "MarketHallInterior", "CommunityHouseInterior"][index]
+    interior_root.name = ["CivicHouseInterior", "MarketHallInterior", "CommunityHouseInterior", "ClinicInterior", "AutoWorkshopInterior"][index]
     interior_root.position = INTERIOR_ORIGINS[index]
     add_child(interior_root)
 
     var plaster := StandardMaterial3D.new()
-    plaster.albedo_color = [Color(0.72, 0.68, 0.58), Color(0.66, 0.63, 0.55), Color(0.70, 0.66, 0.59)][index]
+    plaster.albedo_color = [Color(0.72, 0.68, 0.58), Color(0.66, 0.63, 0.55), Color(0.70, 0.66, 0.59), Color(0.72, 0.78, 0.76), Color(0.48, 0.49, 0.47)][index]
     plaster.roughness = 0.94
     var plaster_noise := FastNoiseLite.new()
     plaster_noise.seed = 420 + index
@@ -125,6 +129,62 @@ func _build_room(index: int) -> void:
     _box(Vector3(3.3, 0.12, 0.18), Vector3(0.0, 2.4, 5.12), metal)
     _box(Vector3(2.4, 1.45, 0.12), Vector3(-3.1, 2.9, 5.12), wood)
     _box(Vector3(2.4, 1.45, 0.12), Vector3(3.1, 2.9, 5.12), wood)
+    # Distinct room identities: market shelves, community seating, clinic beds and workshop benches.
+    if index == 1:
+        for shelf_index in range(4):
+            var shelf_z := -3.4 + float(shelf_index) * 1.65
+            _box(Vector3(1.0, 1.8, 0.22), Vector3(-4.55, 1.0, shelf_z), wood)
+            _box(Vector3(1.0, 1.8, 0.22), Vector3(4.55, 1.0, shelf_z), wood)
+            for level in range(3):
+                _box(Vector3(0.42, 0.28, 0.34), Vector3(-4.45, 0.55 + float(level) * 0.52, shelf_z), metal)
+                _box(Vector3(0.42, 0.28, 0.34), Vector3(4.45, 0.55 + float(level) * 0.52, shelf_z), metal)
+    elif index == 2:
+        for table_x in [-2.8, 2.8]:
+            _box(Vector3(2.2, 0.18, 1.4), Vector3(table_x, 0.92, 1.0), wood)
+            for seat_z in [-0.15, 2.15]:
+                _box(Vector3(1.5, 0.12, 0.42), Vector3(table_x, 0.48, seat_z), wood)
+    elif index == 3:
+        var clinical_white := StandardMaterial3D.new()
+        clinical_white.albedo_color = Color(0.78, 0.83, 0.81)
+        clinical_white.roughness = 0.9
+        var clinical_teal := StandardMaterial3D.new()
+        clinical_teal.albedo_color = Color(0.10, 0.38, 0.39)
+        for bed_x in [-2.8, 2.8]:
+            _box(Vector3(2.5, 0.22, 1.0), Vector3(bed_x, 0.72, 1.0), clinical_white)
+            _box(Vector3(2.5, 0.12, 0.55), Vector3(bed_x, 0.88, 1.0), clinical_white)
+            _box(Vector3(0.16, 1.35, 1.2), Vector3(bed_x - 1.35, 1.05, 1.0), clinical_teal)
+        _box(Vector3(2.8, 0.95, 0.7), Vector3(0.0, 0.55, 3.5), clinical_white)
+        var clinic_sign := Label3D.new()
+        clinic_sign.text = "FIRST AID  •  CLINIC"
+        clinic_sign.position = Vector3(0.0, 3.8, -5.0)
+        clinic_sign.font_size = 34
+        clinic_sign.modulate = Color(0.25, 0.92, 0.76)
+        interior_root.add_child(clinic_sign)
+    elif index == 4:
+        var workshop_metal := StandardMaterial3D.new()
+        workshop_metal.albedo_color = Color(0.22, 0.25, 0.27)
+        workshop_metal.metallic = 0.48
+        workshop_metal.roughness = 0.62
+        _box(Vector3(4.4, 1.0, 1.0), Vector3(0.0, 0.55, 2.9), wood)
+        _box(Vector3(4.8, 1.8, 0.55), Vector3(-4.7, 1.0, 0.6), workshop_metal)
+        _box(Vector3(4.8, 1.8, 0.55), Vector3(4.7, 1.0, 0.6), workshop_metal)
+        for machine_x in [-2.5, 2.5]:
+            var machine := MeshInstance3D.new()
+            var machine_mesh := CylinderMesh.new()
+            machine_mesh.top_radius = 0.48
+            machine_mesh.bottom_radius = 0.58
+            machine_mesh.height = 1.25
+            machine.mesh = machine_mesh
+            machine.position = Vector3(machine_x, 0.78, -2.6)
+            machine.material_override = workshop_metal
+            interior_root.add_child(machine)
+        var workshop_sign := Label3D.new()
+        workshop_sign.text = "AUTO SERVICE  •  WORKSHOP"
+        workshop_sign.position = Vector3(0.0, 3.8, -5.0)
+        workshop_sign.font_size = 30
+        workshop_sign.modulate = Color(1.0, 0.72, 0.30)
+        interior_root.add_child(workshop_sign)
+
     # Side-wall window-like glazed panels and metal frames.
     var glass := StandardMaterial3D.new()
     glass.albedo_color = Color(0.12, 0.24, 0.30)
