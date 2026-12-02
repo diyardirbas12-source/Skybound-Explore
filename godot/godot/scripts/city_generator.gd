@@ -582,8 +582,9 @@ func _build_residential_street() -> void:
     var street_center_z := 220.0
     _box(self, Vector3(9.0, 0.14, 164.0), Vector3(street_center_x, -0.075, street_center_z), road_mat, true)
     _box(self, Vector3(0.16, 0.025, 164.0), Vector3(street_center_x, 0.012, street_center_z), road_line_mat)
-    for side in [-1.0, 1.0]:
-        var sidewalk_x := street_center_x + side * 6.0
+    for side_value in [-1.0, 1.0]:
+        var side: float = float(side_value)
+        var sidewalk_x: float = street_center_x + side * 6.0
         _box(self, Vector3(2.4, 0.18, 164.0), Vector3(sidewalk_x, -0.045, street_center_z), sidewalk_mat, true)
         _box(self, Vector3(0.22, 0.22, 164.0), Vector3(street_center_x + side * 4.62, -0.02, street_center_z), trim_mat)
         _box(self, Vector3(0.45, 0.12, 164.0), Vector3(street_center_x + side * 8.1, -0.06, street_center_z), park_mat)
@@ -600,8 +601,9 @@ func _build_residential_street() -> void:
     ]
     var house_z_positions: Array[float] = [154.0, 196.0, 238.0, 280.0]
     var house_index := 0
-    for side in [-1.0, 1.0]:
-        var house_x := street_center_x + side * 31.0
+    for side_value in [-1.0, 1.0]:
+        var side: float = float(side_value)
+        var house_x: float = street_center_x + side * 31.0
         for z_position in house_z_positions:
             var house_position := Vector3(house_x, 0.0, z_position)
             var house_asset: String = house_models[house_index % house_models.size()]
