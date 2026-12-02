@@ -204,3 +204,14 @@ func get_packed_sector_count() -> int:
 
 func get_loaded_packed_sector_count() -> int:
     return active_instances.size()
+
+func get_inactive_packed_sectors() -> Array[PackedScene]:
+    var result: Array[PackedScene] = []
+    for key_variant in packed_sectors.keys():
+        var key: Vector2i = key_variant
+        if active_instances.has(key):
+            continue
+        var packed := packed_sectors[key] as PackedScene
+        if packed != null:
+            result.append(packed)
+    return result
