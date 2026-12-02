@@ -137,6 +137,10 @@ func _run_tests() -> void:
     if placed_residential_houses.size() < 8:
         _fail("The residential street must place eight imported houses; found %d." % placed_residential_houses.size())
         return
+    var parked_residential_cars := city_node.find_children("ResidentialParkedCar_*", "Node3D", true, false)
+    if parked_residential_cars.size() < 4:
+        _fail("The residential street must contain four imported parked vehicles; found %d." % parked_residential_cars.size())
+        return
     var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
     if imported_city_buildings.size() < 3:
         _fail("The city must place multiple imported architectural landmarks across its expanded districts.")
