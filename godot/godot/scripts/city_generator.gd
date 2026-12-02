@@ -1080,7 +1080,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
         push_warning("Textured city building root is invalid: " + asset_path)
         return false
     var local_bounds := _get_local_mesh_bounds(instance)
-    if local_bounds.size.y < 2.0 or local_bounds.size.x < 1.0 or local_bounds.size.z < 1.0:
+    if local_bounds.size.y < 0.1 or local_bounds.size.x < 0.1 or local_bounds.size.z < 0.1:
         push_warning("Textured city building has invalid normalized bounds: " + str(local_bounds))
         instance.free()
         return false
