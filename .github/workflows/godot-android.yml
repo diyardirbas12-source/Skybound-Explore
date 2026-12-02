@@ -255,6 +255,17 @@ jobs:
             rm "$OUTPUT"
             test -s "$INPUT"
           done
+          # Normalize all eight independently rigged human GLBs through the same
+          # compatibility path before Godot imports their skeletons and animation clips.
+          PEOPLE_DIR="godot/godot/assets/people"
+          for MODEL in casual-man casual-woman business-man business-woman construction-worker soldier doctor runner-woman; do
+            INPUT="$PEOPLE_DIR/$MODEL.glb"
+            OUTPUT="$PEOPLE_DIR/$MODEL.godot.glb"
+            npx gltf-transform dequantize "$INPUT" "$OUTPUT"
+            node .github/scripts/densify_glb.mjs "$OUTPUT" "$INPUT"
+            rm "$OUTPUT"
+            test -s "$INPUT"
+          done
 
       - name: Set up Java
         uses: actions/setup-java@v4
