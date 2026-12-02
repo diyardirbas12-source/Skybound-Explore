@@ -1,13 +1,21 @@
 extends CharacterBody3D
 class_name DriveableVehicle
-## Lightweight arcade vehicle. Uses CharacterBody3D for predictable mobile physics.
+## Mobile-tuned vehicle dynamics: longitudinal acceleration, lateral tyre grip,
+## speed-sensitive steering, suspension response and collision-aware velocity.
 
-@export var acceleration: float = 16.0
-@export var reverse_acceleration: float = 9.0
+@export var acceleration: float = 13.5
+@export var reverse_acceleration: float = 7.0
 @export var max_forward_speed: float = 25.0
-@export var max_reverse_speed: float = 9.0
-@export var steering_rate: float = 1.65
-@export var drag: float = 5.0
+@export var max_reverse_speed: float = 8.0
+@export var steering_rate: float = 1.35
+@export var drag: float = 2.2
+@export var brake_acceleration: float = 24.0
+@export_range(1.0, 18.0, 0.5) var lateral_grip: float = 8.5
+@export_range(0.1, 2.0, 0.05) var steering_grip: float = 0.85
+@export_range(0.1, 1.0, 0.05) var handbrake_grip: float = 0.28
+@export_range(0.0, 0.5, 0.01) var suspension_travel: float = 0.18
+@export_range(1.0, 30.0, 0.5) var suspension_stiffness: float = 12.0
+@export_flags_3d_physics var ground_collision_mask: int = 1
 
 var driver: CharacterBody3D
 var speed: float = 0.0
@@ -16,8 +24,9 @@ var vehicle_camera: Camera3D
 var ignore_interact_until_release: bool = false
 var vehicle_wheels: Array[MeshInstance3D] = []
 var front_wheels: Array[MeshInstance3D] = []
+var wheel_rest_positions: Dictionary = {}
 var steering_input: float = 0.0
-@export var brake_acceleration: float = 30.0
+var body_roll: float = 0.0
 
 func _ready() -> void:
     _build_vehicle()
@@ -50,6 +59,7 @@ func _build_vehicle() -> void:
 
     var wheel_material := StandardMaterial3D.new()
     wheel_material.albedo_color = Color(0.025, 0.028, 0.032)
+    wheel_material.roughness = 0.94
     for x in [-1.04, 1.04]:
         for z in [-1.28, 1.28]:
             var wheel := MeshInstance3D.new()
@@ -64,6 +74,7 @@ func _build_vehicle() -> void:
             wheel.name = "VehicleWheel_%s_%s" % [str(x), str(z)]
             add_child(wheel)
             vehicle_wheels.append(wheel)
+            wheel_rest_positions[wheel.get_instance_id()] = wheel.position.y
             if z < 0.0:
                 front_wheels.append(wheel)
 
@@ -115,7 +126,6 @@ func _build_exterior_details(paint: StandardMaterial3D, glass: StandardMaterial3
     tail_lamp.emission_enabled = true
     tail_lamp.emission = Color(0.65, 0.018, 0.012)
     tail_lamp.emission_energy_multiplier = 0.8
-
     _add_detail_box("FrontLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, -2.04), dark_trim)
     _add_detail_box("RearLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, 2.04), dark_trim)
     _add_detail_box("FrontGrille", Vector3(0.72, 0.22, 0.045), Vector3(0, 0.72, -2.045), chrome)
@@ -128,7 +138,6 @@ func _build_exterior_details(paint: StandardMaterial3D, glass: StandardMaterial3
     _add_detail_box("RearPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, 2.13), chrome)
     _add_detail_box("RoofPanel", Vector3(1.36, 0.055, 1.35), Vector3(0, 1.86, -0.18), paint)
 
-
 func _add_detail_box(node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> MeshInstance3D:
     var detail := MeshInstance3D.new()
     detail.name = node_name
@@ -139,7 +148,6 @@ func _add_detail_box(node_name: String, dimensions: Vector3, local_position: Vec
     detail.material_override = material
     add_child(detail)
     return detail
-
 
 func enter_vehicle(player: CharacterBody3D) -> void:
     if driver != null or not is_instance_valid(player):
@@ -157,7 +165,12 @@ func enter_vehicle(player: CharacterBody3D) -> void:
 func exit_vehicle(player: CharacterBody3D) -> void:
     if driver != player:
         return
-    player.global_position = global_position + global_transform.basis.x * 2.4 + Vector3.UP * 0.25
+    var exit_position := global_position + global_transform.basis.x * 2.4 + Vector3.UP * 0.25
+    var query := PhysicsRayQueryParameters3D.create(global_position + Vector3.UP * 0.7, exit_position + Vector3.UP * 0.7, ground_collision_mask)
+    query.exclude = [get_rid(), player.get_rid()]
+    if not get_world_3d().direct_space_state.intersect_ray(query).is_empty():
+        exit_position = global_position - global_transform.basis.x * 2.4 + Vector3.UP * 0.25
+    player.global_position = exit_position
     player.global_rotation.y = global_rotation.y
     player.visible = true
     player.set("active_vehicle", null)
@@ -168,7 +181,6 @@ func exit_vehicle(player: CharacterBody3D) -> void:
         player_camera.current = true
     vehicle_camera.current = false
     driver = null
-    speed = 0.0
 
 func _physics_process(delta: float) -> void:
     if not is_on_floor():
@@ -177,10 +189,13 @@ func _physics_process(delta: float) -> void:
         velocity.y = 0.0
 
     if driver == null:
-        speed = move_toward(speed, 0.0, drag * delta)
-        velocity.x = -global_transform.basis.z.x * speed
-        velocity.z = -global_transform.basis.z.z * speed
+        var idle_forward := -global_transform.basis.z
+        var idle_speed := velocity.dot(idle_forward)
+        idle_speed = move_toward(idle_speed, 0.0, drag * delta)
+        velocity.x = idle_forward.x * idle_speed
+        velocity.z = idle_forward.z * idle_speed
         move_and_slide()
+        _update_suspension(delta)
         return
 
     if ignore_interact_until_release:
@@ -193,28 +208,75 @@ func _physics_process(delta: float) -> void:
     var throttle := Input.get_action_strength("move_forward") - Input.get_action_strength("move_back")
     var steering := Input.get_action_strength("move_right") - Input.get_action_strength("move_left")
     steering_input = steering
-    if throttle > 0.0:
-        var forward_accel := acceleration if speed >= 0.0 else brake_acceleration
-        speed = move_toward(speed, max_forward_speed, forward_accel * throttle * delta)
-    elif throttle < 0.0:
-        var reverse_accel := reverse_acceleration if speed <= 0.0 else brake_acceleration
-        speed = move_toward(speed, -max_reverse_speed, reverse_accel * -throttle * delta)
-    else:
-        speed = move_toward(speed, 0.0, drag * delta)
+    var forward := -global_transform.basis.z
+    var right := global_transform.basis.x
+    var planar_velocity := Vector3(velocity.x, 0.0, velocity.z)
+    var longitudinal_speed := planar_velocity.dot(forward)
+    var lateral_speed := planar_velocity.dot(right)
 
-    # Steering authority grows progressively with road speed; counter-steering
-    # naturally reverses when backing up instead of rotating like a tank.
-    var steer_factor := clampf(absf(speed) / 8.0, 0.0, 1.0)
-    if absf(speed) > 0.15:
-        rotation.y -= steering * steering_rate * steer_factor * signf(speed) * delta
+    if throttle > 0.0:
+        var target_speed := max_forward_speed * throttle
+        var rate := acceleration if longitudinal_speed >= -0.2 else brake_acceleration
+        longitudinal_speed = move_toward(longitudinal_speed, target_speed, rate * delta)
+    elif throttle < 0.0:
+        var target_speed := max_reverse_speed * throttle
+        var rate := reverse_acceleration if longitudinal_speed <= 0.2 else brake_acceleration
+        longitudinal_speed = move_toward(longitudinal_speed, target_speed, rate * -throttle * delta)
+    else:
+        longitudinal_speed = move_toward(longitudinal_speed, 0.0, drag * delta)
+
+    var handbrake := Input.is_action_pressed("move_back") and longitudinal_speed > 2.0
+    var grip := lateral_grip * (handbrake_grip if handbrake else 1.0)
+    lateral_speed = move_toward(lateral_speed, 0.0, grip * delta)
+    var speed_ratio := clampf(absf(longitudinal_speed) / 7.0, 0.0, 1.0)
+    var traction_factor := clampf(1.0 - absf(lateral_speed) / 18.0, 0.35, 1.0)
+    var yaw_rate := steering * steering_rate * speed_ratio * steering_grip * traction_factor
+    if longitudinal_speed < -0.1:
+        yaw_rate = -yaw_rate
+    rotation.y -= yaw_rate * delta
+
+    speed = longitudinal_speed
+    forward = -global_transform.basis.z
+    right = global_transform.basis.x
+    velocity.x = forward.x * longitudinal_speed + right.x * lateral_speed
+    velocity.z = forward.z * longitudinal_speed + right.z * lateral_speed
 
     for wheel in vehicle_wheels:
         if is_instance_valid(wheel):
-            wheel.rotate_object_local(Vector3.RIGHT, speed * delta / 0.39)
+            wheel.rotate_object_local(Vector3.RIGHT, longitudinal_speed * delta / 0.39)
     for wheel in front_wheels:
         if is_instance_valid(wheel):
             wheel.rotation.y = -steering_input * 0.32
 
-    velocity.x = -global_transform.basis.z.x * speed
-    velocity.z = -global_transform.basis.z.z * speed
+    body_roll = lerpf(body_roll, -steering * speed_ratio * 0.045, minf(1.0, delta * 5.0))
     move_and_slide()
+    if get_slide_collision_count() > 0:
+        var collision := get_last_slide_collision()
+        var collision_normal := collision.get_normal()
+        var impact_speed := Vector3(velocity.x, 0.0, velocity.z).length()
+        if impact_speed > 3.0:
+            var normal_component := Vector3(velocity.x, 0.0, velocity.z).dot(collision_normal)
+            if normal_component < 0.0:
+                velocity -= collision_normal * normal_component * 1.25
+                speed *= 0.72
+    _update_suspension(delta)
+
+func _update_suspension(delta: float) -> void:
+    if not is_inside_tree():
+        return
+    var space := get_world_3d().direct_space_state
+    for wheel in vehicle_wheels:
+        if not is_instance_valid(wheel):
+            continue
+        var rest_y := float(wheel_rest_positions.get(wheel.get_instance_id(), 0.4))
+        var mount := to_global(Vector3(wheel.position.x, 0.48, wheel.position.z))
+        var query := PhysicsRayQueryParameters3D.create(mount, mount - Vector3.UP * 0.72, ground_collision_mask)
+        query.exclude = [get_rid()]
+        var hit := space.intersect_ray(query)
+        var target_y := rest_y
+        if not hit.is_empty():
+            var hit_position: Vector3 = hit.get("position", mount - Vector3.UP * 0.48)
+            var distance := mount.distance_to(hit_position)
+            var compression := clampf((0.50 - distance) * suspension_stiffness * 0.025, -suspension_travel, suspension_travel)
+            target_y += compression
+        wheel.position.y = move_toward(wheel.position.y, target_y, maxf(0.01, suspension_stiffness * delta * 0.025))
