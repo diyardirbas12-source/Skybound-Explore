@@ -54,6 +54,20 @@ func _ready() -> void:
     _build_lighting()
     _build_street_lighting()
     _build_modular_urban_props()
+    _install_runtime_world_systems()
+
+func _install_runtime_world_systems() -> void:
+    var player_node := get_parent().get_node_or_null("Player") as Node3D
+    var streamer := Node3D.new()
+    streamer.name = "SectorStreamer"
+    streamer.set_script(load("res://scripts/sector_streamer.gd"))
+    add_child(streamer)
+    streamer.call_deferred("configure", self, player_node)
+
+    var weather := Node.new()
+    weather.name = "WeatherController"
+    weather.set_script(load("res://scripts/weather_controller.gd"))
+    add_child(weather)
 
 func _process(delta: float) -> void:
     day_phase = fposmod(day_phase + delta / full_day_seconds, 1.0)
