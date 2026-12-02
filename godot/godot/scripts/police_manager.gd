@@ -56,8 +56,12 @@ func _process(delta: float) -> void:
         else:
             response_timer = 0.0
 
-    _update_pursuit(step)
     _animate_siren(step)
+
+func _physics_process(delta: float) -> void:
+    _resolve_player()
+    if is_instance_valid(player) and not police_units.is_empty():
+        _update_pursuit(delta)
 
 func _nearest_police_distance() -> float:
     var nearest := INF
@@ -88,6 +92,7 @@ func clear_wanted_level() -> void:
     police_units.clear()
     pursuit_speeds.clear()
     obstacle_scan_timers.clear()
+    siren_materials.clear()
 
 func get_active_police_count() -> int:
     _prune_invalid_units()
