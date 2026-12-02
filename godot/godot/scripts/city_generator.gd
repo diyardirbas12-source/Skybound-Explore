@@ -544,7 +544,7 @@ func _build_outer_districts() -> void:
     # footprint while preserving clear corridors for radial avenues.
     var outer_radii: Array[float] = [260.0, 345.0, 425.0]
     var block_counts: Array[int] = [48, 60, 72]
-    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper", "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower"]
+    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper", "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower", "waterfront/apartment_block", "waterfront/mixed_tenant_block"]
     for ring_index in range(outer_radii.size()):
         var base_radius: float = outer_radii[ring_index]
         var block_count: int = block_counts[ring_index]
@@ -559,15 +559,23 @@ func _build_outer_districts() -> void:
             var radius := base_radius + rng.randf_range(-8.0, 8.0)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
-            var target_height: float = [24.0, 38.0, 54.0][ring_index] + rng.randf_range(-4.0, 6.0)
+            var target_height: float = [24.0, 32.0, 48.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
             var outer_house_cycle: Array[String] = [
                 "houses/family-house", "houses/modern-house", "houses/stone-cottage",
                 "houses/bungalow", "houses/townhouses", "houses/mediterranean-villa"
             ]
-            if ring_index == 0 and block_index % 3 == 0:
-                var house_asset: String = outer_house_cycle[int(block_index / 3) % outer_house_cycle.size()]
-                placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(8.5, 12.5))
+            # Keep the outer belts human-scaled: detached homes and apartment
+            # blocks dominate the first belt, mid-rise housing the second, and
+            # high-rise landmarks are concentrated toward the skyline belt.
+            var residential_chance := [0.72, 0.48, 0.18][ring_index]
+            if rng.randf() < residential_chance:
+                if ring_index == 0 or rng.randf() < 0.55:
+                    var house_asset: String = outer_house_cycle[int(block_index / 3 + ring_index) % outer_house_cycle.size()]
+                    placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(8.5, 12.5))
+                else:
+                    var apartment_asset: String = "waterfront/apartment_block" if block_index % 2 == 0 else "waterfront/mixed_tenant_block"
+                    placed = _build_imported_city_building(position, angle, apartment_asset, rng.randf_range(15.0, 22.0))
             elif block_index % 10 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
