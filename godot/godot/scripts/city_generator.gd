@@ -741,7 +741,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
         push_warning("District GLB root is invalid: " + asset_path)
         return null
     var local_bounds := _get_local_mesh_bounds(instance)
-    if local_bounds.size.y < 2.0 or local_bounds.size.x < 1.0 or local_bounds.size.z < 1.0:
+    if local_bounds.size.y < 0.1 or local_bounds.size.x < 0.1 or local_bounds.size.z < 0.1:
         push_warning("District GLB has invalid bounds: " + asset_path + " " + str(local_bounds))
         instance.free()
         return null
