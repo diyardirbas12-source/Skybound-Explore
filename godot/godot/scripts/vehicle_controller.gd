@@ -27,12 +27,18 @@ var front_wheels: Array[MeshInstance3D] = []
 var wheel_rest_positions: Dictionary = {}
 var steering_input: float = 0.0
 var body_roll: float = 0.0
+var vehicle_visual_root: Node3D
+var imported_wheels: Array[MeshInstance3D] = []
 
 func _ready() -> void:
     _build_vehicle()
     add_to_group("driveable_vehicles")
 
 func _build_vehicle() -> void:
+    var fallback_root := Node3D.new()
+    fallback_root.name = "FallbackVehicleVisual"
+    add_child(fallback_root)
+    vehicle_visual_root = fallback_root
     var body_mesh := MeshInstance3D.new()
     var body := BoxMesh.new()
     body.size = Vector3(2.0, 0.72, 4.0)
@@ -43,7 +49,7 @@ func _build_vehicle() -> void:
     paint.metallic = 0.62
     paint.roughness = 0.3
     body_mesh.material_override = paint
-    add_child(body_mesh)
+    fallback_root.add_child(body_mesh)
 
     var cabin_mesh := MeshInstance3D.new()
     var cabin := BoxMesh.new()
@@ -55,7 +61,7 @@ func _build_vehicle() -> void:
     glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
     glass.metallic = 0.25
     cabin_mesh.material_override = glass
-    add_child(cabin_mesh)
+    fallback_root.add_child(cabin_mesh)
 
     var wheel_material := StandardMaterial3D.new()
     wheel_material.albedo_color = Color(0.025, 0.028, 0.032)
@@ -72,7 +78,7 @@ func _build_vehicle() -> void:
             wheel.position = Vector3(x, 0.4, z)
             wheel.material_override = wheel_material
             wheel.name = "VehicleWheel_%s_%s" % [str(x), str(z)]
-            add_child(wheel)
+            fallback_root.add_child(wheel)
             vehicle_wheels.append(wheel)
             wheel_rest_positions[wheel.get_instance_id()] = wheel.position.y
             if z < 0.0:
@@ -91,9 +97,10 @@ func _build_vehicle() -> void:
             hub_material.metallic = 0.82
             hub_material.roughness = 0.24
             hub.material_override = hub_material
-            add_child(hub)
+            fallback_root.add_child(hub)
 
-    _build_exterior_details(paint, glass)
+    _build_exterior_details(fallback_root, paint, glass)
+    _try_add_imported_player_vehicle(fallback_root)
 
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -108,7 +115,7 @@ func _build_vehicle() -> void:
     vehicle_camera.fov = 78.0
     add_child(vehicle_camera)
 
-func _build_exterior_details(paint: StandardMaterial3D, glass: StandardMaterial3D) -> void:
+func _build_exterior_details(parent: Node3D, paint: StandardMaterial3D, glass: StandardMaterial3D) -> void:
     var dark_trim := StandardMaterial3D.new()
     dark_trim.albedo_color = Color(0.045, 0.052, 0.06)
     dark_trim.roughness = 0.72
@@ -126,19 +133,19 @@ func _build_exterior_details(paint: StandardMaterial3D, glass: StandardMaterial3
     tail_lamp.emission_enabled = true
     tail_lamp.emission = Color(0.65, 0.018, 0.012)
     tail_lamp.emission_energy_multiplier = 0.8
-    _add_detail_box("FrontLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, -2.04), dark_trim)
-    _add_detail_box("RearLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, 2.04), dark_trim)
-    _add_detail_box("FrontGrille", Vector3(0.72, 0.22, 0.045), Vector3(0, 0.72, -2.045), chrome)
+    _add_detail_box(parent, "FrontLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, -2.04), dark_trim)
+    _add_detail_box(parent, "RearLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, 2.04), dark_trim)
+    _add_detail_box(parent, "FrontGrille", Vector3(0.72, 0.22, 0.045), Vector3(0, 0.72, -2.045), chrome)
     for x in [-0.69, 0.69]:
-        _add_detail_box("Headlamp", Vector3(0.42, 0.19, 0.055), Vector3(x, 0.94, -2.035), headlamp)
-        _add_detail_box("RearLamp", Vector3(0.38, 0.20, 0.055), Vector3(x, 0.91, 2.035), tail_lamp)
-        _add_detail_box("SideMirror", Vector3(0.20, 0.13, 0.24), Vector3(x * 1.38, 1.43, -0.78), dark_trim)
-        _add_detail_box("DoorHandle", Vector3(0.22, 0.045, 0.035), Vector3(x * 0.99, 1.05, 0.15), chrome)
-    _add_detail_box("FrontPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, -2.13), chrome)
-    _add_detail_box("RearPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, 2.13), chrome)
-    _add_detail_box("RoofPanel", Vector3(1.36, 0.055, 1.35), Vector3(0, 1.86, -0.18), paint)
+        _add_detail_box(parent, "Headlamp", Vector3(0.42, 0.19, 0.055), Vector3(x, 0.94, -2.035), headlamp)
+        _add_detail_box(parent, "RearLamp", Vector3(0.38, 0.20, 0.055), Vector3(x, 0.91, 2.035), tail_lamp)
+        _add_detail_box(parent, "SideMirror", Vector3(0.20, 0.13, 0.24), Vector3(x * 1.38, 1.43, -0.78), dark_trim)
+        _add_detail_box(parent, "DoorHandle", Vector3(0.22, 0.045, 0.035), Vector3(x * 0.99, 1.05, 0.15), chrome)
+    _add_detail_box(parent, "FrontPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, -2.13), chrome)
+    _add_detail_box(parent, "RearPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, 2.13), chrome)
+    _add_detail_box(parent, "RoofPanel", Vector3(1.36, 0.055, 1.35), Vector3(0, 1.86, -0.18), paint)
 
-func _add_detail_box(node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> MeshInstance3D:
+func _add_detail_box(parent: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> MeshInstance3D:
     var detail := MeshInstance3D.new()
     detail.name = node_name
     var mesh := BoxMesh.new()
@@ -146,8 +153,65 @@ func _add_detail_box(node_name: String, dimensions: Vector3, local_position: Vec
     detail.mesh = mesh
     detail.position = local_position
     detail.material_override = material
-    add_child(detail)
+    parent.add_child(detail)
     return detail
+
+func _try_add_imported_player_vehicle(fallback_root: Node3D) -> void:
+    const model_path := "res://assets/vehicles/suv.glb"
+    if not ResourceLoader.exists(model_path):
+        return
+    var packed := load(model_path) as PackedScene
+    if packed == null:
+        push_warning("Player vehicle GLB could not be loaded; using the safe procedural fallback.")
+        return
+    var visual := packed.instantiate() as Node3D
+    if visual == null:
+        push_warning("Player vehicle GLB root is not Node3D; using the safe procedural fallback.")
+        return
+    visual.name = "PlayerVehicleGLB"
+    add_child(visual)
+    var bounds := _get_vehicle_visual_bounds(visual)
+    if bounds.size.x <= 0.01 or bounds.size.y <= 0.01 or bounds.size.z <= 0.01:
+        visual.queue_free()
+        push_warning("Player vehicle GLB has invalid mesh bounds; using the safe procedural fallback.")
+        return
+    var fit := minf(2.08 / bounds.size.x, minf(1.92 / bounds.size.y, 4.18 / bounds.size.z))
+    visual.scale = Vector3.ONE * fit
+    visual.position = Vector3(
+        -bounds.get_center().x * fit,
+        0.02 - bounds.position.y * fit,
+        -bounds.get_center().z * fit
+    )
+    for node in visual.find_children("*", "MeshInstance3D", true, false):
+        var mesh_node := node as MeshInstance3D
+        if mesh_node == null:
+            continue
+        mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+        var lower_name := mesh_node.name.to_lower()
+        if lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("tyre"):
+            imported_wheels.append(mesh_node)
+    fallback_root.visible = false
+    vehicle_visual_root = visual
+
+
+func _get_vehicle_visual_bounds(root: Node3D) -> AABB:
+    var result := AABB()
+    var found := false
+    var inverse_root := root.global_transform.affine_inverse()
+    var mesh_nodes := root.find_children("*", "MeshInstance3D", true, false)
+    if root is MeshInstance3D:
+        mesh_nodes.push_front(root)
+    for node in mesh_nodes:
+        var mesh_node := node as MeshInstance3D
+        if mesh_node == null or mesh_node.mesh == null:
+            continue
+        var relative_transform := inverse_root * mesh_node.global_transform
+        var local_bounds: AABB = mesh_node.mesh.get_aabb() * relative_transform
+        result = local_bounds if not found else result.merge(local_bounds)
+        found = true
+    return result
+
 
 func enter_vehicle(player: CharacterBody3D) -> void:
     if driver != null or not is_instance_valid(player):
@@ -247,8 +311,13 @@ func _physics_process(delta: float) -> void:
     for wheel in front_wheels:
         if is_instance_valid(wheel):
             wheel.rotation.y = -steering_input * 0.32
+    for wheel in imported_wheels:
+        if is_instance_valid(wheel):
+            wheel.rotate_object_local(Vector3.RIGHT, longitudinal_speed * delta / 0.39)
 
     body_roll = lerpf(body_roll, -steering * speed_ratio * 0.045, minf(1.0, delta * 5.0))
+    if is_instance_valid(vehicle_visual_root):
+        vehicle_visual_root.rotation.z = body_roll
     move_and_slide()
     if get_slide_collision_count() > 0:
         var collision := get_last_slide_collision()
