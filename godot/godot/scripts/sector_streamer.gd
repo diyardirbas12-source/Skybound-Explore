@@ -57,7 +57,7 @@ func _sector_key(position: Vector3) -> Vector2i:
 func _cache_collision_state(root: Node) -> void:
     var stack: Array[Node] = [root]
     while not stack.is_empty():
-        var node := stack.pop_back()
+        var node: Node = stack.pop_back()
         if node is CollisionShape3D:
             var shape := node as CollisionShape3D
             body_collision_state[shape.get_instance_id()] = {"disabled": shape.disabled}
@@ -100,7 +100,7 @@ func _set_sector_node_active(root: Node3D, active: bool) -> void:
     root.visible = bool(node_original_visibility.get(root.get_instance_id(), true)) if active else false
     var stack: Array[Node] = [root]
     while not stack.is_empty():
-        var node := stack.pop_back()
+        var node: Node = stack.pop_back()
         if node is CollisionShape3D:
             var shape := node as CollisionShape3D
             var state: Dictionary = body_collision_state.get(shape.get_instance_id(), {})
