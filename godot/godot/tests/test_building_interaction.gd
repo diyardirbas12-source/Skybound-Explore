@@ -442,6 +442,17 @@ func _run_tests() -> void:
     if mission_manager == null or not mission_manager.has_method("get_current_objective") or str(mission_manager.call("get_current_objective")).is_empty():
         _fail("Mission manager did not initialize a current objective.")
         return
+    if str(mission_manager.call("get_current_objective")) != "Visit the market hall":
+        _fail("Mission sequence starts with an already-completed spawn-area objective.")
+        return
+    if int(mission_manager.call("get_mission_index")) != 0:
+        _fail("Mission manager did not initialize its sequence index.") 
+        return
+
+    var waterfront := city_node.get_node_or_null("WaterfrontSea") as MeshInstance3D
+    if waterfront == null or not (waterfront.mesh is PlaneMesh) or not (waterfront.material_override is ShaderMaterial):
+        _fail("Animated reflective waterfront water is missing.")
+        return
 
     var quality := world.get_node("AdaptiveQuality")
     quality.set("quality_tier", 0)
