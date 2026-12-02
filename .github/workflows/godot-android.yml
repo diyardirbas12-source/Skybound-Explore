@@ -167,7 +167,7 @@ jobs:
           for MODEL in sedan suv; do
             # Do not quantize vehicle vertex attributes: gltf-transform emits KHR_mesh_quantization,
           # which this pinned Godot importer does not support. Texture WebP compression remains enabled.
-          npx gltf-transform optimize "$VEHICLE_DIR/$MODEL.glb" "$VEHICLE_DIR/$MODEL.optimized.glb" --simplify-ratio 0.18 --simplify-error 0.01 --texture-size 1024 --texture-compress webp
+          npx gltf-transform optimize "$VEHICLE_DIR/$MODEL.glb" "$VEHICLE_DIR/$MODEL.optimized.glb" --simplify-ratio 0.18 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress false
             mv "$VEHICLE_DIR/$MODEL.optimized.glb" "$VEHICLE_DIR/$MODEL.glb"
           done
 
