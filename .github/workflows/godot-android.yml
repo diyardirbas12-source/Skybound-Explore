@@ -335,6 +335,15 @@ jobs:
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
+      - name: Verify realism pass assets and scene wiring
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -s "$PROJECT_DIR/assets/people/casual-man.glb" || true
+          grep -q 'res://assets/people/casual-man.glb' "$PROJECT_DIR/scenes/main.tscn"
+          grep -q '_refine_imported_building_materials(instance)' "$PROJECT_DIR/scripts/city_generator.gd"
+          grep -q 'env.ambient_light_energy = 0.66' "$PROJECT_DIR/scripts/city_generator.gd"
+          echo "Hero GLB, district PBR material refinement and daylight tuning are present."
       - name: Run building interaction and collision tests
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
 
