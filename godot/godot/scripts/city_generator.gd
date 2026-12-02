@@ -1403,6 +1403,11 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     ]
     var selected_tree_path: String = tree_model_paths[posmod(variant, tree_model_paths.size())]
     var selected_tree_scene := load(selected_tree_path) as PackedScene
+    # The current downloaded tree GLBs render with missing/ineffective leaf
+    # alpha on the Android Compatibility renderer (verified in Build 421
+    # screenshots). Use the detailed local broadleaf fallback until those
+    # source materials pass a mobile foliage validation render.
+    selected_tree_scene = null
     if selected_tree_scene != null:
         var imported_root := Node3D.new()
         imported_root.name = "NaturalBroadleafTree"
@@ -1476,7 +1481,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     leaves.transform_format = MultiMesh.TRANSFORM_3D
     leaves.use_colors = true
     leaves.mesh = leaf_mesh
-    leaves.instance_count = 420
+    leaves.instance_count = 720
     for leaf_index in range(leaves.instance_count):
         var angle := rng.randf_range(0.0, TAU)
         var radial := sqrt(rng.randf()) * 1.62
@@ -1509,12 +1514,12 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_lobes.transform_format = MultiMesh.TRANSFORM_3D
     canopy_lobes.use_colors = true
     canopy_lobes.mesh = canopy_mesh
-    canopy_lobes.instance_count = 23
+    canopy_lobes.instance_count = 30
     for lobe_index in range(canopy_lobes.instance_count):
         var angle := TAU * float(lobe_index) / float(canopy_lobes.instance_count) + rng.randf_range(-0.18, 0.18)
-        var radial := rng.randf_range(0.35, 1.55)
-        var lobe_position := Vector3(cos(angle) * radial, rng.randf_range(4.05, 5.48), sin(angle) * radial)
-        var lobe_scale := Vector3(rng.randf_range(0.42, 0.78), rng.randf_range(0.34, 0.62), rng.randf_range(0.42, 0.76))
+        var radial := rng.randf_range(0.28, 1.42)
+        var lobe_position := Vector3(cos(angle) * radial, rng.randf_range(4.12, 5.34), sin(angle) * radial)
+        var lobe_scale := Vector3(rng.randf_range(0.48, 0.82), rng.randf_range(0.38, 0.66), rng.randf_range(0.48, 0.82))
         canopy_lobes.set_instance_transform(lobe_index, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
         var canopy_tone := rng.randf_range(0.82, 1.18)
         canopy_lobes.set_instance_color(lobe_index, Color(0.14 * canopy_tone, 0.34 * canopy_tone, 0.075 * canopy_tone, 1.0))
