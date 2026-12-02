@@ -55,6 +55,17 @@ func _capture_world() -> void:
         quit(5)
         return
 
+    # Inspect the newly authored outer residential street instead of relying
+    # only on distant skyline views. This is where the imported real-scale
+    # family houses, cottages, townhouses and villas are placed.
+    capture_camera.global_position = Vector3(138.0, 23.0, 232.0)
+    capture_camera.look_at(Vector3(171.0, 8.0, 194.0), Vector3.UP)
+    for frame_index in range(5):
+        await process_frame
+    if not _save_view(viewport, "SkyboundExplorer-Residential.png"):
+        quit(6)
+        return
+
     quit(0)
 
 

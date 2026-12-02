@@ -4,7 +4,7 @@ extends Node3D
 const TRAFFIC_VEHICLE_SCRIPT := preload("res://scripts/traffic_vehicle.gd")
 
 @export_range(0, 12, 1) var traffic_count: int = 6
-@export var ring_radii: Array[float] = [88.0, 145.0, 205.0]
+@export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
 @export var speed_min: float = 7.0
 @export var speed_max: float = 10.0
 @export var random_seed: int = 28117
@@ -35,7 +35,7 @@ func _spawn_traffic_vehicle(index: int) -> void:
     var direction := 1.0 if lane_slot % 2 == 0 else -1.0
     var lane_offset := -1.7 if direction > 0.0 else 1.7
     var radius: float = ring_radii[ring_index] + lane_offset
-    var angle := 0.55 + float(lane_slot) * TAU / 3.0
+    var angle := PI * 0.5 + float(lane_slot) * TAU / 3.0
     var car := CharacterBody3D.new()
     car.name = "TrafficCar_%02d" % index
     car.set_script(TRAFFIC_VEHICLE_SCRIPT)

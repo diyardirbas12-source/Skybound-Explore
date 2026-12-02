@@ -328,6 +328,7 @@ jobs:
           test -s build/SkyboundExplorer-World.png
           test -s build/SkyboundExplorer-Ruins.png
           test -s build/SkyboundExplorer-Waterfront.png
+          test -s build/SkyboundExplorer-Residential.png
           file build/SkyboundExplorer-World.png build/SkyboundExplorer-Ruins.png build/SkyboundExplorer-Waterfront.png
 
       - name: Upload real gameplay screenshot

@@ -133,6 +133,10 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(house_path) or not (load(house_path) is PackedScene):
             _fail("A detailed residential house GLB failed to import: " + house_path)
             return
+    var placed_residential_houses := city_node.find_children("ImportedCityBuilding_houses_*", "Node3D", true, false)
+    if placed_residential_houses.size() < 3:
+        _fail("The outer residential district must visibly place multiple imported house models.")
+        return
     var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
     if imported_city_buildings.size() < 3:
         _fail("The city must place multiple imported architectural landmarks across its expanded districts.")
@@ -353,8 +357,12 @@ func _run_tests() -> void:
         _fail("The rigged player is missing walk or run animation clips.")
         return
     var hero_meshes := hero.find_children("*", "MeshInstance3D", true, false)
-    if hero_meshes.size() < 5 or int(player.get("attached_character_mesh_count")) < 4:
-        _fail("The hero GLB, hair, shirt, jeans and shoes did not all attach to the shared skeleton.")
+    var hero_scene := player.get("character_model_scene") as PackedScene
+    if hero_scene == null or not hero_scene.resource_path.ends_with("/assets/people/casual-man.glb"):
+        _fail("The player must use the dedicated detailed casual-man character model.")
+        return
+    if hero_meshes.is_empty() or int(player.get("attached_character_mesh_count")) < 1:
+        _fail("The complete player character GLB has no renderable mesh.")
         return
     var loaded_people: Array = crowd_manager.get("npc_character_scenes")
     if loaded_people.size() < 8:

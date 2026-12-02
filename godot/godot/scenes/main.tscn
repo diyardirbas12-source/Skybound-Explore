@@ -11,7 +11,7 @@
 [ext_resource type="Script" path="res://scripts/traffic_manager.gd" id="9_traffic"]
 [ext_resource type="Script" path="res://scripts/police_manager.gd" id="11_police"]
 [ext_resource type="Script" path="res://scripts/mission_manager.gd" id="12_missions"]
-[ext_resource type="PackedScene" path="res://assets/character/human_base_anim.glb" id="10_character"]
+[ext_resource type="PackedScene" path="res://assets/people/casual-man.glb" id="10_character"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.38

@@ -55,12 +55,22 @@ func _load_character_model() -> void:
     character_visual.position = model_position_offset + Vector3(0.0, -0.875, 0.0)
     character_visual.rotation.y = deg_to_rad(model_yaw_offset_degrees)
     add_child(character_visual)
-    attached_character_mesh_count = CharacterAssembler.attach_skinned_parts(character_visual, PackedStringArray([
-        "res://assets/character/hair_short02.glb",
-        "res://assets/character/clothing_tshirt.glb",
-        "res://assets/character/clothing_jeans.glb",
-        "res://assets/character/clothing_shoes.glb"
-    ]))
+    # Dedicated Vinish people assets are complete dressed characters with their
+    # own faces, skeletons and animation clips. Do not layer the older MakeHuman
+    # hair/clothing meshes over them; keep those attachments only for the legacy base.
+    var is_complete_people_model := character_model_scene.resource_path.contains("/assets/people/")
+    if is_complete_people_model:
+        var model_meshes := character_visual.find_children("*", "MeshInstance3D", true, false)
+        if character_visual is MeshInstance3D:
+            model_meshes.push_front(character_visual)
+        attached_character_mesh_count = model_meshes.size()
+    else:
+        attached_character_mesh_count = CharacterAssembler.attach_skinned_parts(character_visual, PackedStringArray([
+            "res://assets/character/hair_short02.glb",
+            "res://assets/character/clothing_tshirt.glb",
+            "res://assets/character/clothing_jeans.glb",
+            "res://assets/character/clothing_shoes.glb"
+        ]))
     _refine_character_materials(character_visual)
     if fallback_visual != null:
         fallback_visual.visible = false

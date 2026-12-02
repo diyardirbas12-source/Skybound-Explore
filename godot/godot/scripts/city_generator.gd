@@ -1692,11 +1692,11 @@ func _build_lighting() -> void:
     sky_material = ProceduralSkyMaterial.new()
     # Natural daylight gradient with a soft cloud layer; avoid the flat,
     # uniform cyan sky that made the city read like a blockout scene.
-    sky_material.sky_top_color = Color(0.105, 0.265, 0.49)
-    sky_material.sky_horizon_color = Color(0.66, 0.735, 0.79)
+    sky_material.sky_top_color = Color(0.075, 0.225, 0.47)
+    sky_material.sky_horizon_color = Color(0.48, 0.63, 0.80)
     sky_material.sky_curve = 0.24
     sky_material.sky_cover = _create_cloud_cover_texture()
-    sky_material.sky_cover_modulate = Color(0.92, 0.95, 1.0, 0.34)
+    sky_material.sky_cover_modulate = Color(0.92, 0.96, 1.0, 0.46)
     sky_material.ground_bottom_color = Color(0.16, 0.18, 0.17)
     sky_material.ground_horizon_color = Color(0.54, 0.58, 0.57)
     sky_material.ground_curve = 0.30
@@ -1707,8 +1707,8 @@ func _build_lighting() -> void:
     env.background_mode = Environment.BG_SKY
     env.sky = sky
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 1.05
-    env.tonemap_white = 5.2
+    env.tonemap_exposure = 0.96
+    env.tonemap_white = 4.8
     env.adjustment_enabled = true
     env.adjustment_brightness = 1.0
     env.adjustment_contrast = 1.10
@@ -1792,10 +1792,10 @@ func _update_day_night() -> void:
     var env: Environment = world_environment.environment
     env.ambient_light_energy = lerpf(0.28, 0.82, daylight)
     env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
-    env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.42, 0.57, 0.72), daylight)
+    env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.34, 0.51, 0.70), daylight)
     if sky_material != null:
-        sky_material.sky_top_color = Color(0.012, 0.022, 0.055).lerp(Color(0.20, 0.37, 0.58), daylight)
-        sky_material.sky_horizon_color = Color(0.035, 0.045, 0.085).lerp(Color(0.70, 0.76, 0.79), daylight)
+        sky_material.sky_top_color = Color(0.012, 0.022, 0.055).lerp(Color(0.075, 0.245, 0.53), daylight)
+        sky_material.sky_horizon_color = Color(0.035, 0.045, 0.085).lerp(Color(0.49, 0.64, 0.81), daylight)
         sky_material.ground_bottom_color = Color(0.015, 0.018, 0.03).lerp(Color(0.20, 0.22, 0.21), daylight)
         sky_material.ground_horizon_color = Color(0.07, 0.08, 0.12).lerp(Color(0.58, 0.60, 0.57), daylight)
         if warm_factor > 0.0:
