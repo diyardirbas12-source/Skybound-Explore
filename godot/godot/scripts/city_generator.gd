@@ -764,6 +764,9 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     if instance == null:
         push_warning("District GLB root is invalid: " + asset_path)
         return null
+    # Apply the same physically based glass, metal, masonry and plaster tuning
+    # used by the rest of the city to waterfront and landmark GLBs as well.
+    _refine_imported_building_materials(instance)
     var local_bounds := _get_local_mesh_bounds(instance)
     if local_bounds.size.y < 0.1 or local_bounds.size.x < 0.1 or local_bounds.size.z < 0.1:
         push_warning("District GLB has invalid bounds: " + asset_path + " " + str(local_bounds))
@@ -1991,11 +1994,11 @@ func _build_lighting() -> void:
     sky_material = ProceduralSkyMaterial.new()
     # Natural daylight gradient with a soft cloud layer; avoid the flat,
     # uniform cyan sky that made the city read like a blockout scene.
-    sky_material.sky_top_color = Color(0.075, 0.23, 0.46)
-    sky_material.sky_horizon_color = Color(0.50, 0.68, 0.84)
-    sky_material.sky_curve = 0.24
+    sky_material.sky_top_color = Color(0.12, 0.29, 0.48)
+    sky_material.sky_horizon_color = Color(0.58, 0.72, 0.84)
+    sky_material.sky_curve = 0.30
     sky_material.sky_cover = _create_cloud_cover_texture()
-    sky_material.sky_cover_modulate = Color(0.94, 0.97, 1.0, 0.28)
+    sky_material.sky_cover_modulate = Color(0.96, 0.98, 1.0, 0.18)
     sky_material.ground_bottom_color = Color(0.16, 0.18, 0.17)
     sky_material.ground_horizon_color = Color(0.54, 0.58, 0.57)
     sky_material.ground_curve = 0.30
@@ -2006,20 +2009,20 @@ func _build_lighting() -> void:
     env.background_mode = Environment.BG_SKY
     env.sky = sky
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 1.02
+    env.tonemap_exposure = 0.96
     env.tonemap_white = 4.8
     env.adjustment_enabled = true
     env.adjustment_brightness = 1.0
-    env.adjustment_contrast = 1.04
-    env.adjustment_saturation = 0.94
+    env.adjustment_contrast = 1.08
+    env.adjustment_saturation = 1.02
     env.background_color = Color(0.45, 0.58, 0.69)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_color = Color(0.62, 0.69, 0.78)
-    env.ambient_light_energy = 0.82
+    env.ambient_light_color = Color(0.54, 0.61, 0.68)
+    env.ambient_light_energy = 0.66
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
     env.fog_light_color = Color(0.61, 0.68, 0.74)
-    env.fog_density = 0.00018
+    env.fog_density = 0.00012
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
