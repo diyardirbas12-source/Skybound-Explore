@@ -206,6 +206,7 @@ func _spawn_pedestrian(index: int) -> void:
                 "res://assets/character/clothing_jeans.glb",
                 "res://assets/character/clothing_shoes.glb"
             ]))
+            _customize_pedestrian(character_instance, index)
             var npc_anim := CharacterAssembler.find_animation_player(character_instance)
             if npc_anim != null:
                 npc_animations[person.get_instance_id()] = npc_anim
@@ -230,6 +231,47 @@ func _play_npc_animation(person: Node3D, moving: bool) -> void:
             break
     if desired != "" and anim.current_animation != desired:
         anim.play(desired, 0.2)
+
+
+func _customize_pedestrian(character_root: Node3D, index: int) -> void:
+    # Share the imported skeleton and animation rig, but vary outfit colors,
+    # body proportions and gait speed to avoid a cloned crowd.
+    var shirt_colors := [
+        Color(0.16, 0.25, 0.39), Color(0.42, 0.20, 0.16),
+        Color(0.18, 0.34, 0.25), Color(0.48, 0.43, 0.34),
+        Color(0.28, 0.29, 0.34), Color(0.55, 0.49, 0.38),
+        Color(0.32, 0.22, 0.39), Color(0.68, 0.67, 0.60)
+    ]
+    var trouser_colors := [
+        Color(0.08, 0.10, 0.13), Color(0.18, 0.20, 0.24),
+        Color(0.25, 0.22, 0.18), Color(0.12, 0.19, 0.17)
+    ]
+    var shirt := StandardMaterial3D.new()
+    shirt.albedo_color = shirt_colors[index % shirt_colors.size()]
+    shirt.roughness = 0.88
+    var trousers := StandardMaterial3D.new()
+    trousers.albedo_color = trouser_colors[(index * 3) % trouser_colors.size()]
+    trousers.roughness = 0.94
+    var skin := StandardMaterial3D.new()
+    var skin_tones := [
+        Color(0.72, 0.53, 0.40), Color(0.53, 0.35, 0.25),
+        Color(0.82, 0.66, 0.52), Color(0.36, 0.23, 0.17),
+        Color(0.64, 0.43, 0.31)
+    ]
+    skin.albedo_color = skin_tones[(index * 2) % skin_tones.size()]
+    for node in character_root.find_children("*", "MeshInstance3D", true, false):
+        var mesh_node := node as MeshInstance3D
+        if mesh_node == null:
+            continue
+        var mesh_name := mesh_node.name.to_lower()
+        if mesh_name.contains("shirt") or mesh_name.contains("tshirt") or mesh_name.contains("top"):
+            mesh_node.material_override = shirt
+        elif mesh_name.contains("jean") or mesh_name.contains("trouser") or mesh_name.contains("pant"):
+            mesh_node.material_override = trousers
+        elif mesh_name.contains("skin") or mesh_name.contains("body") or mesh_name.contains("head"):
+            mesh_node.material_override = skin
+    var body_scale := rng.randf_range(0.94, 1.06)
+    character_root.scale = Vector3.ONE * body_scale
 
 
 func _choose_next_destination(index: int) -> void:
