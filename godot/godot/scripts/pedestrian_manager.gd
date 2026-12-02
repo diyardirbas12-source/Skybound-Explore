@@ -2,7 +2,7 @@ extends Node3D
 ## Lightweight pedestrian crowd with proximity reactions and simple separation.
 ## Distinct licensed rigged human GLBs provide textured pedestrian visuals and baked locomotion clips.
 
-@export_range(4, 24, 1) var pedestrian_count: int = 12
+@export_range(4, 24, 1) var pedestrian_count: int = 16
 @export var walk_speed_min: float = 1.0
 @export var walk_speed_max: float = 1.7
 @export var sidewalk_radii: Array[float] = [35.0, 81.0, 138.0, 198.0]
@@ -147,7 +147,14 @@ func _spawn_pedestrian(index: int) -> void:
     person.name = "Pedestrian_%02d" % index
     var radius: float = sidewalk_radii[rng.randi_range(0, sidewalk_radii.size() - 1)]
     var angle := rng.randf_range(0.0, TAU)
-    person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+    if index < 8:
+        # Seed the new residential street with a visible, mixed pedestrian
+        # population instead of scattering every resident around empty rings.
+        var street_side := -1.0 if index % 2 == 0 else 1.0
+        var street_z := 154.0 + float(index / 2) * 34.0 + rng.randf_range(-4.0, 4.0)
+        person.position = Vector3(165.0 + street_side * 6.0, 0.0, street_z)
+    else:
+        person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 
     var outfit := StandardMaterial3D.new()
     var palette := [
