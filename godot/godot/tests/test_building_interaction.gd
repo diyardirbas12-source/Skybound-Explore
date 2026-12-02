@@ -121,6 +121,18 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(city_asset_path) or not (load(city_asset_path) is PackedScene):
             _fail("Textured CC0 city building failed to import: " + city_asset_path)
             return
+    var realistic_house_paths: Array[String] = [
+        "res://assets/city_buildings/houses/family-house.glb",
+        "res://assets/city_buildings/houses/modern-house.glb",
+        "res://assets/city_buildings/houses/stone-cottage.glb",
+        "res://assets/city_buildings/houses/bungalow.glb",
+        "res://assets/city_buildings/houses/townhouses.glb",
+        "res://assets/city_buildings/houses/mediterranean-villa.glb"
+    ]
+    for house_path in realistic_house_paths:
+        if not ResourceLoader.exists(house_path) or not (load(house_path) is PackedScene):
+            _fail("A detailed residential house GLB failed to import: " + house_path)
+            return
     var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
     if imported_city_buildings.size() < 3:
         _fail("The city must place multiple imported architectural landmarks across its expanded districts.")
@@ -344,9 +356,32 @@ func _run_tests() -> void:
     if hero_meshes.size() < 5 or int(player.get("attached_character_mesh_count")) < 4:
         _fail("The hero GLB, hair, shirt, jeans and shoes did not all attach to the shared skeleton.")
         return
+    var loaded_people: Array = crowd_manager.get("npc_character_scenes")
+    if loaded_people.size() < 8:
+        _fail("The city must import all eight distinct rigged pedestrian models; loaded %d." % loaded_people.size())
+        return
+    for person_index in range(8):
+        var person_scene := loaded_people[person_index] as PackedScene
+        var person_model := person_scene.instantiate() as Node3D if person_scene != null else null
+        if person_model == null or CharacterAssembler.find_skeleton(person_model) == null:
+            _fail("A distinct pedestrian model is missing its humanoid skeleton at index %d." % person_index)
+            return
+        var person_animation := CharacterAssembler.find_animation_player(person_model)
+        if person_animation == null:
+            _fail("A distinct pedestrian model is missing its animation player at index %d." % person_index)
+            return
+        var has_person_walk := false
+        var has_person_run := false
+        for person_clip in person_animation.get_animation_list():
+            has_person_walk = has_person_walk or person_clip.to_lower().contains("walk")
+            has_person_run = has_person_run or person_clip.to_lower().contains("run")
+        if not has_person_walk or not has_person_run:
+            _fail("A distinct pedestrian model is missing walk/run clips at index %d." % person_index)
+            return
+        person_model.free()
     var first_pedestrian: Node3D = crowd_manager.get("pedestrians")[0]
     if first_pedestrian.get_node_or_null("RiggedPedestrian") == null:
-        _fail("Pedestrians are not using the shared rigged human GLB.")
+        _fail("Pedestrians are not using the distinct rigged character pack.")
         return
 
     # All buildings actually placed in the city are checked below in world space.
@@ -590,6 +625,10 @@ func _run_tests() -> void:
     for vehicle_path in [
         "res://assets/vehicles/sedan.glb",
         "res://assets/vehicles/suv.glb",
+        "res://assets/vehicles/sport-sedan.glb",
+        "res://assets/vehicles/boxy-off-roader.glb",
+        "res://assets/vehicles/rear-engine-sports-coupe.glb",
+        "res://assets/vehicles/hot-hatchback.glb",
         "res://assets/vehicles/police.glb"
     ]:
         if not ResourceLoader.exists(vehicle_path) or not (load(vehicle_path) is PackedScene):
