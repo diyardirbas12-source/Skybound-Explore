@@ -501,6 +501,24 @@ func _run_tests() -> void:
             _fail("Interior side wall has no collision for building index %d." % index)
             return
 
+    # CC0 vehicle GLBs must be present and importable before traffic can use them.
+    for vehicle_path in [
+        "res://assets/vehicles/sedan.glb",
+        "res://assets/vehicles/suv.glb",
+        "res://assets/vehicles/police.glb"
+    ]:
+        if not ResourceLoader.exists(vehicle_path) or not (load(vehicle_path) is PackedScene):
+            _fail("CC0 traffic/police GLB failed to import: " + vehicle_path)
+            return
+    var first_traffic_car := traffic_manager.get("traffic_vehicles")[0] as Node3D
+    if first_traffic_car == null or first_traffic_car.get_node_or_null("TrafficVehicleGLB") == null:
+        _fail("Traffic vehicle is not using the imported GLB model.")
+        return
+    var police_manager := world.get_node_or_null("PoliceManager")
+    if police_manager == null or not police_manager.has_method("raise_wanted_level"):
+        _fail("Police pursuit manager is missing its wanted-level API.")
+        return
+
     print("WORLD_TESTS_OK: CC0 GLBs imported and placed, traffic vehicles moving, pedestrian and traffic quality hooks loaded, 3 interiors with entry/exit, return positions and collision checks passed.")
     quit(0)
 
