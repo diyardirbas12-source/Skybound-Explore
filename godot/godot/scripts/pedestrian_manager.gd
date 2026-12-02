@@ -97,10 +97,10 @@ func _process(delta: float) -> void:
         if fleeing and flee_vector.length_squared() > 0.01:
             desired_direction = flee_vector.normalized()
             var escape_target := position_now + desired_direction * 8.0
-            var escape_radius := Vector2(escape_target.x, escape_target.z).length()
-            if escape_radius > 205.0:
-                escape_target = escape_target.normalized() * 205.0
-            destinations[index] = Vector3(escape_target.x, 0.0, escape_target.z)
+            # Fleeing must not create a destination across a road or outside
+            # the sidewalk network. Project the escape point back to its
+            # nearest authored sidewalk ring while preserving its direction.
+            destinations[index] = _project_to_sidewalk_ring(escape_target)
         else:
             var target := destinations[index]
             var offset_to_target: Vector3 = target - position_now
@@ -272,6 +272,22 @@ func _customize_pedestrian(character_root: Node3D, index: int) -> void:
             mesh_node.material_override = skin
     var body_scale := rng.randf_range(0.94, 1.06)
     character_root.scale = Vector3.ONE * body_scale
+
+
+func _project_to_sidewalk_ring(point: Vector3) -> Vector3:
+    if sidewalk_radii.is_empty():
+        return Vector3(point.x, 0.0, point.z)
+    var radial := Vector2(point.x, point.z)
+    var angle := atan2(radial.y, radial.x) if radial.length_squared() > 0.0001 else 0.0
+    var radius := float(sidewalk_radii[0])
+    var nearest_error := INF
+    for candidate_radius in sidewalk_radii:
+        var candidate := float(candidate_radius)
+        var error := absf(radial.length() - candidate)
+        if error < nearest_error:
+            nearest_error = error
+            radius = candidate
+    return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 
 
 func _choose_next_destination(index: int) -> void:
