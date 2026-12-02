@@ -3,7 +3,7 @@ extends Node3D
 
 const TRAFFIC_VEHICLE_SCRIPT := preload("res://scripts/traffic_vehicle.gd")
 
-@export_range(0, 12, 1) var traffic_count: int = 6
+@export_range(0, 12, 1) var traffic_count: int = 10
 @export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
 @export var speed_min: float = 7.0
 @export var speed_max: float = 10.0
