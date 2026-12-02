@@ -70,7 +70,10 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
     var model_paths := [
         "res://assets/vehicles/sedan.glb",
         "res://assets/vehicles/suv.glb",
-        "res://assets/vehicles/sedan.glb"
+        "res://assets/vehicles/sport-sedan.glb",
+        "res://assets/vehicles/boxy-off-roader.glb",
+        "res://assets/vehicles/rear-engine-sports-coupe.glb",
+        "res://assets/vehicles/hot-hatchback.glb"
     ]
     var model_path: String = model_paths[index % model_paths.size()]
     var packed := load(model_path) as PackedScene if ResourceLoader.exists(model_path) else null
