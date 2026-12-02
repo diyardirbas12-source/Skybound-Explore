@@ -534,6 +534,7 @@ func _build_district_blocks() -> void:
     _build_ruined_district()
     _build_waterfront_district()
     _build_outer_districts()
+    _build_residential_street()
     _build_industrial_district()
 
 
@@ -571,6 +572,87 @@ func _build_outer_districts() -> void:
             if not placed:
                 # The procedural fallback remains deliberately lightweight.
                 _build_building(position, 1 if ring_index == 0 else 2, angle)
+
+
+func _build_residential_street() -> void:
+    # A complete, human-scale residential street replaces the isolated-house
+    # appearance seen in the previous rendered build. Geometry is deliberately
+    # modular and uses the same PBR materials as the main city.
+    var street_center_x := 165.0
+    var street_center_z := 220.0
+    _box(self, Vector3(9.0, 0.14, 164.0), Vector3(street_center_x, -0.075, street_center_z), road_mat, true)
+    _box(self, Vector3(0.16, 0.025, 164.0), Vector3(street_center_x, 0.012, street_center_z), road_line_mat)
+    for side in [-1.0, 1.0]:
+        var sidewalk_x := street_center_x + side * 6.0
+        _box(self, Vector3(2.4, 0.18, 164.0), Vector3(sidewalk_x, -0.045, street_center_z), sidewalk_mat, true)
+        _box(self, Vector3(0.22, 0.22, 164.0), Vector3(street_center_x + side * 4.62, -0.02, street_center_z), trim_mat)
+        _box(self, Vector3(0.45, 0.12, 164.0), Vector3(street_center_x + side * 8.1, -0.06, street_center_z), park_mat)
+    # Broken centre markings, rather than a single uninterrupted painted line.
+    for dash_index in range(13):
+        var dash_z := street_center_z - 76.0 + float(dash_index) * 12.0
+        _box(self, Vector3(0.13, 0.025, 5.2), Vector3(street_center_x, 0.018, dash_z), road_line_mat)
+
+    var house_models: Array[String] = [
+        "houses/family-house", "houses/modern-house",
+        "houses/stone-cottage", "houses/bungalow",
+        "houses/townhouses", "houses/mediterranean-villa",
+        "residential_house", "houses/modern-house"
+    ]
+    var house_z_positions: Array[float] = [154.0, 196.0, 238.0, 280.0]
+    var house_index := 0
+    for side in [-1.0, 1.0]:
+        var house_x := street_center_x + side * 31.0
+        for z_position in house_z_positions:
+            var house_position := Vector3(house_x, 0.0, z_position)
+            var house_asset: String = house_models[house_index % house_models.size()]
+            var house_height := 9.0 + float(house_index % 3) * 0.85
+            var placed := _build_imported_city_building(house_position, PI * 0.5 if side < 0.0 else -PI * 0.5, house_asset, house_height)
+            if not placed:
+                _build_building(house_position, 1, 0.0)
+            # Front garden, path and a short driveway tie every home to the street.
+            _box(self, Vector3(20.0, 0.10, 25.0), house_position + Vector3(0.0, -0.08, 0.0), park_mat)
+            _box(self, Vector3(3.2, 0.10, 17.0), Vector3(street_center_x + side * 16.0, -0.015, z_position), sidewalk_mat)
+            _box(self, Vector3(1.25, 0.72, 0.18), Vector3(house_x + side * 10.0, 0.36, z_position - 12.0), trim_mat)
+            _box(self, Vector3(1.25, 0.72, 0.18), Vector3(house_x + side * 10.0, 0.36, z_position + 12.0), trim_mat)
+            _build_tree(Vector3(house_x + side * 12.0, 0.0, z_position - 8.0), 0.78, house_index + 3)
+            house_index += 1
+
+    # Street furniture and a small planted traffic-calming island give the
+    # neighbourhood visible scale cues without adding costly dynamic lights.
+    for lamp_index in range(5):
+        var lamp_z := street_center_z - 68.0 + float(lamp_index) * 34.0
+        var lamp_root := Node3D.new()
+        lamp_root.name = "ResidentialStreetLamp_%02d" % lamp_index
+        lamp_root.position = Vector3(street_center_x + 8.0, 0.0, lamp_z)
+        add_child(lamp_root)
+        var pole := MeshInstance3D.new()
+        var pole_mesh := CylinderMesh.new()
+        pole_mesh.top_radius = 0.045
+        pole_mesh.bottom_radius = 0.07
+        pole_mesh.height = 5.4
+        pole.mesh = pole_mesh
+        pole.position.y = 2.7
+        pole.material_override = trim_mat
+        lamp_root.add_child(pole)
+        var arm := MeshInstance3D.new()
+        var arm_mesh := BoxMesh.new()
+        arm_mesh.size = Vector3(0.95, 0.07, 0.07)
+        arm.mesh = arm_mesh
+        arm.position = Vector3(-0.4, 5.2, 0.0)
+        arm.material_override = trim_mat
+        lamp_root.add_child(arm)
+        var fixture := MeshInstance3D.new()
+        var fixture_mesh := BoxMesh.new()
+        fixture_mesh.size = Vector3(0.34, 0.10, 0.22)
+        fixture.mesh = fixture_mesh
+        fixture.position = Vector3(-0.82, 5.12, 0.0)
+        var fixture_material := StandardMaterial3D.new()
+        fixture_material.albedo_color = Color(0.93, 0.78, 0.48)
+        fixture_material.emission_enabled = true
+        fixture_material.emission = Color(0.85, 0.56, 0.26)
+        fixture_material.emission_energy_multiplier = 0.35
+        fixture.material_override = fixture_material
+        lamp_root.add_child(fixture)
 
 
 func _build_industrial_district() -> void:
