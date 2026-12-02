@@ -279,8 +279,20 @@ func _choose_next_destination(index: int) -> void:
     var current_radius := Vector2(person.position.x, person.position.z).length()
     var angle := atan2(person.position.z, person.position.x)
     var direction := -1.0 if rng.randf() < 0.5 else 1.0
-    var next_angle := angle + direction * rng.randf_range(0.16, 0.38)
-    var radius := clampf(current_radius + rng.randf_range(-1.5, 1.5), 30.0, 202.0)
+    # Keep pedestrians on the authored sidewalk rings. Earlier random radial
+    # drift sent walkers diagonally across carriageways and building plots.
+    var sidewalk_radius := sidewalk_radii[0]
+    var nearest_error := INF
+    for candidate_radius in sidewalk_radii:
+        var error := absf(current_radius - float(candidate_radius))
+        if error < nearest_error:
+            nearest_error = error
+            sidewalk_radius = float(candidate_radius)
+    var angular_step := rng.randf_range(0.12, 0.26)
+    var next_angle := angle + direction * angular_step
+    # Small deterministic lane variation keeps walkers from occupying the
+    # exact same line while keeping them within the sidewalk's safe band.
+    var radius := sidewalk_radius + rng.randf_range(-0.45, 0.45)
     destinations[index] = Vector3(cos(next_angle) * radius, 0.0, sin(next_angle) * radius)
 
 func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
