@@ -160,7 +160,9 @@ jobs:
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
           npx gltf-transform optimize "$CITY_DIR/residential_house.glb" "$CITY_DIR/residential_house.optimized.glb" --simplify-ratio 0.42 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
           mv "$CITY_DIR/residential_house.optimized.glb" "$CITY_DIR/residential_house.glb"
-          python .github/scripts/normalize_grounded_glb.py "$CITY_DIR/residential_house.glb"
+          # This house asset is authored close to unit scale; accept its 1.88m source bounds,
+          # then the city placement code scales it to an 8.5-10.5m building height.
+          python .github/scripts/normalize_grounded_glb.py "$CITY_DIR/residential_house.glb" 0.5
           # Reduce realistic vehicle meshes for the target Mali-G52 mobile GPU while retaining authored wheel nodes.
           for MODEL in sedan suv; do
             npx gltf-transform optimize "$VEHICLE_DIR/$MODEL.glb" "$VEHICLE_DIR/$MODEL.optimized.glb" --simplify-ratio 0.18 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
