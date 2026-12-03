@@ -29,7 +29,7 @@ REQUIRED_SHOTS = (
 )
 
 def function_body(source: str, name: str) -> str:
-    match = re.search(r"^func " + re.escape(name) + r"\([^\n]*\):\n", source, re.M)
+    match = re.search(r"^func " + re.escape(name) + r"\([^\n]*\)(?:\s*->\s*[^\n]+)?:\n", source, re.M)
     if not match:
         raise ValueError(f"required road function missing: {name}")
     start = match.end()
@@ -48,11 +48,21 @@ def main() -> int:
         errors.append("city_generator.gd is missing")
     else:
         source = city_path.read_text(encoding="utf-8")
-        for fn in ("_build_ring_roads", "_build_ring_sidewalks", "_build_radial_roads"):
+        # These functions create visible world surfaces and must be authored GLB instances.
+        # Return-typed GDScript signatures are supported by function_body().
+        forbidden_geometry = {
+            "_build_ring_roads": ("BoxMesh.new()", "MultiMesh.new()"),
+            "_build_ring_sidewalks": ("BoxMesh.new()", "MultiMesh.new()"),
+            "_build_radial_roads": ("BoxMesh.new()", "MultiMesh.new()"),
+            "_build_road_surface_details": ("BoxMesh.new()", "CylinderMesh.new()", "MultiMesh.new()"),
+            "_build_residential_street": ("BoxMesh.new()", "CylinderMesh.new()"),
+            "_build_ground": ("BoxMesh.new()",),
+        }
+        for fn, forbidden in forbidden_geometry.items():
             try:
                 body = function_body(source, fn)
-                if "BoxMesh.new()" in body or "MultiMesh.new()" in body:
-                    errors.append(f"{fn} still generates primitive road/sidewalk geometry; authored road GLBs are required")
+                if any(token in body for token in forbidden):
+                    errors.append(f"{fn} still creates procedural visible geometry {forbidden}; authored GLB assets are required")
             except ValueError as exc:
                 errors.append(str(exc))
 
