@@ -1,5 +1,5 @@
 extends SceneTree
-## Captures actual rendered views of the base city, derelict district and waterfront.
+## Captures actual rendered views of the base city, overhead map, derelict district and waterfront.
 
 func _initialize() -> void:
     call_deferred("_capture_world")
@@ -33,9 +33,24 @@ func _capture_world() -> void:
     capture_camera.name = "AutomatedDistrictCaptureCamera"
     capture_camera.fov = 64.0
     capture_camera.near = 0.1
-    capture_camera.far = 650.0
+    capture_camera.far = 1800.0
     game_root.add_child(capture_camera)
     capture_camera.make_current()
+
+    # True overhead orthographic view of the complete city footprint.
+    # A negative-Z up vector keeps the X/Z ground plane correctly oriented.
+    capture_camera.projection = Camera3D.PROJECTION_ORTHOGONAL
+    capture_camera.size = 1020.0
+    capture_camera.global_position = Vector3(0.0, 900.0, 0.0)
+    capture_camera.look_at(Vector3.ZERO, Vector3(0.0, 0.0, -1.0))
+    for frame_index in range(8):
+        await process_frame
+    if not _save_view(viewport, "SkyboundExplorer-Overhead.png"):
+        quit(9)
+        return
+
+    capture_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
+    capture_camera.fov = 64.0
 
     # Look across the entire derelict block from outside its western edge.
     capture_camera.global_position = Vector3(-220.0, 27.0, -82.0)
