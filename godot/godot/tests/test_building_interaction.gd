@@ -558,17 +558,14 @@ func _run_tests() -> void:
     if vehicle == null:
         _fail("Driveable player vehicle is missing.")
         return
-    if vehicle.vehicle_wheels.size() != 4 or vehicle.front_wheels.size() != 2:
-        _fail("Player vehicle wheel setup is incomplete.")
+    if vehicle.get_node_or_null("FallbackVehicleVisual") != null:
+        _fail("Procedural player-vehicle fallback must never be generated.")
+        return
+    if vehicle.get_node_or_null("PlayerVehicleGLB") == null or vehicle.imported_wheels.size() < 4:
+        _fail("Player vehicle must use a complete authored GLB with four wheel meshes.")
         return
     if float(vehicle.get("lateral_grip")) <= 0.0 or float(vehicle.get("suspension_stiffness")) <= 0.0:
         _fail("Vehicle tyre grip or suspension tuning is missing.")
-        return
-    if vehicle.get_node_or_null("FallbackVehicleVisual/FrontGrille") == null or vehicle.get_node_or_null("FallbackVehicleVisual/Headlamp") == null:
-        _fail("Player vehicle fallback exterior details are incomplete.")
-        return
-    if ResourceLoader.exists("res://assets/vehicles/suv.glb") and vehicle.get_node_or_null("PlayerVehicleGLB") == null:
-        _fail("Imported CC0 SUV was available but was not attached to the player vehicle.")
         return
     vehicle.enter_vehicle(player)
     if vehicle.driver != player or player.visible:

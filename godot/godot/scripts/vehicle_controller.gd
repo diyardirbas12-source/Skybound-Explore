@@ -43,72 +43,13 @@ func _ready() -> void:
     add_to_group("driveable_vehicles")
 
 func _build_vehicle() -> void:
-    var fallback_root := Node3D.new()
-    fallback_root.name = "FallbackVehicleVisual"
-    add_child(fallback_root)
-    vehicle_visual_root = fallback_root
-    var body_mesh := MeshInstance3D.new()
-    var body := BoxMesh.new()
-    body.size = Vector3(2.0, 0.72, 4.0)
-    body_mesh.mesh = body
-    body_mesh.position.y = 0.82
-    var paint := StandardMaterial3D.new()
-    paint.albedo_color = Color(0.16, 0.25, 0.34)
-    paint.metallic = 0.62
-    paint.roughness = 0.3
-    body_mesh.material_override = paint
-    fallback_root.add_child(body_mesh)
-
-    var cabin_mesh := MeshInstance3D.new()
-    var cabin := BoxMesh.new()
-    cabin.size = Vector3(1.58, 0.72, 1.85)
-    cabin_mesh.mesh = cabin
-    cabin_mesh.position = Vector3(0, 1.48, -0.18)
-    var glass := StandardMaterial3D.new()
-    glass.albedo_color = Color(0.10, 0.19, 0.23, 0.78)
-    glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    glass.metallic = 0.25
-    cabin_mesh.material_override = glass
-    fallback_root.add_child(cabin_mesh)
-
-    var wheel_material := StandardMaterial3D.new()
-    wheel_material.albedo_color = Color(0.025, 0.028, 0.032)
-    wheel_material.roughness = 0.94
-    for x in [-1.04, 1.04]:
-        for z in [-1.28, 1.28]:
-            var wheel := MeshInstance3D.new()
-            var wheel_mesh := CylinderMesh.new()
-            wheel_mesh.top_radius = 0.39
-            wheel_mesh.bottom_radius = 0.39
-            wheel_mesh.height = 0.24
-            wheel.mesh = wheel_mesh
-            wheel.rotation.z = PI * 0.5
-            wheel.position = Vector3(x, 0.4, z)
-            wheel.material_override = wheel_material
-            wheel.name = "VehicleWheel_%s_%s" % [str(x), str(z)]
-            fallback_root.add_child(wheel)
-            vehicle_wheels.append(wheel)
-            wheel_rest_positions[wheel.get_instance_id()] = wheel.position.y
-            if z < 0.0:
-                front_wheels.append(wheel)
-
-            var hub := MeshInstance3D.new()
-            var hub_mesh := CylinderMesh.new()
-            hub_mesh.top_radius = 0.19
-            hub_mesh.bottom_radius = 0.19
-            hub_mesh.height = 0.255
-            hub.mesh = hub_mesh
-            hub.rotation.z = PI * 0.5
-            hub.position = Vector3(x * 1.006, 0.4, z)
-            var hub_material := StandardMaterial3D.new()
-            hub_material.albedo_color = Color(0.42, 0.46, 0.49)
-            hub_material.metallic = 0.82
-            hub_material.roughness = 0.24
-            hub.material_override = hub_material
-            fallback_root.add_child(hub)
-
-    _build_exterior_details(fallback_root, paint, glass)
-    _try_add_imported_player_vehicle(fallback_root)
+    # Production player vehicles must be authored GLB assets. No primitive
+    # body, cabin, wheels or trim are generated when the source asset is absent.
+    _try_add_imported_player_vehicle()
+    if vehicle_visual_root == null:
+        push_error("Required player vehicle GLB is missing or invalid; vehicle controls disabled.")
+        set_physics_process(false)
+        return
 
     var collision := CollisionShape3D.new()
     var shape := BoxShape3D.new()
@@ -123,65 +64,25 @@ func _build_vehicle() -> void:
     vehicle_camera.fov = 78.0
     add_child(vehicle_camera)
 
-func _build_exterior_details(parent: Node3D, paint: StandardMaterial3D, glass: StandardMaterial3D) -> void:
-    var dark_trim := StandardMaterial3D.new()
-    dark_trim.albedo_color = Color(0.045, 0.052, 0.06)
-    dark_trim.roughness = 0.72
-    var chrome := StandardMaterial3D.new()
-    chrome.albedo_color = Color(0.48, 0.52, 0.55)
-    chrome.metallic = 0.88
-    chrome.roughness = 0.22
-    var headlamp := StandardMaterial3D.new()
-    headlamp.albedo_color = Color(1.0, 0.91, 0.72)
-    headlamp.emission_enabled = true
-    headlamp.emission = Color(1.0, 0.76, 0.42)
-    headlamp.emission_energy_multiplier = 1.4
-    var tail_lamp := StandardMaterial3D.new()
-    tail_lamp.albedo_color = Color(0.72, 0.025, 0.018)
-    tail_lamp.emission_enabled = true
-    tail_lamp.emission = Color(0.65, 0.018, 0.012)
-    tail_lamp.emission_energy_multiplier = 0.8
-    _add_detail_box(parent, "FrontLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, -2.04), dark_trim)
-    _add_detail_box(parent, "RearLowerBumper", Vector3(1.92, 0.16, 0.16), Vector3(0, 0.48, 2.04), dark_trim)
-    _add_detail_box(parent, "FrontGrille", Vector3(0.72, 0.22, 0.045), Vector3(0, 0.72, -2.045), chrome)
-    for x in [-0.69, 0.69]:
-        _add_detail_box(parent, "Headlamp", Vector3(0.42, 0.19, 0.055), Vector3(x, 0.94, -2.035), headlamp)
-        _add_detail_box(parent, "RearLamp", Vector3(0.38, 0.20, 0.055), Vector3(x, 0.91, 2.035), tail_lamp)
-        _add_detail_box(parent, "SideMirror", Vector3(0.20, 0.13, 0.24), Vector3(x * 1.38, 1.43, -0.78), dark_trim)
-        _add_detail_box(parent, "DoorHandle", Vector3(0.22, 0.045, 0.035), Vector3(x * 0.99, 1.05, 0.15), chrome)
-    _add_detail_box(parent, "FrontPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, -2.13), chrome)
-    _add_detail_box(parent, "RearPlate", Vector3(0.48, 0.12, 0.025), Vector3(0, 0.53, 2.13), chrome)
-    _add_detail_box(parent, "RoofPanel", Vector3(1.36, 0.055, 1.35), Vector3(0, 1.86, -0.18), paint)
-
-func _add_detail_box(parent: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> MeshInstance3D:
-    var detail := MeshInstance3D.new()
-    detail.name = node_name
-    var mesh := BoxMesh.new()
-    mesh.size = dimensions
-    detail.mesh = mesh
-    detail.position = local_position
-    detail.material_override = material
-    parent.add_child(detail)
-    return detail
-
-func _try_add_imported_player_vehicle(fallback_root: Node3D) -> void:
+func _try_add_imported_player_vehicle() -> void:
     const model_path := "res://assets/vehicles/suv.glb"
     if not ResourceLoader.exists(model_path):
+        push_error("Required player vehicle GLB is missing: " + model_path)
         return
     var packed := load(model_path) as PackedScene
     if packed == null:
-        push_warning("Player vehicle GLB could not be loaded; using the safe procedural fallback.")
+        push_error("Required player vehicle GLB could not be imported: " + model_path)
         return
     var visual := packed.instantiate() as Node3D
     if visual == null:
-        push_warning("Player vehicle GLB root is not Node3D; using the safe procedural fallback.")
+        push_error("Required player vehicle GLB root is not Node3D: " + model_path)
         return
     visual.name = "PlayerVehicleGLB"
     add_child(visual)
     var bounds := _get_vehicle_visual_bounds(visual)
     if bounds.size.x <= 0.01 or bounds.size.y <= 0.01 or bounds.size.z <= 0.01:
         visual.queue_free()
-        push_warning("Player vehicle GLB has invalid mesh bounds; using the safe procedural fallback.")
+        push_error("Required player vehicle GLB has invalid mesh bounds: " + model_path)
         return
     var fit := minf(2.08 / bounds.size.x, minf(1.92 / bounds.size.y, 4.18 / bounds.size.z))
     visual.scale = Vector3.ONE * fit
@@ -192,7 +93,7 @@ func _try_add_imported_player_vehicle(fallback_root: Node3D) -> void:
     )
     for node in visual.find_children("*", "MeshInstance3D", true, false):
         var mesh_node := node as MeshInstance3D
-        if mesh_node == null:
+        if mesh_node == null or mesh_node.mesh == null:
             continue
         mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
         mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
@@ -215,8 +116,6 @@ func _try_add_imported_player_vehicle(fallback_root: Node3D) -> void:
                 refined.roughness = 0.24
                 refined.metallic = 0.82
             else:
-                # Retain source albedo/normal maps while giving painted bodywork
-                # a restrained automotive clear-coat response.
                 refined.roughness = minf(refined.roughness, 0.32)
                 refined.metallic = maxf(refined.metallic, 0.38)
                 refined.clearcoat_enabled = true
@@ -225,7 +124,12 @@ func _try_add_imported_player_vehicle(fallback_root: Node3D) -> void:
             mesh_node.set_surface_override_material(surface_index, refined)
         if lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("tyre"):
             imported_wheels.append(mesh_node)
-    fallback_root.visible = false
+    if imported_wheels.size() < 4:
+        var detected_wheel_count := imported_wheels.size()
+        visual.queue_free()
+        imported_wheels.clear()
+        push_error("Player vehicle GLB must contain four authored wheel meshes; found %d." % detected_wheel_count)
+        return
     vehicle_visual_root = visual
 
 
