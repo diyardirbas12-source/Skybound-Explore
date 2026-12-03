@@ -192,6 +192,17 @@ func _discover_animations() -> void:
     if jump_animation_name == &"":
         jump_animation_name = _find_animation_name(names, ["jump", "fall"])
 
+    # Walk/run/idle clips must loop continuously; otherwise the character
+    # reaches the end of one cycle and freezes while the player keeps moving.
+    for clip_name in [idle_animation_name, walk_animation_name, run_animation_name]:
+        if clip_name != &"" and animation_player.has_animation(clip_name):
+            var clip := animation_player.get_animation(clip_name)
+            if clip != null:
+                clip.loop_mode = Animation.LOOP_LINEAR
+
+    if walk_animation_name == &"" or run_animation_name == &"":
+        push_warning("Character locomotion clips are incomplete; check the imported GLB animation tracks.")
+
 func _find_animation_player(root: Node) -> AnimationPlayer:
     if root is AnimationPlayer:
         return root as AnimationPlayer
@@ -208,13 +219,17 @@ func _find_animation_name(names: PackedStringArray, keywords: Array[String]) -> 
                 return StringName(animation_name)
     return &""
 
-func _play_character_animation(animation_name: StringName) -> void:
+func _play_character_animation(animation_name: StringName, playback_rate: float = 1.0) -> void:
     if animation_player == null or animation_name == &"":
         return
-    if not animation_player.has_animation(animation_name) or active_animation == animation_name:
+    if not animation_player.has_animation(animation_name):
+        return
+    # Match the authored gait cadence to actual horizontal movement speed.
+    animation_player.speed_scale = clampf(playback_rate, 0.65, 1.5)
+    if active_animation == animation_name and animation_player.is_playing():
         return
     active_animation = animation_name
-    animation_player.play(animation_name, 0.18)
+    animation_player.play(animation_name, 0.20)
 
 func _unhandled_input(event: InputEvent) -> void:
     if active_vehicle != null:
@@ -263,7 +278,10 @@ func _physics_process(delta: float) -> void:
         character_visual.rotation.y = lerp_angle(character_visual.rotation.y, target_yaw, minf(1.0, 12.0 * delta))
 
     move_and_slide()
-    _update_character_animation(running, moving)
+    var horizontal_speed := Vector2(velocity.x, velocity.z).length()
+    var actually_moving := horizontal_speed > 0.22
+    var actually_running := actually_moving and running
+    _update_character_animation(actually_running, actually_moving, horizontal_speed)
 
 func _try_enter_vehicle() -> void:
     var nearest: DriveableVehicle
@@ -291,12 +309,14 @@ func _load_game() -> void:
     if manager != null and city != null:
         manager.load_state(self, city)
 
-func _update_character_animation(running: bool, moving: bool) -> void:
+func _update_character_animation(running: bool, moving: bool, horizontal_speed: float) -> void:
     if not is_on_floor():
-        _play_character_animation(jump_animation_name)
+        _play_character_animation(jump_animation_name, 1.0)
     elif moving and running:
-        _play_character_animation(run_animation_name)
+        var run_rate := horizontal_speed / maxf(run_speed, 0.1)
+        _play_character_animation(run_animation_name, run_rate)
     elif moving:
-        _play_character_animation(walk_animation_name)
+        var walk_rate := horizontal_speed / maxf(walk_speed, 0.1)
+        _play_character_animation(walk_animation_name, walk_rate)
     else:
-        _play_character_animation(idle_animation_name)
+        _play_character_animation(idle_animation_name, 1.0)
