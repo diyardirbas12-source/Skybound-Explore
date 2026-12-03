@@ -477,11 +477,11 @@ func _build_district_blocks() -> void:
                 continue
             if ring_index == 2 and cos(angle) > 0.70:
                 continue
-            var radius := base_radius + rng.randf_range(-6.0, 6.0)
+            var radius := base_radius + rng.randf_range(-2.0, 2.0)
             var x := cos(angle) * radius
             var z := sin(angle) * radius
             var block_position := Vector3(x, 0.0, z)
-            if _is_near_enterable_landmark(block_position, 20.0):
+            if _is_near_enterable_landmark(block_position, 24.0) or _is_reserved_district_area(block_position):
                 continue
             if ring_index == 0 and i == 2:
                 if not _build_imported_office_building(block_position, angle, 24.0):
@@ -556,8 +556,10 @@ func _build_outer_districts() -> void:
             # Keep the existing waterfront and derelict districts spatially distinct.
             if cos(angle) > 0.68 or cos(angle) < -0.70:
                 continue
-            var radius := base_radius + rng.randf_range(-8.0, 8.0)
+            var radius := base_radius + rng.randf_range(-3.5, 3.5)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+            if _is_reserved_district_area(position):
+                continue
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
             var target_height: float = [24.0, 32.0, 48.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
@@ -775,7 +777,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     var building := Node3D.new()
     building.name = node_name
     building.add_child(instance)
-    var uniform_scale := target_height / local_bounds.size.y
+    var uniform_scale := _building_lot_scale(local_bounds, target_height, 28.0)
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
@@ -1076,7 +1078,7 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
         push_warning("Normalized office GLB has invalid local bounds: " + str(local_bounds))
         building.free()
         return false
-    var uniform_scale := target_height / local_bounds.size.y
+    var uniform_scale := _building_lot_scale(local_bounds, target_height, 24.0)
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
@@ -1115,7 +1117,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     var building := Node3D.new()
     building.name = "ImportedCityBuilding_" + (instance_label if not instance_label.is_empty() else asset_name.replace("/", "_").replace("-", "_"))
     building.add_child(instance)
-    var uniform_scale := target_height / local_bounds.size.y
+    var uniform_scale := _building_lot_scale(local_bounds, target_height, 22.0)
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
@@ -1136,6 +1138,24 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     return true
 
 
+func _is_reserved_district_area(position: Vector3) -> bool:
+    # Keep authored neighbourhoods and landmarks on their own parcels. These
+    # exclusion envelopes prevent generic radial lots from intruding into them.
+    var residential_delta := Vector2(position.x - 165.0, position.z - 220.0)
+    if absf(residential_delta.x) < 52.0 and absf(residential_delta.y) < 112.0:
+        return true
+    var industrial_centres := [Vector2(-70.0, 358.0), Vector2(-100.0, 360.0), Vector2(-130.0, 350.0)]
+    for centre in industrial_centres:
+        if Vector2(position.x, position.z).distance_to(centre) < 28.0:
+            return true
+    # The western ruin strip and eastern waterfront have dedicated layouts.
+    if position.x < -138.0 and absf(position.z) < 112.0:
+        return true
+    if position.x > 190.0 and absf(position.z) < 160.0:
+        return true
+    return false
+
+
 func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     var landmark_origins := [
         Vector3(64.7, 0.0, -26.8),
@@ -1148,6 +1168,15 @@ func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
             return true
     return false
+
+
+func _building_lot_scale(bounds: AABB, target_height: float, max_footprint: float) -> float:
+    # Scale from height, then constrain the horizontal footprint so oversized
+    # source GLBs cannot spill into roads, sidewalks or neighbouring parcels.
+    var height_scale := target_height / maxf(bounds.size.y, 0.1)
+    var horizontal_extent := maxf(bounds.size.x, bounds.size.z)
+    var footprint_scale := max_footprint / maxf(horizontal_extent, 0.1)
+    return minf(height_scale, footprint_scale)
 
 
 func _refine_imported_building_materials(root_node: Node3D) -> void:
