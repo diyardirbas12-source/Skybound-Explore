@@ -41,6 +41,8 @@ func _ready() -> void:
     _discover_animations()
 
 func _load_character_model() -> void:
+    if fallback_visual != null:
+        fallback_visual.visible = false
     if character_model_scene == null:
         push_error("Required player character GLB is not assigned in the main scene.")
         return
