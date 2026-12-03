@@ -397,7 +397,8 @@ func _build_radial_roads() -> void:
         for radius in ring_radii:
             for stripe in range(stripes_per_crossing):
                 var along_road := (float(stripe) - float(stripes_per_crossing - 1) * 0.5) * 0.76
-                var crossing_position := Vector3(0.0, -0.002, radius + along_road)                crossings.set_instance_transform(crossing_index, Transform3D(crossing_basis, crossing_position))
+                var crossing_position := Vector3(0.0, -0.002, radius + along_road)
+                crossings.set_instance_transform(crossing_index, Transform3D(crossing_basis, crossing_position))
                 crossing_index += 1
     var crossing_instance := MultiMeshInstance3D.new()
     crossing_instance.name = "RadialRoadZebraCrossings"
