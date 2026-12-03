@@ -245,6 +245,14 @@ func _spawn_pedestrian(index: int) -> void:
                 if not animation_nodes.is_empty():
                     npc_anim = animation_nodes[0] as AnimationPlayer
             if npc_anim != null:
+                # Keep locomotion clips looping and give each pedestrian a small
+                # cadence variation so a crowd does not march in perfect sync.
+                for clip_name in npc_anim.get_animation_list():
+                    var lowered_clip := clip_name.to_lower()
+                    if lowered_clip.contains("walk") or lowered_clip.contains("run") or lowered_clip.contains("idle") or lowered_clip.contains("stand"):
+                        var locomotion_clip := npc_anim.get_animation(clip_name)
+                        if locomotion_clip != null:
+                            locomotion_clip.loop_mode = Animation.LOOP_LINEAR
                 npc_anim.speed_scale = rng.randf_range(0.94, 1.06)
                 npc_animations[person.get_instance_id()] = npc_anim
     add_child(person)
@@ -276,8 +284,9 @@ func _play_npc_animation(person: Node3D, moving: bool, running: bool = false) ->
             if lowered.contains("idle") or lowered.contains("stand"):
                 desired = animation_name
                 break
-    if desired != "" and anim.current_animation != desired:
-        anim.play(desired, 0.2)
+    if desired != "":
+        if anim.current_animation != desired or not anim.is_playing():
+            anim.play(desired, 0.22)
 
 
 func _customize_pedestrian(character_root: Node3D, index: int) -> void:
