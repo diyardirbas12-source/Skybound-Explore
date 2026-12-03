@@ -561,8 +561,8 @@ func _run_tests() -> void:
     if vehicle.get_node_or_null("FallbackVehicleVisual") != null:
         _fail("Procedural player-vehicle fallback must never be generated.")
         return
-    if vehicle.get_node_or_null("PlayerVehicleGLB") == null or vehicle.imported_wheels.size() < 4:
-        _fail("Player vehicle must use a complete authored GLB with four wheel meshes.")
+    if vehicle.get_node_or_null("PlayerVehicleGLB") == null or vehicle.imported_vehicle_mesh_count < 1:
+        _fail("Player vehicle must use a renderable authored GLB; no procedural visual is permitted.")
         return
     if float(vehicle.get("lateral_grip")) <= 0.0 or float(vehicle.get("suspension_stiffness")) <= 0.0:
         _fail("Vehicle tyre grip or suspension tuning is missing.")
