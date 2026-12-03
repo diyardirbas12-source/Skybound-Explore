@@ -344,6 +344,9 @@ jobs:
           grep -q '_refine_imported_building_materials(instance)' "$PROJECT_DIR/scripts/city_generator.gd"
           grep -q 'env.ambient_light_energy = 0.66' "$PROJECT_DIR/scripts/city_generator.gd"
           echo "Hero GLB, district PBR material refinement and daylight tuning are present."
+      - name: Verify hero rig and alternating locomotion animation tracks
+        run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_character_animation.gd
+
       - name: Run building interaction and collision tests
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_building_interaction.gd
 
