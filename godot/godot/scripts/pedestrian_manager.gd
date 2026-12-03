@@ -138,7 +138,7 @@ func _process(delta: float) -> void:
             person.global_position += desired_direction * pace * ai_delta
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
             person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, ai_delta * 5.0))
-            _play_npc_animation(person, true, fleeing)
+            _play_npc_animation(person, true, fleeing, pace)
         else:
             _play_npc_animation(person, false)
 
@@ -261,10 +261,13 @@ func _spawn_pedestrian(index: int) -> void:
     destinations.append(Vector3.ZERO)
     _choose_next_destination(index)
 
-func _play_npc_animation(person: Node3D, moving: bool, running: bool = false) -> void:
+func _play_npc_animation(person: Node3D, moving: bool, running: bool = false, movement_speed: float = 1.35) -> void:
     var anim := npc_animations.get(person.get_instance_id()) as AnimationPlayer
     if anim == null:
         return
+    # Keep the authored gait cadence proportional to the actual AI movement
+    # speed. Fleeing pedestrians must not slide with a normal walking cycle.
+    anim.speed_scale = clampf(movement_speed / 1.35, 0.72, 1.42) if moving else 1.0
     var desired := ""
     var available := anim.get_animation_list()
     if moving and running:

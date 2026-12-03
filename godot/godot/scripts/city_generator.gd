@@ -1053,14 +1053,11 @@ void fragment() {
         var entry: Array = infill_assets[index]
         _build_imported_district_building(infill_positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
 
-    # Two continuous, staggered planting rows form a dense waterfront promenade.
-    # The wider row count also keeps the authored tree population deterministic
-    # when procedural park selection yields fewer blocks.
+    # Keep one continuous planting row along the outer promenade. The
+    # removed inner row at x=227 intersected apartment footprints at x=207
+    # and x=232, hiding facades and obstructing the building approach.
     for index in range(19):
         _build_tree(Vector3(251.0, 0.0, -144.0 + float(index) * 16.0), 1.42, index + 1)
-
-    for index in range(17):
-        _build_tree(Vector3(227.0, 0.0, -136.0 + float(index) * 17.0), 1.30, index + 2)
 
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
