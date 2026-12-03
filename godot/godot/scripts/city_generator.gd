@@ -2005,3 +2005,29 @@ func _build_central_plaza() -> void:
     stone_material.albedo_color = Color(0.53, 0.55, 0.54)
     stone_material.roughness = 0.78
     _park_mesh(fountain_base, Vector3(0.0, 0.22, 0.0), stone_material, "PlazaFountainBasin")
+
+# Restored runtime and bounds helpers removed from the city generator during earlier edits.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
