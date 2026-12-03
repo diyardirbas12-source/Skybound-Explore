@@ -30,9 +30,8 @@ func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
     character_scene = load("res://assets/character/human_base_anim.glb") as PackedScene if ResourceLoader.exists("res://assets/character/human_base_anim.glb") else null
-    # Prefer individually authored, rigged people with their own faces, body proportions,
-    # clothing textures and embedded locomotion clips. The legacy modular character is
-    # retained only as a safe fallback for editor sessions without the downloaded pack.
+    # Every pedestrian is an authored, rigged GLB. Missing models are fatal to
+    # validation; runtime primitive mannequins are deliberately not generated.
     var people_paths: Array[String] = [
         "res://assets/people/casual-man.glb",
         "res://assets/people/casual-woman.glb",
@@ -48,6 +47,10 @@ func _ready() -> void:
             var people_scene := load(people_path) as PackedScene
             if people_scene != null:
                 npc_character_scenes.append(people_scene)
+    if npc_character_scenes.size() != people_paths.size():
+        push_error("Pedestrian GLB pack incomplete: expected %d models, loaded %d." % [people_paths.size(), npc_character_scenes.size()])
+        set_process(false)
+        return
     for index in range(pedestrian_count):
         _spawn_pedestrian(index)
 
@@ -143,120 +146,49 @@ func _process(delta: float) -> void:
             _play_npc_animation(person, false)
 
 func _spawn_pedestrian(index: int) -> void:
-    var person := Node3D.new()
+    if npc_character_scenes.is_empty():
+        push_error("Cannot spawn pedestrian: no authored GLB characters are loaded.")
+        return
+    var selected_scene: PackedScene = npc_character_scenes[index % npc_character_scenes.size()]
+    var person := selected_scene.instantiate() as Node3D
+    if person == null:
+        push_error("Pedestrian GLB root must be Node3D: " + selected_scene.resource_path)
+        return
     person.name = "Pedestrian_%02d" % index
     var radius: float = sidewalk_radii[rng.randi_range(0, sidewalk_radii.size() - 1)]
     var angle := rng.randf_range(0.0, TAU)
     if index < 8:
-        # Seed the new residential street with a visible, mixed pedestrian
-        # population instead of scattering every resident around empty rings.
         var street_side := -1.0 if index % 2 == 0 else 1.0
         var street_z := 154.0 + float(index / 2) * 34.0 + rng.randf_range(-4.0, 4.0)
         person.position = Vector3(165.0 + street_side * 6.0, 0.0, street_z)
     else:
         person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-
-    var outfit := StandardMaterial3D.new()
-    var palette := [
-        Color(0.22, 0.31, 0.48), Color(0.48, 0.25, 0.19),
-        Color(0.25, 0.38, 0.30), Color(0.48, 0.43, 0.34),
-        Color(0.27, 0.28, 0.32), Color(0.52, 0.48, 0.40)
-    ]
-    outfit.albedo_color = palette[rng.randi_range(0, palette.size() - 1)]
-    var torso := MeshInstance3D.new()
-    var torso_mesh := CapsuleMesh.new()
-    torso_mesh.radius = 0.25
-    torso_mesh.height = 0.96
-    torso.mesh = torso_mesh
-    torso.position.y = 0.78
-    torso.material_override = outfit
-    person.add_child(torso)
-
-    var skin := StandardMaterial3D.new()
-    skin.albedo_color = Color(0.68, 0.49, 0.36)
-    var head := MeshInstance3D.new()
-    var head_mesh := SphereMesh.new()
-    head_mesh.radius = 0.19
-    head_mesh.height = 0.38
-    head.mesh = head_mesh
-    head.position.y = 1.48
-    head.material_override = skin
-    person.add_child(head)
-
-    var trousers := StandardMaterial3D.new()
-    trousers.albedo_color = Color(0.16, 0.18, 0.20)
-    trousers.roughness = 0.92
-    var footwear := StandardMaterial3D.new()
-    footwear.albedo_color = Color(0.045, 0.04, 0.035)
-    footwear.roughness = 0.96
-    for side in [-1.0, 1.0]:
-        var arm := MeshInstance3D.new()
-        var arm_mesh := CapsuleMesh.new()
-        arm_mesh.radius = 0.085
-        arm_mesh.height = 0.62
-        arm.mesh = arm_mesh
-        arm.position = Vector3(side * 0.31, 0.76, 0.0)
-        arm.rotation.z = side * -0.12
-        arm.material_override = outfit
-        person.add_child(arm)
-
-        var leg := MeshInstance3D.new()
-        var leg_mesh := CapsuleMesh.new()
-        leg_mesh.radius = 0.115
-        leg_mesh.height = 0.72
-        leg.mesh = leg_mesh
-        leg.position = Vector3(side * 0.13, 0.29, 0.0)
-        leg.material_override = trousers
-        person.add_child(leg)
-
-        var shoe := MeshInstance3D.new()
-        var shoe_mesh := BoxMesh.new()
-        shoe_mesh.size = Vector3(0.22, 0.13, 0.34)
-        shoe.mesh = shoe_mesh
-        shoe.position = Vector3(side * 0.13, 0.055, -0.055)
-        shoe.material_override = footwear
-        person.add_child(shoe)
-
-    var selected_scene: PackedScene = character_scene
-    if not npc_character_scenes.is_empty():
-        selected_scene = npc_character_scenes[index % npc_character_scenes.size()]
-    if selected_scene != null:
-        for child in person.get_children():
-            if child is MeshInstance3D:
-                (child as MeshInstance3D).visible = false
-        var character_instance := selected_scene.instantiate() as Node3D
-        if character_instance != null:
-            character_instance.name = "RiggedPedestrian"
-            character_instance.scale = Vector3.ONE * 0.98
-            person.add_child(character_instance)
-            # The old MakeHuman base is only used when the dedicated varied
-            # character pack is unavailable; its skinned parts remain compatible.
-            if npc_character_scenes.is_empty():
-                CharacterAssembler.attach_skinned_parts(character_instance, PackedStringArray([
-                    "res://assets/character/hair_short02.glb",
-                    "res://assets/character/clothing_tshirt.glb",
-                    "res://assets/character/clothing_jeans.glb",
-                    "res://assets/character/clothing_shoes.glb"
-                ]))
-                _customize_pedestrian(character_instance, index)
-            var npc_anim := CharacterAssembler.find_animation_player(character_instance)
-            if npc_anim == null:
-                var animation_nodes := character_instance.find_children("*", "AnimationPlayer", true, false)
-                if not animation_nodes.is_empty():
-                    npc_anim = animation_nodes[0] as AnimationPlayer
-            if npc_anim != null:
-                # Keep locomotion clips looping and give each pedestrian a small
-                # cadence variation so a crowd does not march in perfect sync.
-                for clip_name in npc_anim.get_animation_list():
-                    var lowered_clip := clip_name.to_lower()
-                    if lowered_clip.contains("walk") or lowered_clip.contains("run") or lowered_clip.contains("idle") or lowered_clip.contains("stand"):
-                        var locomotion_clip := npc_anim.get_animation(clip_name)
-                        if locomotion_clip != null:
-                            locomotion_clip.loop_mode = Animation.LOOP_LINEAR
-                npc_anim.speed_scale = rng.randf_range(0.94, 1.06)
-                npc_animations[person.get_instance_id()] = npc_anim
+    person.scale = Vector3.ONE * 0.98
+    var npc_anim := CharacterAssembler.find_animation_player(person)
+    if npc_anim == null:
+        var animation_nodes := person.find_children("*", "AnimationPlayer", true, false)
+        if not animation_nodes.is_empty():
+            npc_anim = animation_nodes[0] as AnimationPlayer
+    if npc_anim == null:
+        push_error("Pedestrian GLB has no AnimationPlayer: " + selected_scene.resource_path)
+        person.free()
+        return
+    var has_locomotion := false
+    for clip_name in npc_anim.get_animation_list():
+        var lowered_clip := clip_name.to_lower()
+        if lowered_clip.contains("walk") or lowered_clip.contains("run") or lowered_clip.contains("idle") or lowered_clip.contains("stand"):
+            var locomotion_clip := npc_anim.get_animation(clip_name)
+            if locomotion_clip != null:
+                locomotion_clip.loop_mode = Animation.LOOP_LINEAR
+                has_locomotion = true
+    if not has_locomotion:
+        push_error("Pedestrian GLB has no locomotion clips: " + selected_scene.resource_path)
+        person.free()
+        return
+    npc_anim.speed_scale = rng.randf_range(0.94, 1.06)
     add_child(person)
     pedestrians.append(person)
+    npc_animations[person.get_instance_id()] = npc_anim
     speeds.append(rng.randf_range(walk_speed_min, walk_speed_max))
     destinations.append(Vector3.ZERO)
     _choose_next_destination(index)
