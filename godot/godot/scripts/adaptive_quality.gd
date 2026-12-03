@@ -71,22 +71,30 @@ func get_average_fps() -> float:
 func _apply_quality() -> void:
     var crowd_target := 12
     var traffic_target := 6
+    var crowd_ai_interval := 0.10
     var shadows_enabled := true
     var shadow_distance := 58.0
 
     if quality_tier == 0:
         crowd_target = 6
         traffic_target = 3
+        crowd_ai_interval = 0.16
         shadows_enabled = false
         shadow_distance = 32.0
     elif quality_tier == 2:
         crowd_target = 18
         traffic_target = 9
+        crowd_ai_interval = 0.08
         shadows_enabled = true
         shadow_distance = 82.0
 
-    if is_instance_valid(crowd) and crowd.has_method("set_crowd_limit"):
-        crowd.call("set_crowd_limit", crowd_target)
+    if is_instance_valid(crowd):
+        if crowd.has_method("set_crowd_limit"):
+            crowd.call("set_crowd_limit", crowd_target)
+        # Lower-frequency crowd steering on the low-memory preset reduces
+        # repeated separation and obstacle queries; higher tiers restore detail.
+        if "ai_tick_interval" in crowd:
+            crowd.set("ai_tick_interval", crowd_ai_interval)
     if is_instance_valid(traffic) and traffic.has_method("set_traffic_limit"):
         traffic.call("set_traffic_limit", traffic_target)
 
