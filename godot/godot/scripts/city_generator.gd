@@ -1204,7 +1204,8 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
                 continue
             var label := (source.resource_name + " " + mesh_instance.name).to_lower()
             if label.contains("glass") or label.contains("window"):
-                refined.metallic = minf(refined.metallic, 0.22)                refined.roughness = minf(refined.roughness, 0.24)
+                refined.metallic = minf(refined.metallic, 0.22)
+                refined.roughness = minf(refined.roughness, 0.24)
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.35
             elif label.contains("metal") or label.contains("steel") or label.contains("aluminium"):
