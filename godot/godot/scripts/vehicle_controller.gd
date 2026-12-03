@@ -125,9 +125,10 @@ func _try_add_imported_player_vehicle() -> void:
         if lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("tyre"):
             imported_wheels.append(mesh_node)
     if imported_wheels.size() < 4:
+        var detected_wheel_count := imported_wheels.size()
         visual.queue_free()
         imported_wheels.clear()
-        push_error("Player vehicle GLB must contain four authored wheel meshes; found %d." % imported_wheels.size())
+        push_error("Player vehicle GLB must contain four authored wheel meshes; found %d." % detected_wheel_count)
         return
     vehicle_visual_root = visual
 
