@@ -394,6 +394,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          python3 -m pip install --quiet Pillow
           python3 "$PROJECT_DIR/tests/verify_visual_quality.py" --project "$PROJECT_DIR" --screenshots build
 
       - name: Upload real gameplay screenshot
