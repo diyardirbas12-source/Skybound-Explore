@@ -76,7 +76,7 @@ jobs:
               echo "Optional asset too small; discarding: $destination"
               rm -f "$destination"
             else
-              echo "Optional asset unavailable; using existing fallback: $destination"
+              echo "Optional asset unavailable; leaving that authored GLB unavailable: $destination"
               rm -f "$destination"
             fi
             return 0

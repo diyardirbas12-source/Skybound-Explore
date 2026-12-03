@@ -155,6 +155,10 @@ func _spawn_pedestrian(index: int) -> void:
         push_error("Pedestrian GLB root must be Node3D: " + selected_scene.resource_path)
         return
     person.name = "Pedestrian_%02d" % index
+    # Explicit marker distinguishes an authored rigged pedestrian from a primitive placeholder.
+    var rigged_marker := Node3D.new()
+    rigged_marker.name = "RiggedPedestrian"
+    person.add_child(rigged_marker)
     var radius: float = sidewalk_radii[rng.randi_range(0, sidewalk_radii.size() - 1)]
     var angle := rng.randf_range(0.0, TAU)
     if index < 8:

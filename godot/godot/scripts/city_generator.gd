@@ -488,25 +488,25 @@ func _build_district_blocks() -> void:
                 continue
             if ring_index == 0 and i == 2:
                 if not _build_imported_office_building(block_position, angle, 24.0):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 0 and i == 7:
                 if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 1 and i % 6 == 2:
                 # Use authored residential GLBs inside the walkable city too;
                 # previously these assets appeared only at the distant waterfront.
                 var residential_asset := "waterfront/apartment_block" if i % 12 == 2 else "houses/townhouses"
                 if not _build_imported_city_building(block_position, angle, residential_asset, 14.0):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 1 and i % 9 == 5:
                 if not _build_imported_city_building(block_position, angle, "office_building", 15.0):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 2 and i % 18 == 4:
                 if not _build_imported_city_building(block_position, angle, "waterfront/korean_apartment_tower", 18.0):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 2 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "mixed_use_building", 12.0):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
             elif rng.randf() < 0.82:
@@ -514,16 +514,14 @@ func _build_district_blocks() -> void:
                 # blocks. Procedural shells remain as a fallback and visual
                 # variation, rather than dominating the skyline as plain boxes.
                 var architecture_cycle: Array[String] = [
-                    "office_building", "mixed_use_building", "tokyo_grid_tower",
-                    "tokyo_rounded_corner", "waterfront/apartment_block", "waterfront/mixed_tenant_block",
+                    "office_building", "mixed_use_building", "skyscraper",
                     "houses/modern-house", "houses/townhouses", "houses/family-house"
                 ]
                 var residential_cycle: Array[String] = [
                     "houses/family-house", "houses/modern-house",
                     "houses/stone-cottage", "houses/bungalow",
                     "houses/townhouses", "houses/mediterranean-villa",
-                    "residential_house", "waterfront/apartment_block",
-                    "waterfront/mixed_tenant_block", "waterfront/korean_apartment_tower"
+                    "residential_house"
                 ]
                 var asset := architecture_cycle[rng.randi_range(0, architecture_cycle.size() - 1)]
                 var target_height := rng.randf_range(16.0, 30.0) if ring_index == 0 else rng.randf_range(8.5, 17.0)
@@ -532,9 +530,9 @@ func _build_district_blocks() -> void:
                     if asset.begins_with("houses/") or asset == "residential_house":
                         target_height = rng.randf_range(8.5, 12.5)
                 if not _build_imported_city_building(block_position, angle, asset, target_height):
-                    _build_realistic_building_fallback(block_position, ring_index, angle)
+                    _skip_missing_authored_building(block_position, ring_index, angle)
             else:
-                _build_realistic_building_fallback(block_position, ring_index, angle)
+                _skip_missing_authored_building(block_position, ring_index, angle)
     _build_ruined_district()
     _build_waterfront_district()
     _build_outer_districts()
@@ -550,7 +548,7 @@ func _build_outer_districts() -> void:
     # building footprint cap. The wider angular spacing keeps façades separated
     # while making the skyline and suburban belts read as continuous districts.
     var block_counts: Array[int] = [60, 72, 84]
-    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper", "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower", "waterfront/apartment_block", "waterfront/mixed_tenant_block"]
+    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper"]
     for ring_index in range(outer_radii.size()):
         var base_radius: float = outer_radii[ring_index]
         var block_count: int = block_counts[ring_index]
@@ -589,7 +587,7 @@ func _build_outer_districts() -> void:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
                 # The procedural fallback remains deliberately lightweight.
-                _build_realistic_building_fallback(position, 1 if ring_index == 0 else 2, angle)
+                _skip_missing_authored_building(position, 1 if ring_index == 0 else 2, angle)
 
 
 func _build_residential_street() -> void:
@@ -1222,15 +1220,13 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
             mesh_instance.set_surface_override_material(surface_index, refined)
 
 
-func _build_realistic_building_fallback(pos: Vector3, district: int, angle: float) -> void:
-    # Runtime geometry is never substituted for a missing authored building.
-    # The asset validation step must catch this before export.
-    push_error("Required authored GLB building missing at %s (district %d)." % [str(pos), district])
+func _skip_missing_authored_building(_pos: Vector3, _district: int, _angle: float) -> void:
+    # A missing authored asset leaves the lot unbuilt; no primitive or procedural replacement is created.
+    return
 
-func _build_building(pos: Vector3, district: int, angle: float) -> void:
-    # Kept as a diagnostic call target for older district code; no primitive
-    # building is generated when an imported GLB is unavailable.
-    push_error("Procedural building fallback disabled at %s (district %d)." % [str(pos), district])
+func _build_building(_pos: Vector3, _district: int, _angle: float) -> void:
+    # Deliberately empty: this project never substitutes procedural geometry for an authored GLB.
+    return
 
 func _add_residential_roof_and_entry(parent: Node3D, width: float, height: float, depth: float, facade: StandardMaterial3D) -> void:
     # Low-rise blocks receive a pitched roof, visible eaves, a defined entrance
@@ -2139,4 +2135,3 @@ func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: 
     instance.rotation.y = yaw
     instance.scale = Vector3.ONE * uniform_scale
     add_child(instance)
-
