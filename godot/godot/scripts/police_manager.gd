@@ -116,7 +116,7 @@ func _spawn_police_unit(index: int) -> void:
     # Enter the scene tree before querying imported mesh world bounds.
     add_child(unit)
 
-    var path := "res://assets/vehicles/suv.glb"
+    var path := "res://assets/vehicles/police.glb"
     var packed := load(path) as PackedScene if ResourceLoader.exists(path) else null
     if packed != null:
         var model := packed.instantiate() as Node3D
@@ -148,17 +148,9 @@ func _spawn_police_unit(index: int) -> void:
                             patrol_paint.roughness = 0.34
                             mesh_instance.set_surface_override_material(surface_index, patrol_paint)
     if unit.get_node_or_null("PoliceVehicleGLB") == null:
-        push_warning("PoliceManager: police GLB missing; using fallback vehicle.")
-        var fallback := MeshInstance3D.new()
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(1.9, 0.7, 4.0)
-        fallback.mesh = mesh
-        fallback.position.y = 0.6
-        var material := StandardMaterial3D.new()
-        material.albedo_color = Color(0.045, 0.09, 0.17)
-        material.roughness = 0.48
-        fallback.material_override = material
-        unit.add_child(fallback)
+        push_error("Required police vehicle GLB missing or invalid: " + path)
+        unit.queue_free()
+        return
 
     _add_siren_bar(unit)
     var player_angle := atan2(player.global_position.z, player.global_position.x)
