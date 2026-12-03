@@ -1053,10 +1053,11 @@ void fragment() {
         var entry: Array = infill_assets[index]
         _build_imported_district_building(infill_positions[index], PI * 0.5, str(entry[0]), str(entry[1]), float(entry[2]))
 
-    # Keep a single promenade planting row on the pedestrian side of the
-    # waterfront blocks. A second row at x=227 intersected the authored
-    # apartment footprints (x=207 and x=232), hiding facades and obstructing
-    # the building approach. The clear frontage is intentional.
+    # Keep one continuous planting row along the outer promenade. The
+    # removed inner row at x=227 intersected apartment footprints at x=207
+    # and x=232, hiding facades and obstructing the building approach.
+    for index in range(19):
+        _build_tree(Vector3(251.0, 0.0, -144.0 + float(index) * 16.0), 1.42, index + 1)
 
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
