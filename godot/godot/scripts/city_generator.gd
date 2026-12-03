@@ -1223,94 +1223,14 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
 
 
 func _build_realistic_building_fallback(pos: Vector3, district: int, angle: float) -> void:
-    # Procedural box architecture is now the last-resort path only. Retry
-    # several authored, textured GLB buildings before allowing a primitive shell.
-    # Keep the skyline coherent by district: the inner rings use commercial
-    # architecture while outer neighbourhoods use detached houses and low-rise
-    # residential buildings. This avoids random villas appearing between towers.
-    var authored_candidates: Array[String]
-    if district <= 1:
-        authored_candidates = [
-            "office_building",
-            "mixed_use_building",
-            "tokyo_grid_tower",
-            "tokyo_rounded_corner",
-            "waterfront/mixed_tenant_block",
-            "waterfront/apartment_block"
-        ]
-    else:
-        authored_candidates = [
-            "houses/family-house",
-            "houses/modern-house",
-            "houses/stone-cottage",
-            "houses/bungalow",
-            "houses/townhouses",
-            "houses/mediterranean-villa",
-            "residential_house",
-            "waterfront/apartment_block"
-        ]
-    var start_index := rng.randi_range(0, authored_candidates.size() - 1)
-    for offset in range(authored_candidates.size()):
-        var candidate: String = authored_candidates[posmod(start_index + offset, authored_candidates.size())]
-        var is_house := candidate.begins_with("houses/") or candidate == "residential_house"
-        var target_height := rng.randf_range(7.5, 12.5) if is_house else rng.randf_range(15.0, 30.0)
-        if candidate == "waterfront/apartment_block" or candidate == "waterfront/mixed_tenant_block":
-            target_height = rng.randf_range(16.0, 24.0) if district > 1 else rng.randf_range(22.0, 34.0)
-        if _build_imported_city_building(pos, angle, candidate, target_height):
-            return
-    # Preserve a playable fallback if an asset is genuinely missing at runtime.
-    _build_building(pos, district, angle)
-
+    # Runtime geometry is never substituted for a missing authored building.
+    # The asset validation step must catch this before export.
+    push_error("Required authored GLB building missing at %s (district %d)." % [str(pos), district])
 
 func _build_building(pos: Vector3, district: int, angle: float) -> void:
-    var height := rng.randf_range(15.0, 29.0) if district == 0 else (rng.randf_range(8.0, 18.0) if district == 1 else rng.randf_range(5.0, 11.0))
-    var width := rng.randf_range(10.0, 14.0)
-    var depth := rng.randf_range(10.0, 16.0)
-
-    # The imported office asset remains available in the project, but is not
-    # placed as a landmark until its source pivot/transform is corrected upstream.
-
-    var palettes := [
-        [Color(0.40, 0.43, 0.44), Color(0.48, 0.47, 0.43), Color(0.34, 0.39, 0.42)],
-        [Color(0.66, 0.59, 0.48), Color(0.49, 0.52, 0.51), Color(0.58, 0.55, 0.49)],
-        [Color(0.72, 0.66, 0.55), Color(0.61, 0.57, 0.50), Color(0.49, 0.51, 0.49)]
-    ]
-    var facade := StandardMaterial3D.new()
-    facade.albedo_color = palettes[district][rng.randi_range(0, 2)]
-    # Keep facade color clean: the previous high-contrast noise albedo read as
-    # large dirty blotches at gameplay distance. District palettes provide variation.
-    facade.albedo_texture = facade_albedo_texture
-    facade.uv1_triplanar = true
-    facade.uv1_scale = Vector3(0.62, 0.62, 0.62)
-    facade.roughness = 0.86
-    facade.normal_enabled = true
-    facade.normal_texture = facade_noise_texture
-    facade.normal_scale = 0.22
-
-    var building := StaticBody3D.new()
-    building.name = "DetailedProceduralBuilding"
-    building.position = pos + Vector3(0.0, height * 0.5 + TERRAIN_TOP_Y, 0.0)
-    building.rotation.y = angle + rng.randf_range(-0.035, 0.035)
-    var shell := MeshInstance3D.new()
-    shell.name = "BuildingShell"
-    var shell_mesh := BoxMesh.new()
-    shell_mesh.size = Vector3(width, height, depth)
-    shell.mesh = shell_mesh
-    shell.material_override = facade
-    building.add_child(shell)
-    var collision := CollisionShape3D.new()
-    var collision_shape := BoxShape3D.new()
-    collision_shape.size = Vector3(width, height, depth)
-    collision.shape = collision_shape
-    building.add_child(collision)
-    add_child(building)
-    _add_facade_windows(building, width, height, depth)
-    _add_facade_architecture(building, width, height, depth, district)
-    _add_roof_details(building, width, height, depth)
-    if district >= 2:
-        _add_residential_roof_and_entry(building, width, height, depth, facade)
-    _apply_building_visibility_lod(building)
-
+    # Kept as a diagnostic call target for older district code; no primitive
+    # building is generated when an imported GLB is unavailable.
+    push_error("Procedural building fallback disabled at %s (district %d)." % [str(pos), district])
 
 func _add_residential_roof_and_entry(parent: Node3D, width: float, height: float, depth: float, facade: StandardMaterial3D) -> void:
     # Low-rise blocks receive a pitched roof, visible eaves, a defined entrance
@@ -1510,143 +1430,35 @@ func _create_leaf_card_texture() -> Texture2D:
 
 
 func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
-    # Prefer authored species models: beech, sugar maple and plane tree each
-    # carry a distinct branching pattern, trunk and leaf silhouette.
-    var tree_model_paths := [
+    # Trees must come from the pinned GLB library. Never synthesize a trunk,
+    # branches or foliage when an authored species model is missing.
+    var tree_model_paths: Array[String] = [
         "res://assets/trees/beech_tree.glb",
         "res://assets/trees/sugar_maple.glb",
         "res://assets/trees/plane_tree.glb",
         "res://assets/polyhaven/tree_small_02.glb"
     ]
-    var selected_tree_path: String = tree_model_paths[posmod(variant, tree_model_paths.size())]
-    var selected_tree_scene := load(selected_tree_path) as PackedScene
-    # Keep the authored species mesh. Normalize every imported surface to a
-    # mobile-friendly alpha-scissor material so leaf-card alpha textures remain
-    # visible in the Android Compatibility renderer. The previous forced
-    # procedural fallback broke the authored-tree regression test.
-    if selected_tree_scene != null:
-        var imported_root := Node3D.new()
-        imported_root.name = "NaturalBroadleafTree"
-        imported_root.add_to_group("city_trees")
-        imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
-        # Poly Haven's scanned Tree Small 02 is already authored at real-world
-        # scale; the earlier broadleaf set uses a larger source scale.
-        var model_scale := 1.0 if selected_tree_path.contains("polyhaven/tree_small_02") else 0.92
-        imported_root.scale = Vector3.ONE * tree_scale * model_scale
-        var imported_tree := selected_tree_scene.instantiate() as Node3D
-        if imported_tree != null:
-            imported_tree.name = "ImportedTreeModel"
-            _refine_imported_tree_materials(imported_tree)
-            imported_root.add_child(imported_tree)
-            # Some mobile exports lose thin alpha-tested leaf cards. Add a
-            # bounds-fitted canopy layer to restore a full, natural crown without
-            # changing the scanned trunk, branch geometry or source pivot.
-            _add_imported_tree_canopy(imported_tree, variant)
-            _apply_tree_visibility_lod(imported_root)
-            add_child(imported_root)
-            return
-
-    # Procedural fallback remains available for offline editor runs without CI assets.
-    var root_node := Node3D.new()
-    root_node.name = "NaturalBroadleafTree"
-    root_node.add_to_group("city_trees")
-    root_node.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
-    root_node.scale = Vector3.ONE * tree_scale
-    add_child(root_node)
-
-    var bark := StandardMaterial3D.new()
-    bark.albedo_color = Color(0.22, 0.145, 0.085) if variant % 2 == 0 else Color(0.29, 0.19, 0.11)
-    bark.roughness = 0.98
-    bark.normal_enabled = true
-    bark.normal_texture = facade_noise_texture
-    bark.normal_scale = 0.34
-    var trunk := MeshInstance3D.new()
-    var trunk_mesh := CylinderMesh.new()
-    trunk_mesh.top_radius = 0.085
-    trunk_mesh.bottom_radius = 0.30
-    trunk_mesh.height = 4.0
-    trunk_mesh.radial_segments = 16
-    trunk.mesh = trunk_mesh
-    trunk.position.y = 2.0
-    trunk.material_override = bark
-    root_node.add_child(trunk)
-
-    # Uneven scaffold branches create a branching silhouette rather than a single pole.
-    for branch_index in range(9):
-        var branch_angle := TAU * float(branch_index) / 9.0 + float(variant) * 0.31
-        var branch_height := 1.8 + float(branch_index % 4) * 0.43
-        var branch_length := 0.82 + float((branch_index * 3 + variant) % 5) * 0.17
-        var start := Vector3(0.0, branch_height, 0.0)
-        var end := Vector3(cos(branch_angle) * branch_length, 3.45 + float(branch_index % 3) * 0.35, sin(branch_angle) * branch_length)
-        _add_tree_branch(root_node, start, end, 0.15 - float(branch_index % 3) * 0.02, bark)
-
-    var leaf_material := StandardMaterial3D.new()
-    var greens := [Color(0.72, 0.88, 0.64), Color(0.62, 0.82, 0.53), Color(0.78, 0.86, 0.57), Color(0.55, 0.76, 0.47)]
-    leaf_material.albedo_color = greens[posmod(variant, greens.size())]
-    leaf_material.vertex_color_use_as_albedo = true
-    leaf_material.albedo_texture = leaf_card_texture
-    leaf_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA_SCISSOR
-    leaf_material.alpha_scissor_threshold = 0.42
-    leaf_material.cull_mode = BaseMaterial3D.CULL_DISABLED
-    leaf_material.roughness = 1.0
-
-    # Individual leaf cards replace the conspicuous smooth sphere clumps.
-    # MultiMesh batches the foliage for Android while retaining varied angles.
-    var leaf_mesh := PlaneMesh.new()
-    leaf_mesh.size = Vector2(0.48, 0.94)
-    var leaves := MultiMesh.new()
-    leaves.transform_format = MultiMesh.TRANSFORM_3D
-    leaves.use_colors = true
-    leaves.mesh = leaf_mesh
-    leaves.instance_count = 720
-    for leaf_index in range(leaves.instance_count):
-        var angle := rng.randf_range(0.0, TAU)
-        var radial := sqrt(rng.randf()) * 1.62
-        var height_offset := rng.randf_range(-0.88, 1.12)
-        var leaf_position := Vector3(cos(angle) * radial, 4.62 + height_offset, sin(angle) * radial)
-        var yaw := rng.randf_range(0.0, TAU)
-        var pitch := rng.randf_range(-0.82, 0.82)
-        var roll := rng.randf_range(-0.55, 0.55)
-        var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
-        var leaf_scale := rng.randf_range(0.72, 1.24)
-        basis = basis.scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
-        leaves.set_instance_transform(leaf_index, Transform3D(basis, leaf_position))
-        var leaf_tone := rng.randf_range(0.78, 1.12)
-        leaves.set_instance_color(leaf_index, Color(leaf_tone, leaf_tone * rng.randf_range(0.94, 1.04), leaf_tone * 0.82, 1.0))
-    var foliage := MultiMeshInstance3D.new()
-    foliage.name = "IndividualLeafCards"
-    foliage.multimesh = leaves
-    foliage.material_override = leaf_material
-    root_node.add_child(foliage)
-
-    # Volumetric low-poly foliage lobes soften the leaf-card silhouette at distance.
-    var canopy_material := StandardMaterial3D.new()
-    canopy_material.albedo_color = Color.WHITE
-    canopy_material.vertex_color_use_as_albedo = true
-    canopy_material.roughness = 1.0
-    var canopy_mesh := SphereMesh.new()
-    canopy_mesh.radial_segments = 14
-    canopy_mesh.rings = 8
-    var canopy_lobes := MultiMesh.new()
-    canopy_lobes.transform_format = MultiMesh.TRANSFORM_3D
-    canopy_lobes.use_colors = true
-    canopy_lobes.mesh = canopy_mesh
-    canopy_lobes.instance_count = 0
-    for lobe_index in range(canopy_lobes.instance_count):
-        var angle := TAU * float(lobe_index) / float(canopy_lobes.instance_count) + rng.randf_range(-0.18, 0.18)
-        var radial := rng.randf_range(0.28, 1.42)
-        var lobe_position := Vector3(cos(angle) * radial, rng.randf_range(4.12, 5.34), sin(angle) * radial)
-        var lobe_scale := Vector3(rng.randf_range(0.48, 0.82), rng.randf_range(0.38, 0.66), rng.randf_range(0.48, 0.82))
-        canopy_lobes.set_instance_transform(lobe_index, Transform3D(Basis.from_scale(lobe_scale), lobe_position))
-        var canopy_tone := rng.randf_range(0.82, 1.18)
-        canopy_lobes.set_instance_color(lobe_index, Color(0.14 * canopy_tone, 0.34 * canopy_tone, 0.075 * canopy_tone, 1.0))
-    var canopy_instance := MultiMeshInstance3D.new()
-    canopy_instance.name = "VolumetricLeafCanopy"
-    canopy_instance.multimesh = canopy_lobes
-    canopy_instance.material_override = canopy_material
-    root_node.add_child(canopy_instance)
-    _apply_tree_visibility_lod(root_node)
-
+    var selected_tree_path := tree_model_paths[posmod(variant, tree_model_paths.size())]
+    var packed := load(selected_tree_path) as PackedScene
+    if packed == null:
+        push_error("Required tree GLB could not be loaded: " + selected_tree_path)
+        return
+    var imported_root := Node3D.new()
+    imported_root.name = "NaturalBroadleafTree"
+    imported_root.add_to_group("city_trees")
+    imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+    var model_scale := 1.0 if selected_tree_path.contains("polyhaven/tree_small_02") else 0.92
+    imported_root.scale = Vector3.ONE * tree_scale * model_scale
+    var imported_tree := packed.instantiate() as Node3D
+    if imported_tree == null:
+        push_error("Tree GLB root is not Node3D: " + selected_tree_path)
+        imported_root.free()
+        return
+    imported_tree.name = "ImportedTreeModel"
+    _refine_imported_tree_materials(imported_tree)
+    imported_root.add_child(imported_tree)
+    _apply_tree_visibility_lod(imported_root)
+    add_child(imported_root)
 
 func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
     var bounds := _get_local_mesh_bounds(imported_tree)
