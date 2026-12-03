@@ -93,8 +93,7 @@ func _apply_quality() -> void:
             crowd.call("set_crowd_limit", crowd_target)
         # Lower-frequency crowd steering on the low-memory preset reduces
         # repeated separation and obstacle queries; higher tiers restore detail.
-        if "ai_tick_interval" in crowd:
-            crowd.set("ai_tick_interval", crowd_ai_interval)
+        crowd.set("ai_tick_interval", crowd_ai_interval)
     if is_instance_valid(traffic) and traffic.has_method("set_traffic_limit"):
         traffic.call("set_traffic_limit", traffic_target)
 
