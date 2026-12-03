@@ -59,6 +59,9 @@ func _spawn_traffic_vehicle(index: int) -> void:
     # transforms are only valid after the vehicle belongs to the scene tree.
     add_child(car)
     _build_car_visual(car, index)
+    if car.get_node_or_null("TrafficVehicleGLB") == null:
+        car.queue_free()
+        return
     traffic_vehicles.append(car)
 
 func _build_car_visual(car: CharacterBody3D, index: int) -> void:
@@ -96,10 +99,9 @@ func _build_car_visual(car: CharacterBody3D, index: int) -> void:
                 )
             _apply_vehicle_material_quality(visual)
             return
-    # A missing asset is a build error, but retain a safe visible fallback for
-    # editor sessions where the CI-downloaded GLB pack has not been imported.
-    push_warning("TrafficManager: missing GLB vehicle asset: " + model_path)
-    _build_fallback_vehicle(car, index)
+    # Never replace a missing authored vehicle with primitive geometry.
+    push_error("Required traffic GLB missing or invalid: " + model_path)
+    return
 
 func _get_visual_bounds(root: Node3D) -> AABB:
     # Return bounds in the imported root's local space. Using world-space bounds
@@ -155,31 +157,6 @@ func _apply_vehicle_material_quality(root: Node) -> void:
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.28
             mesh_node.set_surface_override_material(surface_index, refined)
-
-func _build_fallback_vehicle(car: CharacterBody3D, index: int) -> void:
-    var paint := StandardMaterial3D.new()
-    var palette := [Color(0.58, 0.12, 0.10), Color(0.12, 0.25, 0.48), Color(0.68, 0.66, 0.58)]
-    paint.albedo_color = palette[index % palette.size()]
-    paint.metallic = 0.3
-    paint.roughness = 0.42
-    var body := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = Vector3(1.9, 0.65, 4.0)
-    body.mesh = mesh
-    body.position.y = 0.58
-    body.material_override = paint
-    car.add_child(body)
-    var cabin := MeshInstance3D.new()
-    var cabin_mesh := BoxMesh.new()
-    cabin_mesh.size = Vector3(1.5, 0.7, 2.0)
-    cabin.mesh = cabin_mesh
-    cabin.position = Vector3(0.0, 1.15, 0.1)
-    var glass := StandardMaterial3D.new()
-    glass.albedo_color = Color(0.08, 0.13, 0.17)
-    glass.roughness = 0.18
-    cabin.material_override = glass
-    car.add_child(cabin)
-
 
 func _make_emissive(color: Color) -> StandardMaterial3D:
     var material := StandardMaterial3D.new()
