@@ -340,6 +340,9 @@ jobs:
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
+      - name: Enforce mandatory GLB asset integrity
+        run: python3 "$PROJECT_DIR/tests/verify_glb_assets.py" --project "$PROJECT_DIR"
+
       - name: Verify realism pass assets and scene wiring
         shell: bash
         run: |
