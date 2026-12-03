@@ -1192,6 +1192,8 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
         if mesh_instance == null or mesh_instance.mesh == null:
             continue
         mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+        mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+        mesh_instance.extra_cull_margin = 0.25
         for surface_index in range(mesh_instance.mesh.get_surface_count()):
             var source := mesh_instance.get_active_material(surface_index) as StandardMaterial3D
             if source == null:
@@ -2009,25 +2011,27 @@ func _build_central_plaza() -> void:
 func _build_lighting() -> void:
     sun_light = DirectionalLight3D.new()
     sun_light.rotation_degrees = Vector3(-48, -32, 0)
+    sun_light.light_color = Color(1.0, 0.95, 0.87)
+    sun_light.light_energy = 1.12
     sun_light.shadow_enabled = true
-    sun_light.shadow_opacity = 0.58
-    sun_light.directional_shadow_max_distance = 90.0
+    sun_light.shadow_opacity = 0.70
+    sun_light.directional_shadow_max_distance = 112.0
     sun_light.directional_shadow_blend_splits = true
-    sun_light.shadow_bias = 0.10
-    sun_light.shadow_normal_bias = 1.75
+    sun_light.shadow_bias = 0.055
+    sun_light.shadow_normal_bias = 1.25
     add_child(sun_light)
     var env := Environment.new()
     var sky := Sky.new()
     sky_material = ProceduralSkyMaterial.new()
     # Natural daylight gradient with a soft cloud layer; avoid the flat,
     # uniform cyan sky that made the city read like a blockout scene.
-    sky_material.sky_top_color = Color(0.12, 0.29, 0.48)
-    sky_material.sky_horizon_color = Color(0.58, 0.72, 0.84)
-    sky_material.sky_curve = 0.30
+    sky_material.sky_top_color = Color(0.095, 0.205, 0.355)
+    sky_material.sky_horizon_color = Color(0.62, 0.73, 0.82)
+    sky_material.sky_curve = 0.34
     sky_material.sky_cover = _create_cloud_cover_texture()
-    sky_material.sky_cover_modulate = Color(0.96, 0.98, 1.0, 0.18)
-    sky_material.ground_bottom_color = Color(0.16, 0.18, 0.17)
-    sky_material.ground_horizon_color = Color(0.54, 0.58, 0.57)
+    sky_material.sky_cover_modulate = Color(0.96, 0.98, 1.0, 0.24)
+    sky_material.ground_bottom_color = Color(0.13, 0.15, 0.15)
+    sky_material.ground_horizon_color = Color(0.50, 0.56, 0.57)
     sky_material.ground_curve = 0.30
     sky_material.sun_angle_max = 12.0
     sky_material.sun_curve = 0.10
@@ -2036,20 +2040,20 @@ func _build_lighting() -> void:
     env.background_mode = Environment.BG_SKY
     env.sky = sky
     env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 0.96
-    env.tonemap_white = 4.8
+    env.tonemap_exposure = 1.02
+    env.tonemap_white = 5.2
     env.adjustment_enabled = true
     env.adjustment_brightness = 1.0
-    env.adjustment_contrast = 1.08
-    env.adjustment_saturation = 1.02
+    env.adjustment_contrast = 1.12
+    env.adjustment_saturation = 1.06
     env.background_color = Color(0.45, 0.58, 0.69)
     env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_color = Color(0.54, 0.61, 0.68)
-    env.ambient_light_energy = 0.66
+    env.ambient_light_color = Color(0.57, 0.64, 0.71)
+    env.ambient_light_energy = 0.76
     env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
     env.fog_enabled = true
-    env.fog_light_color = Color(0.61, 0.68, 0.74)
-    env.fog_density = 0.00012
+    env.fog_light_color = Color(0.64, 0.71, 0.77)
+    env.fog_density = 0.00008
     world_environment = WorldEnvironment.new()
     world_environment.environment = env
     add_child(world_environment)
