@@ -546,7 +546,10 @@ func _build_outer_districts() -> void:
     # Three additional concentric neighbourhood belts expand the playable
     # footprint while preserving clear corridors for radial avenues.
     var outer_radii: Array[float] = [260.0, 345.0, 425.0]
-    var block_counts: Array[int] = [48, 60, 72]
+    # Raise outer-neighbourhood lot density without shrinking the 20 m
+    # building footprint cap. The wider angular spacing keeps façades separated
+    # while making the skyline and suburban belts read as continuous districts.
+    var block_counts: Array[int] = [60, 72, 84]
     var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper", "tokyo_grid_tower", "tokyo_rounded_corner", "tokyo_mixeduse_tower", "waterfront/apartment_block", "waterfront/mixed_tenant_block"]
     for ring_index in range(outer_radii.size()):
         var base_radius: float = outer_radii[ring_index]
