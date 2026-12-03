@@ -397,8 +397,7 @@ func _build_radial_roads() -> void:
         for radius in ring_radii:
             for stripe in range(stripes_per_crossing):
                 var along_road := (float(stripe) - float(stripes_per_crossing - 1) * 0.5) * 0.76
-                var crossing_position := Vector3(0.0, -0.002, radius + along_road)
-                crossings.set_instance_transform(crossing_index, Transform3D(crossing_basis, crossing_position))
+                var crossing_position := Vector3(0.0, -0.002, radius + along_road)                crossings.set_instance_transform(crossing_index, Transform3D(crossing_basis, crossing_position))
                 crossing_index += 1
     var crossing_instance := MultiMeshInstance3D.new()
     crossing_instance.name = "RadialRoadZebraCrossings"
@@ -465,7 +464,10 @@ func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
     for ring_index in range(radii.size()):
         var base_radius: float = radii[ring_index]
-        var count := 48 if ring_index == 0 else 72
+        # The inner belts use deliberately fewer lots: the previous 48/72-slot
+        # rings placed buildings closer together than their own footprints.
+        # These counts leave room for real streets, setbacks and sidewalks.
+        var count := 12 if ring_index == 0 else (24 if ring_index == 1 else 36)
         for i in range(count):
             var angle := TAU * (float(i) + 0.5) / count
             var sector_angle := fposmod(angle, TAU / radial_roads)
@@ -477,7 +479,7 @@ func _build_district_blocks() -> void:
                 continue
             if ring_index == 2 and cos(angle) > 0.70:
                 continue
-            var radius := base_radius + rng.randf_range(-2.0, 2.0)
+            var radius := base_radius + rng.randf_range(-0.9, 0.9)
             var x := cos(angle) * radius
             var z := sin(angle) * radius
             var block_position := Vector3(x, 0.0, z)
@@ -556,7 +558,7 @@ func _build_outer_districts() -> void:
             # Keep the existing waterfront and derelict districts spatially distinct.
             if cos(angle) > 0.68 or cos(angle) < -0.70:
                 continue
-            var radius := base_radius + rng.randf_range(-3.5, 3.5)
+            var radius := base_radius + rng.randf_range(-1.5, 1.5)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
             if _is_reserved_district_area(position):
                 continue
@@ -777,7 +779,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     var building := Node3D.new()
     building.name = node_name
     building.add_child(instance)
-    var uniform_scale := _building_lot_scale(local_bounds, target_height, 28.0)
+    var uniform_scale := _building_lot_scale(local_bounds, target_height, 20.0, angle)
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
@@ -797,8 +799,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
 
 func _build_ruined_district() -> void:
     # A dedicated post-disaster block on the west side. The same scanned shell
-    # is reused at two scales; warehouse and fuel station add different silhouettes.
-    var ruin_assets := [
+    # is reused at two scales; warehouse and fuel station add different silhouettes.    var ruin_assets := [
         ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_A", 22.0],
         ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_B", 18.5],
         ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 13.5],
@@ -1078,7 +1079,7 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
         push_warning("Normalized office GLB has invalid local bounds: " + str(local_bounds))
         building.free()
         return false
-    var uniform_scale := _building_lot_scale(local_bounds, target_height, 24.0)
+    var uniform_scale := _building_lot_scale(local_bounds, target_height, 20.0, angle)
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
@@ -1117,7 +1118,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     var building := Node3D.new()
     building.name = "ImportedCityBuilding_" + (instance_label if not instance_label.is_empty() else asset_name.replace("/", "_").replace("-", "_"))
     building.add_child(instance)
-    var uniform_scale := _building_lot_scale(local_bounds, target_height, 22.0)
+    var uniform_scale := _building_lot_scale(local_bounds, target_height, 20.0, angle)
     building.scale = Vector3.ONE * uniform_scale
     building.rotation.y = angle
     building.position = pos + Vector3(0.0, TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale, 0.0)
@@ -1170,11 +1171,15 @@ func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     return false
 
 
-func _building_lot_scale(bounds: AABB, target_height: float, max_footprint: float) -> float:
-    # Scale from height, then constrain the horizontal footprint so oversized
-    # source GLBs cannot spill into roads, sidewalks or neighbouring parcels.
+func _building_lot_scale(bounds: AABB, target_height: float, max_footprint: float, angle: float = 0.0) -> float:
+    # Constrain the rotated world-space footprint, not just the unrotated GLB
+    # dimensions. This prevents long facades from crossing sidewalks or lots.
     var height_scale := target_height / maxf(bounds.size.y, 0.1)
-    var horizontal_extent := maxf(bounds.size.x, bounds.size.z)
+    var c := absf(cos(angle))
+    var s := absf(sin(angle))
+    var projected_x := c * bounds.size.x + s * bounds.size.z
+    var projected_z := s * bounds.size.x + c * bounds.size.z
+    var horizontal_extent := maxf(projected_x, projected_z)
     var footprint_scale := max_footprint / maxf(horizontal_extent, 0.1)
     return minf(height_scale, footprint_scale)
 
@@ -1197,8 +1202,7 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
                 continue
             var label := (source.resource_name + " " + mesh_instance.name).to_lower()
             if label.contains("glass") or label.contains("window"):
-                refined.metallic = minf(refined.metallic, 0.22)
-                refined.roughness = minf(refined.roughness, 0.24)
+                refined.metallic = minf(refined.metallic, 0.22)                refined.roughness = minf(refined.roughness, 0.24)
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.35
             elif label.contains("metal") or label.contains("steel") or label.contains("aluminium"):
@@ -1597,8 +1601,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         var leaf_position := Vector3(cos(angle) * radial, 4.62 + height_offset, sin(angle) * radial)
         var yaw := rng.randf_range(0.0, TAU)
         var pitch := rng.randf_range(-0.82, 0.82)
-        var roll := rng.randf_range(-0.55, 0.55)
-        var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
+        var roll := rng.randf_range(-0.55, 0.55)        var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
         var leaf_scale := rng.randf_range(0.72, 1.24)
         basis = basis.scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
         leaves.set_instance_transform(leaf_index, Transform3D(basis, leaf_position))
@@ -1622,7 +1625,7 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     canopy_lobes.transform_format = MultiMesh.TRANSFORM_3D
     canopy_lobes.use_colors = true
     canopy_lobes.mesh = canopy_mesh
-    canopy_lobes.instance_count = 30
+    canopy_lobes.instance_count = 0
     for lobe_index in range(canopy_lobes.instance_count):
         var angle := TAU * float(lobe_index) / float(canopy_lobes.instance_count) + rng.randf_range(-0.18, 0.18)
         var radial := rng.randf_range(0.28, 1.42)
@@ -1669,7 +1672,7 @@ func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
     leaves.transform_format = MultiMesh.TRANSFORM_3D
     leaves.use_colors = true
     leaves.mesh = leaf_mesh
-    leaves.instance_count = 420
+    leaves.instance_count = 180
     for index in range(leaves.instance_count):
         var angle := rng.randf_range(0.0, TAU)
         var radial := sqrt(rng.randf()) * canopy_radius
@@ -1704,7 +1707,7 @@ func _add_imported_tree_canopy(imported_tree: Node3D, variant: int) -> void:
     var crowns := MultiMesh.new()
     crowns.transform_format = MultiMesh.TRANSFORM_3D
     crowns.mesh = crown_mesh
-    crowns.instance_count = 18
+    crowns.instance_count = 0
     for index in range(crowns.instance_count):
         var angle := TAU * float(index) / float(crowns.instance_count) + rng.randf_range(-0.2, 0.2)
         var radial := rng.randf_range(0.0, canopy_radius * 0.66)
@@ -1998,327 +2001,3 @@ func _build_central_plaza() -> void:
     stone_material.albedo_color = Color(0.53, 0.55, 0.54)
     stone_material.roughness = 0.78
     _park_mesh(fountain_base, Vector3(0.0, 0.22, 0.0), stone_material, "PlazaFountainBasin")
-    var water := CylinderMesh.new()
-    water.top_radius = 1.82
-    water.bottom_radius = 1.82
-    water.height = 0.055
-    var water_material := StandardMaterial3D.new()
-    water_material.albedo_color = Color(0.12, 0.34, 0.43, 0.88)
-    water_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-    water_material.roughness = 0.18
-    _park_mesh(water, Vector3(0.0, 0.43, 0.0), water_material, "PlazaFountainWater")
-
-func _build_lighting() -> void:
-    sun_light = DirectionalLight3D.new()
-    sun_light.rotation_degrees = Vector3(-48, -32, 0)
-    sun_light.shadow_enabled = true
-    sun_light.shadow_opacity = 0.58
-    sun_light.directional_shadow_max_distance = 90.0
-    sun_light.directional_shadow_blend_splits = true
-    sun_light.shadow_bias = 0.10
-    sun_light.shadow_normal_bias = 1.75
-    add_child(sun_light)
-    var env := Environment.new()
-    var sky := Sky.new()
-    sky_material = ProceduralSkyMaterial.new()
-    # Natural daylight gradient with a soft cloud layer; avoid the flat,
-    # uniform cyan sky that made the city read like a blockout scene.
-    sky_material.sky_top_color = Color(0.12, 0.29, 0.48)
-    sky_material.sky_horizon_color = Color(0.58, 0.72, 0.84)
-    sky_material.sky_curve = 0.30
-    sky_material.sky_cover = _create_cloud_cover_texture()
-    sky_material.sky_cover_modulate = Color(0.96, 0.98, 1.0, 0.18)
-    sky_material.ground_bottom_color = Color(0.16, 0.18, 0.17)
-    sky_material.ground_horizon_color = Color(0.54, 0.58, 0.57)
-    sky_material.ground_curve = 0.30
-    sky_material.sun_angle_max = 12.0
-    sky_material.sun_curve = 0.10
-    sky.sky_material = sky_material
-    sky.radiance_size = Sky.RADIANCE_SIZE_128
-    env.background_mode = Environment.BG_SKY
-    env.sky = sky
-    env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-    env.tonemap_exposure = 0.96
-    env.tonemap_white = 4.8
-    env.adjustment_enabled = true
-    env.adjustment_brightness = 1.0
-    env.adjustment_contrast = 1.08
-    env.adjustment_saturation = 1.02
-    env.background_color = Color(0.45, 0.58, 0.69)
-    env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-    env.ambient_light_color = Color(0.54, 0.61, 0.68)
-    env.ambient_light_energy = 0.66
-    env.reflected_light_source = Environment.REFLECTION_SOURCE_BG
-    env.fog_enabled = true
-    env.fog_light_color = Color(0.61, 0.68, 0.74)
-    env.fog_density = 0.00012
-    world_environment = WorldEnvironment.new()
-    world_environment.environment = env
-    add_child(world_environment)
-    _update_day_night()
-
-func _create_cloud_cover_texture() -> Texture2D:
-    # Deterministic low-frequency cloud masks generated once at startup.
-    # This is a lightweight sky texture, not a costly volumetric cloud system.
-    var noise := FastNoiseLite.new()
-    noise.seed = seed_value + 991
-    noise.noise_type = FastNoiseLite.TYPE_SIMPLEX
-    noise.frequency = 0.018
-    noise.fractal_octaves = 4
-    noise.fractal_gain = 0.48
-    var image := Image.create(512, 256, false, Image.FORMAT_RGBA8)
-    for y in range(256):
-        for x in range(512):
-            var sample := noise.get_noise_2d(float(x), float(y))
-            var cloud := smoothstep(0.04, 0.48, sample)
-            image.set_pixel(x, y, Color(cloud, cloud, cloud, 1.0))
-    return ImageTexture.create_from_image(image)
-
-
-func _build_street_lighting() -> void:
-    for index in range(16):
-        var angle := TAU * float(index) / 16.0
-        var radius := 38.0 if index % 2 == 0 else 92.0
-        var pole := Node3D.new()
-        pole.name = "StreetLamp_%02d" % index
-        pole.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
-        add_child(pole)
-        var post := MeshInstance3D.new()
-        var post_mesh := CylinderMesh.new()
-        post_mesh.top_radius = 0.055
-        post_mesh.bottom_radius = 0.085
-        post_mesh.height = 5.2
-        post.mesh = post_mesh
-        post.position.y = 2.6
-        post.material_override = trim_mat
-        pole.add_child(post)
-        var arm := MeshInstance3D.new()
-        var arm_mesh := BoxMesh.new()
-        arm_mesh.size = Vector3(1.15, 0.08, 0.08)
-        arm.mesh = arm_mesh
-        arm.position = Vector3(0.48, 5.05, 0.0)
-        arm.material_override = trim_mat
-        pole.add_child(arm)
-        var lamp := OmniLight3D.new()
-        lamp.position = Vector3(0.92, 4.9, 0.0)
-        lamp.light_color = Color(1.0, 0.76, 0.48)
-        lamp.light_energy = 0.0
-        lamp.omni_range = 13.0
-        lamp.shadow_enabled = false
-        pole.add_child(lamp)
-        street_lights.append(lamp)
-
-func _update_day_night() -> void:
-    if sun_light == null or world_environment == null:
-        return
-    var solar_angle := day_phase * TAU - PI * 0.5
-    var daylight := clampf((sin(solar_angle) + 0.12) / 0.82, 0.0, 1.0)
-    var warm_factor := 1.0 - clampf(abs(sin(solar_angle)) * 2.5, 0.0, 1.0)
-    sun_light.rotation_degrees = Vector3(-sin(solar_angle) * 78.0, -32.0, 0.0)
-    sun_light.light_energy = lerpf(0.06, 1.05, daylight)
-    sun_light.light_color = Color(1.0, 0.72, 0.52).lerp(Color(1.0, 0.96, 0.88), daylight)
-    window_mat.emission_energy_multiplier = lerpf(0.0, 0.85, 1.0 - daylight)
-    for lamp in street_lights:
-        lamp.light_energy = lerpf(0.0, 1.35, 1.0 - daylight)
-    var env: Environment = world_environment.environment
-    env.ambient_light_energy = lerpf(0.28, 0.82, daylight)
-    env.ambient_light_color = Color(0.12, 0.16, 0.27).lerp(Color(0.58, 0.64, 0.72), daylight)
-    env.background_color = Color(0.025, 0.035, 0.09).lerp(Color(0.34, 0.51, 0.70), daylight)
-    if sky_material != null:
-        sky_material.sky_top_color = Color(0.012, 0.022, 0.055).lerp(Color(0.075, 0.23, 0.49), daylight)
-        sky_material.sky_horizon_color = Color(0.035, 0.045, 0.085).lerp(Color(0.52, 0.69, 0.86), daylight)
-        sky_material.ground_bottom_color = Color(0.015, 0.018, 0.03).lerp(Color(0.20, 0.22, 0.21), daylight)
-        sky_material.ground_horizon_color = Color(0.07, 0.08, 0.12).lerp(Color(0.58, 0.60, 0.57), daylight)
-        if warm_factor > 0.0:
-            sky_material.sky_horizon_color = sky_material.sky_horizon_color.lerp(Color(0.95, 0.48, 0.30), warm_factor * 0.24)
-    if warm_factor > 0.0:
-        env.background_color = env.background_color.lerp(Color(0.83, 0.43, 0.25), warm_factor * 0.28)
-
-
-func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
-    # Return a true world-space AABB. Each mesh's global transform already
-    # contains the imported root scale/offset, parent rotation and city position.
-    # Do not multiply by the root transform a second time.
-    root_node.force_update_transform()
-    var combined := AABB()
-    var has_bounds := false
-    var mesh_nodes := root_node.find_children("*", "MeshInstance3D", true, false)
-    if root_node is MeshInstance3D:
-        mesh_nodes.push_front(root_node)
-    for node in mesh_nodes:
-        var mesh_instance := node as MeshInstance3D
-        if mesh_instance == null or mesh_instance.mesh == null:
-            continue
-        mesh_instance.force_update_transform()
-        var world_transform: Transform3D = mesh_instance.global_transform
-        var world_bounds: AABB = mesh_instance.mesh.get_aabb() * world_transform
-        combined = world_bounds if not has_bounds else combined.merge(world_bounds)
-        has_bounds = true
-    return combined
-
-func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
-    # Include the imported root transform: glTF-Transform's center operation stores
-    # the grounded pivot as a root translation, and placement must compensate for it.
-    return _collect_local_mesh_bounds(root_node, root_node, root_node.transform)
-
-func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform: Transform3D) -> AABB:
-    var accumulated := parent_transform
-    if node != root_node and node is Node3D:
-        accumulated = parent_transform * (node as Node3D).transform
-    var combined := AABB()
-    var has_bounds := false
-    if node is MeshInstance3D:
-        var mesh_instance := node as MeshInstance3D
-        if mesh_instance.mesh != null:
-            var mesh_bounds: AABB = mesh_instance.mesh.get_aabb()
-            var min_corner := Vector3(INF, INF, INF)
-            var max_corner := Vector3(-INF, -INF, -INF)
-            for corner_index in range(8):
-                var local_corner := mesh_bounds.position
-                local_corner.x += mesh_bounds.size.x if (corner_index & 1) != 0 else 0.0
-                local_corner.y += mesh_bounds.size.y if (corner_index & 2) != 0 else 0.0
-                local_corner.z += mesh_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                var transformed_corner: Vector3 = accumulated * local_corner
-                min_corner = min_corner.min(transformed_corner)
-                max_corner = max_corner.max(transformed_corner)
-            combined = AABB(min_corner, max_corner - min_corner)
-            has_bounds = true
-    for child in node.get_children():
-        var child_bounds := _collect_local_mesh_bounds(child, root_node, accumulated)
-        if child_bounds.size.length() > 0.001:
-            combined = child_bounds if not has_bounds else combined.merge(child_bounds)
-            has_bounds = true
-    return combined
-
-func _build_enterable_building() -> void:
-    _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
-    _build_landmark(Vector3(-55.45, 0.0, 42.84), "MARKET HALL")
-    _build_landmark(Vector3(-9.14, 0.0, -69.4), "COMMUNITY HOUSE")
-    _build_landmark(Vector3(122.0, 0.0, 122.0), "CLINIC")
-    _build_landmark(Vector3(-122.0, 0.0, -122.0), "AUTO WORKSHOP")
-
-func _build_landmark(origin: Vector3, label_text: String) -> void:
-    var wall_mat := StandardMaterial3D.new()
-    wall_mat.albedo_color = Color(0.66, 0.58, 0.46)
-    wall_mat.roughness = 0.88
-    var door_mat := StandardMaterial3D.new()
-    door_mat.albedo_color = Color(0.22, 0.13, 0.08)
-    var building := Node3D.new()
-    building.name = label_text.replace(" ", "") + "_Enterable"
-    building.position = origin + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
-    add_child(building)
-    _box(building, Vector3(1.0, 7.0, 12.0), Vector3(-6.5, 3.5, 0.0), wall_mat, true)
-    _box(building, Vector3(1.0, 7.0, 12.0), Vector3(6.5, 3.5, 0.0), wall_mat, true)
-    _box(building, Vector3(12.0, 7.0, 1.0), Vector3(0.0, 3.5, 5.5), wall_mat, true)
-    _box(building, Vector3(14.0, 0.55, 12.0), Vector3(0.0, 7.0, 0.0), wall_mat, true)
-    _box(building, Vector3(4.0, 1.1, 1.0), Vector3(0.0, 6.45, -5.5), wall_mat, true)
-    _box(building, Vector3(14.0, 0.3, 12.0), Vector3(0.0, 0.15, 0.0), sidewalk_mat, true)
-    # Door leaf is visibly swung open and has no collision.
-    var door_leaf := _box(building, Vector3(2.4, 4.8, 0.22), Vector3(1.25, 2.4, -5.82), door_mat)
-    door_leaf.rotation.y = PI * 0.5
-    _box(building, Vector3(3.2, 0.22, 0.35), Vector3(0.0, 4.95, -5.82), trim_mat)
-    _box(building, Vector3(0.22, 5.0, 0.35), Vector3(-1.5, 2.5, -5.82), trim_mat)
-    _box(building, Vector3(0.22, 5.0, 0.35), Vector3(1.5, 2.5, -5.82), trim_mat)
-    var sign := Label3D.new()
-    sign.text = label_text + "  •  E TO ENTER"
-    sign.position = Vector3(0.0, 5.55, -6.15)
-    sign.font_size = 40
-    sign.pixel_size = 0.008
-    sign.modulate = Color(0.95, 0.84, 0.62)
-    building.add_child(sign)
-
-
-func _build_modular_urban_props() -> void:
-    # Modular GLB street furniture is instanced, not duplicated as hand-built meshes.
-    for index in range(8):
-        var bench_angle := TAU * float(index) / 8.0
-        var tangent := bench_angle + PI * 0.5
-        var plaza_pos := Vector3(cos(bench_angle) * 28.0, 0.02, sin(bench_angle) * 28.0)
-        _place_urban_glb("res://assets/urban_modular/street_bench.glb", "PlazaBench_%02d" % index, plaza_pos, tangent, 1.0)
-        var bin_pos := Vector3(cos(bench_angle) * 21.5, 0.02, sin(bench_angle) * 21.5)
-        _place_urban_glb("res://assets/urban_modular/street_bin.glb", "PlazaBin_%02d" % index, bin_pos, bench_angle, 1.0)
-
-    for index in range(8):
-        var shelter_angle := TAU * float(index) / 8.0
-        var stop_pos := Vector3(cos(shelter_angle) * 94.0, 0.02, sin(shelter_angle) * 94.0)
-        _place_urban_glb("res://assets/urban_modular/bus_shelter.glb", "BusShelter_%02d" % index, stop_pos, shelter_angle + PI * 0.5, 1.0)
-
-    for index in range(12):
-        var lamp_angle := TAU * float(index) / 12.0
-        var lamp_pos := Vector3(cos(lamp_angle) * 151.0, 0.02, sin(lamp_angle) * 151.0)
-        if index % 2 == 0:
-            # Six high-detail, CC0 Poly Haven cast-iron lamps become the hero
-            # street fixtures; the lightweight modular lamps remain for fill.
-            _place_urban_glb("res://assets/polyhaven/street_lamp_01.glb", "PolyHavenStreetLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
-        else:
-            _place_urban_glb("res://assets/urban_modular/street_lamp_modular.glb", "ModularLamp_%02d" % index, lamp_pos, lamp_angle, 1.0)
-
-    # Repeated street-level details break up empty pavements and make districts
-    # read as inhabited places. Props are decorative GLBs without physics bodies.
-    for index in range(24):
-        var angle := TAU * (float(index) + 0.25) / 24.0
-        var side := 1.0 if index % 2 == 0 else -1.0
-        var radius := 43.0 if index % 3 == 0 else (88.0 if index % 3 == 1 else 145.0)
-        var utility_pos := Vector3(cos(angle) * radius, 0.02, sin(angle) * radius)
-        var tangent := angle + PI * 0.5
-        if index % 3 == 0:
-            _place_urban_glb("res://assets/urban_modular/utility_cabinet.glb", "UtilityCabinet_%02d" % index, utility_pos, tangent, 1.0)
-        elif index % 3 == 1:
-            _place_urban_glb("res://assets/urban_modular/street_planter.glb", "StreetPlanter_%02d" % index, utility_pos, tangent, 1.0)
-        else:
-            _place_urban_glb("res://assets/urban_modular/street_hydrant.glb", "StreetHydrant_%02d" % index, utility_pos, tangent, 1.0)
-        if index % 2 == 0:
-            var bollard_pos := Vector3(cos(angle) * (radius + side * 2.0), 0.02, sin(angle) * (radius + side * 2.0))
-            _place_urban_glb("res://assets/urban_modular/street_bollard.glb", "StreetBollard_%02d" % index, bollard_pos, tangent, 1.0)
-
-
-func _place_residential_vehicle(path: String, node_name: String, world_pos: Vector3, yaw: float) -> void:
-    if not ResourceLoader.exists(path):
-        push_warning("Residential parked vehicle missing: " + path)
-        return
-    var packed := load(path) as PackedScene
-    if packed == null:
-        push_warning("Residential parked vehicle failed to import: " + path)
-        return
-    var root := Node3D.new()
-    root.name = node_name
-    root.position = world_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
-    root.rotation.y = yaw
-    root.add_to_group("residential_parked_vehicles")
-    add_child(root)
-    var model := packed.instantiate() as Node3D
-    if model == null:
-        root.queue_free()
-        return
-    root.add_child(model)
-    var bounds := _get_local_mesh_bounds(model)
-    if bounds.size.x < 0.5 or bounds.size.y < 0.4 or bounds.size.z < 1.0:
-        root.queue_free()
-        return
-    var fit := minf(1.95 / bounds.size.x, minf(1.62 / bounds.size.y, 4.55 / bounds.size.z))
-    model.scale = Vector3.ONE * fit
-    model.position = Vector3(-bounds.get_center().x * fit, -bounds.position.y * fit, -bounds.get_center().z * fit)
-    for mesh_node in model.find_children("*", "MeshInstance3D", true, false):
-        var mesh_instance := mesh_node as MeshInstance3D
-        if mesh_instance != null:
-            mesh_instance.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
-            mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-
-
-func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
-    if not ResourceLoader.exists(path):
-        push_warning("Urban GLB asset missing: " + path)
-        return
-    var packed := load(path) as PackedScene
-    if packed == null:
-        push_error("Urban GLB did not import as PackedScene: " + path)
-        return
-    var instance := packed.instantiate() as Node3D
-    if instance == null:
-        push_error("Urban GLB root is not Node3D: " + path)
-        return
-    instance.name = node_name
-    instance.position = world_pos
-    instance.rotation.y = yaw
-    instance.scale = Vector3.ONE * uniform_scale
-    add_child(instance)
