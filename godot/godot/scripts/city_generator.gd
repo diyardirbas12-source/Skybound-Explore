@@ -800,7 +800,8 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
 
 func _build_ruined_district() -> void:
     # A dedicated post-disaster block on the west side. The same scanned shell
-    # is reused at two scales; warehouse and fuel station add different silhouettes.    var ruin_assets := [
+    # is reused at two scales; warehouse and fuel station add different silhouettes.
+    var ruin_assets := [
         ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_A", 22.0],
         ["res://assets/ruins/ruined_apartment_shell.glb", "RuinedDistrictBuilding_Shell_B", 18.5],
         ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 13.5],
@@ -1602,7 +1603,8 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         var leaf_position := Vector3(cos(angle) * radial, 4.62 + height_offset, sin(angle) * radial)
         var yaw := rng.randf_range(0.0, TAU)
         var pitch := rng.randf_range(-0.82, 0.82)
-        var roll := rng.randf_range(-0.55, 0.55)        var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
+        var roll := rng.randf_range(-0.55, 0.55)
+        var basis := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch) * Basis(Vector3.FORWARD, roll)
         var leaf_scale := rng.randf_range(0.72, 1.24)
         basis = basis.scaled(Vector3(leaf_scale, leaf_scale, leaf_scale))
         leaves.set_instance_transform(leaf_index, Transform3D(basis, leaf_position))
