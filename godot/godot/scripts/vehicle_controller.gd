@@ -29,6 +29,7 @@ var steering_input: float = 0.0
 var body_roll: float = 0.0
 var vehicle_visual_root: Node3D
 var imported_wheels: Array[MeshInstance3D] = []
+var imported_vehicle_mesh_count: int = 0
 
 # Surface grip is sampled at a low fixed rate to avoid adding a raycast to
 # every physics frame. Ground bodies can override the default via metadata.
@@ -95,6 +96,7 @@ func _try_add_imported_player_vehicle() -> void:
         var mesh_node := node as MeshInstance3D
         if mesh_node == null or mesh_node.mesh == null:
             continue
+        imported_vehicle_mesh_count += 1
         mesh_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
         mesh_node.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
         var lower_name := (mesh_node.name + " " + str(mesh_node.mesh.resource_name)).to_lower()
@@ -124,12 +126,16 @@ func _try_add_imported_player_vehicle() -> void:
             mesh_node.set_surface_override_material(surface_index, refined)
         if lower_name.contains("wheel") or lower_name.contains("tire") or lower_name.contains("tyre"):
             imported_wheels.append(mesh_node)
-    if imported_wheels.size() < 4:
-        var detected_wheel_count := imported_wheels.size()
+    if imported_vehicle_mesh_count < 1:
         visual.queue_free()
         imported_wheels.clear()
-        push_error("Player vehicle GLB must contain four authored wheel meshes; found %d." % detected_wheel_count)
+        push_error("Player vehicle GLB contains no renderable mesh instances: " + model_path)
         return
+    # Some authored GLBs combine the four tyres into one mesh. Keep the
+    # imported model intact; animate wheels only when four independent meshes
+    # are actually present, never synthesize replacement wheel geometry.
+    if imported_wheels.size() < 4:
+        imported_wheels.clear()
     vehicle_visual_root = visual
 
 
