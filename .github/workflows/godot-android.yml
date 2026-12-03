@@ -390,6 +390,12 @@ jobs:
           test -s build/SkyboundExplorer-Residential.png
           file build/SkyboundExplorer-World.png build/SkyboundExplorer-Ruins.png build/SkyboundExplorer-Waterfront.png
 
+      - name: Enforce visual-quality acceptance gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 "$PROJECT_DIR/tests/verify_visual_quality.py" --project "$PROJECT_DIR" --screenshots build
+
       - name: Upload real gameplay screenshot
         uses: actions/upload-artifact@v4
         with:
