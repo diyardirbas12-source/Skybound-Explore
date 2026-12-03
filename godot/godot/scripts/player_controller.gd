@@ -42,13 +42,12 @@ func _ready() -> void:
 
 func _load_character_model() -> void:
     if character_model_scene == null:
-        _build_fallback_humanoid()
+        push_error("Required player character GLB is not assigned in the main scene.")
         return
     var instance := character_model_scene.instantiate()
     if not instance is Node3D:
-        push_warning("Character model root must be Node3D. Using procedural humanoid fallback.")
+        push_error("Player character GLB root must be Node3D.")
         instance.queue_free()
-        _build_fallback_humanoid()
         return
     character_visual = instance as Node3D
     character_visual.name = "RiggedCharacter"
@@ -120,59 +119,6 @@ func _refine_character_materials(root_node: Node3D) -> void:
                 refined.clearcoat_enabled = true
                 refined.clearcoat = 0.04
             mesh_instance.set_surface_override_material(surface_index, refined)
-
-func _build_fallback_humanoid() -> void:
-    if fallback_visual != null:
-        fallback_visual.visible = false
-    var human := Node3D.new()
-    human.name = "ProceduralHumanoidFallback"
-    character_visual = human
-    add_child(human)
-
-    var shirt := StandardMaterial3D.new()
-    shirt.albedo_color = Color(0.12, 0.19, 0.27)
-    shirt.roughness = 0.82
-    var trousers := StandardMaterial3D.new()
-    trousers.albedo_color = Color(0.20, 0.22, 0.23)
-    trousers.roughness = 0.9
-    var skin := StandardMaterial3D.new()
-    skin.albedo_color = Color(0.56, 0.39, 0.29)
-    skin.roughness = 0.92
-    var boots := StandardMaterial3D.new()
-    boots.albedo_color = Color(0.055, 0.048, 0.042)
-    boots.roughness = 0.95
-
-    _add_capsule_part(human, "Torso", 0.25, 0.82, Vector3(0.0, 0.38, 0.0), shirt)
-    _add_sphere_part(human, "Head", 0.17, Vector3(0.0, 0.98, 0.0), skin)
-    _add_capsule_part(human, "Neck", 0.075, 0.18, Vector3(0.0, 0.79, 0.0), skin)
-    for side in [-1.0, 1.0]:
-        var arm := _add_capsule_part(human, "Arm", 0.085, 0.62, Vector3(side * 0.34, 0.38, 0.0), shirt)
-        arm.rotation.z = side * -0.10
-        _add_capsule_part(human, "Leg", 0.115, 0.72, Vector3(side * 0.13, -0.36, 0.0), trousers)
-        _add_capsule_part(human, "Boot", 0.105, 0.24, Vector3(side * 0.13, -0.72, -0.045), boots)
-
-func _add_capsule_part(parent: Node3D, part_name: String, radius: float, height: float, part_position: Vector3, material: Material) -> MeshInstance3D:
-    var part := MeshInstance3D.new()
-    part.name = part_name
-    var mesh := CapsuleMesh.new()
-    mesh.radius = radius
-    mesh.height = height
-    part.mesh = mesh
-    part.position = part_position
-    part.material_override = material
-    parent.add_child(part)
-    return part
-
-func _add_sphere_part(parent: Node3D, part_name: String, radius: float, part_position: Vector3, material: Material) -> void:
-    var part := MeshInstance3D.new()
-    part.name = part_name
-    var mesh := SphereMesh.new()
-    mesh.radius = radius
-    mesh.height = radius * 2.0
-    part.mesh = mesh
-    part.position = part_position
-    part.material_override = material
-    parent.add_child(part)
 
 func _discover_animations() -> void:
     if character_visual == null:
