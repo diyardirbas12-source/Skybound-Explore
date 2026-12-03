@@ -19,6 +19,20 @@ func _capture_world() -> void:
     for frame_index in range(24):
         await process_frame
         await physics_frame
+
+    # The gameplay streamer intentionally keeps distant sectors unloaded around
+    # the player. For the diagnostic overhead image, load the complete city so
+    # the screenshot represents the authored world rather than the active bubble.
+    var city := game_root.get_node_or_null("City") as Node3D
+    var streamer := city.get_node_or_null("SectorStreamer") if city != null else null
+    if streamer != null:
+        streamer.set("load_radius", 1200.0)
+        streamer.set("unload_radius", 1250.0)
+        streamer.call("_update_active_sectors")
+        for frame_index in range(8):
+            await process_frame
+            await physics_frame
+
     if not _save_view(viewport, "SkyboundExplorer-World.png"):
         quit(3)
         return
