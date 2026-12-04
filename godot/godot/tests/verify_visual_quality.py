@@ -7,6 +7,8 @@ not a subjective photorealism certificate; target-device visual review remains m
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -39,6 +41,7 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--screenshots", required=True, type=Path)
+    parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args()
     errors: list[str] = []
     city_path = args.project / "scripts" / "city_generator.gd"
@@ -98,8 +101,35 @@ def main() -> int:
         for error in errors:
             print(" - " + error)
         return 1
-    print("VISUAL_QUALITY_GATE_PASSED: seven rendered captures and GLB road geometry checks verified.")
-    print("NOTE: visual pass is a technical gate, not a claim of photorealism on target hardware.")
+
+    # Write a machine-readable pass token only after every source and screenshot
+    # check succeeds. The downstream release gate requires this exact report.
+    captures = []
+    for filename in REQUIRED_SHOTS:
+        path = args.screenshots / filename
+        with Image.open(path) as image:
+            captures.append({
+                "file": filename,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "width": image.width,
+                "height": image.height,
+                "bytes": path.stat().st_size,
+            })
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps({
+        "schema": "skybound-visual-acceptance/v1",
+        "status": "passed",
+        "checks": {
+            "no_procedural_visual_mesh_constructors_in_city_generator": True,
+            "required_rendered_captures_present_and_decodable": True,
+            "capture_resolution_and_detail_thresholds_passed": True,
+        },
+        "captures": captures,
+        "note": "Automated technical acceptance only; it does not certify subjective photorealism or target-device performance."
+    }, indent=2) + "\\n", encoding="utf-8")
+    print("VISUAL_QUALITY_GATE_PASSED: seven rendered captures and procedural-geometry scan verified.")
+    print("VISUAL_ACCEPTANCE_REPORT_WRITTEN: " + str(args.report))
+    print("NOTE: technical acceptance is not a subjective photorealism certificate.")
     return 0
 
 if __name__ == "__main__":
