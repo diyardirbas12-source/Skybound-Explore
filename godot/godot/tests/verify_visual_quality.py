@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Fail CI when the rendered world is absent or core road visuals remain primitive geometry.
+"""Fail CI when captures are absent or any non-sky visual asset is procedurally meshed.
 
-This is a conservative acceptance gate: passing proves that real screenshots were
-rendered and that the core road network no longer uses primitive BoxMesh/MultiMesh
-placeholders. It does not claim subjective photorealism; that still requires review
-of the uploaded screenshots on target hardware.
+Passing proves the required GLB-backed scene checks and screenshot capture ran. It is
+not a subjective photorealism certificate; target-device visual review remains mandatory.
 """
 from __future__ import annotations
 
@@ -50,19 +48,26 @@ def main() -> int:
         source = city_path.read_text(encoding="utf-8")
         # These functions create visible world surfaces and must be authored GLB instances.
         # Return-typed GDScript signatures are supported by function_body().
-        forbidden_geometry = {
-            "_build_ring_roads": ("BoxMesh.new()", "MultiMesh.new()"),
-            "_build_ring_sidewalks": ("BoxMesh.new()", "MultiMesh.new()"),
-            "_build_radial_roads": ("BoxMesh.new()", "MultiMesh.new()"),
-            "_build_road_surface_details": ("BoxMesh.new()", "CylinderMesh.new()", "MultiMesh.new()"),
-            "_build_residential_street": ("BoxMesh.new()", "CylinderMesh.new()"),
-            "_build_ground": ("BoxMesh.new()",),
-        }
-        for fn, forbidden in forbidden_geometry.items():
+        # No procedural mesh constructor is permitted anywhere in the non-sky
+        # world generator. MultiMesh is intentionally allowed only as a batching
+        # container for meshes imported from GLB files.
+        forbidden_mesh_constructors = (
+            "BoxMesh.new()", "CylinderMesh.new()", "SphereMesh.new()",
+            "PlaneMesh.new()", "CapsuleMesh.new()", "PrismMesh.new()",
+            "QuadMesh.new()", "TorusMesh.new()", "ImmediateMesh.new()",
+            "ArrayMesh.new()", "SurfaceTool.new()",
+        )
+        for token in forbidden_mesh_constructors:
+            if token in source:
+                errors.append(f"procedural visual geometry remains: {token}; every non-sky visual asset must originate in GLB")
+        for fn in (
+            "_build_ring_roads", "_build_ring_sidewalks", "_build_radial_roads",
+            "_build_road_surface_details", "_build_residential_street", "_build_ground",
+        ):
             try:
                 body = function_body(source, fn)
-                if any(token in body for token in forbidden):
-                    errors.append(f"{fn} still creates procedural visible geometry {forbidden}; authored GLB assets are required")
+                if "BoxMesh.new()" in body or "CylinderMesh.new()" in body or "PlaneMesh.new()" in body:
+                    errors.append(f"{fn} still constructs visible primitive geometry; use authored GLB assets")
             except ValueError as exc:
                 errors.append(str(exc))
 
