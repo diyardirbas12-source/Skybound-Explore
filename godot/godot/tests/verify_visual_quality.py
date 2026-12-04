@@ -126,7 +126,7 @@ def main() -> int:
         },
         "captures": captures,
         "note": "Automated technical acceptance only; it does not certify subjective photorealism or target-device performance."
-    }, indent=2) + "\\n", encoding="utf-8")
+    }, indent=2) + "\n", encoding="utf-8")
     print("VISUAL_QUALITY_GATE_PASSED: seven rendered captures and procedural-geometry scan verified.")
     print("VISUAL_ACCEPTANCE_REPORT_WRITTEN: " + str(args.report))
     print("NOTE: technical acceptance is not a subjective photorealism certificate.")
