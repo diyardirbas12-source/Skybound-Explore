@@ -155,7 +155,7 @@ func _spawn_police_unit(index: int) -> void:
     _add_siren_bar(unit)
     var player_angle := atan2(player.global_position.z, player.global_position.x)
     var spawn_angle := player_angle + angle
-    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
+    var road_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
     var player_radius := Vector2(player.global_position.x, player.global_position.z).length()
     var road_radius: float = road_radii[0]
     var best_error := INF
@@ -213,7 +213,7 @@ func _animate_siren(delta: float) -> void:
             light.light_energy = 2.8 if (index % 2 == 0) == blue_on else 0.0
 
 func _nearest_road_radius(radius: float) -> float:
-    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
+    var road_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
     var nearest := road_radii[0]
     var best_error := INF
     for candidate in road_radii:
@@ -321,7 +321,7 @@ func _get_obstacle_aware_direction(unit: Node3D, desired_direction: Vector3) -> 
         var probe := unit.global_position + candidate * 6.5
         var radius := Vector2(probe.x, probe.z).length()
         var ring_error := INF
-        for road_radius in [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]:
+        for road_radius in [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]:
             ring_error = minf(ring_error, absf(radius - float(road_radius)))
         var angle := atan2(probe.z, probe.x)
         var radial_step := TAU / 12.0

@@ -4,7 +4,7 @@ extends Node3D
 # Expanded radial city footprint: 920 m across, with authored outer districts.
 # Current generation instantiates the city at startup; sector streaming remains future work.
 @export var city_radius: float = 460.0
-@export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
+@export var ring_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
 @export_range(4, 16, 1) var radial_roads: int = 12
 @export var seed_value: int = 73421
 @export_range(120.0, 3600.0, 30.0) var full_day_seconds: float = 900.0
@@ -18,30 +18,12 @@ var world_environment: WorldEnvironment
 var sky_material: ProceduralSkyMaterial
 
 var rng := RandomNumberGenerator.new()
-var ground_mat := StandardMaterial3D.new()
 const TERRAIN_TOP_Y := -0.15
-
-var road_mat := StandardMaterial3D.new()
-var sidewalk_mat := StandardMaterial3D.new()
-var paving_mat := StandardMaterial3D.new()
-var park_mat := StandardMaterial3D.new()
-var window_mat := StandardMaterial3D.new()
-var trim_mat := StandardMaterial3D.new()
-var window_frame_mat := StandardMaterial3D.new()
-var tree_mat := StandardMaterial3D.new()
-var foliage_light_mat := StandardMaterial3D.new()
-var road_line_mat := StandardMaterial3D.new()
-var facade_noise_texture: NoiseTexture2D
-var facade_albedo_texture: Texture2D
-var road_albedo_texture: Texture2D
-var asphalt_normal_texture: NoiseTexture2D
-var ground_noise_texture: NoiseTexture2D
 var street_lights: Array[OmniLight3D] = []
 
 func _ready() -> void:
     rng.seed = seed_value
     day_phase = starting_day_phase
-    _setup_materials()
     _build_ground()
     _build_ring_roads()
     _build_ring_sidewalks()
@@ -78,136 +60,68 @@ func _process(delta: float) -> void:
         environment_update_accumulator = fposmod(environment_update_accumulator, environment_update_interval)
         _update_day_night()
 
-func _setup_materials() -> void:
-    facade_albedo_texture = _create_surface_grain_texture(seed_value + 211, 0.035)
-    road_albedo_texture = _create_surface_grain_texture(seed_value + 307, 0.075)
-    var facade_noise := FastNoiseLite.new()
-    facade_noise.seed = seed_value + 31
-    facade_noise.frequency = 0.045
-    facade_noise.fractal_octaves = 3
-    facade_noise.fractal_gain = 0.42
-    facade_noise_texture = NoiseTexture2D.new()
-    facade_noise_texture.width = 256
-    facade_noise_texture.height = 256
-    facade_noise_texture.seamless = true
-    facade_noise_texture.noise = facade_noise
-    facade_noise_texture.as_normal_map = true
-    facade_noise_texture.bump_strength = 0.12
-
-    var ground_noise := FastNoiseLite.new()
-    ground_noise.seed = seed_value + 73
-    ground_noise.frequency = 0.025
-    ground_noise.fractal_octaves = 4
-    ground_noise_texture = NoiseTexture2D.new()
-    ground_noise_texture.width = 256
-    ground_noise_texture.height = 256
-    ground_noise_texture.seamless = true
-    ground_noise_texture.noise = ground_noise
-    # The city ground spans hundreds of metres. Broad low-frequency noise creates
-    # oversized cloudy stains at camera distance; use fine grain and stable color.
-    ground_mat.albedo_color = Color(0.36, 0.39, 0.34)
-    ground_mat.albedo_texture = _create_surface_grain_texture(seed_value + 73, 0.018)
-    ground_mat.uv1_triplanar = true
-    ground_mat.uv1_scale = Vector3(0.34, 0.34, 0.34)
-    ground_mat.roughness = 0.97
-    # Avoid high-frequency noise on long road meshes: their UV stretch creates
-    # visible longitudinal streaks at gameplay distance. Keep color stable and
-    # use only a very shallow micro-normal for asphalt grain.
-    road_mat.albedo_color = Color(0.31, 0.325, 0.34)
-    road_mat.albedo_texture = road_albedo_texture
-    road_mat.roughness_texture = road_albedo_texture
-    road_mat.roughness = 0.98
-    road_mat.uv1_triplanar = true
-    road_mat.uv1_scale = Vector3(0.34, 0.34, 0.34)
-    road_mat.metallic = 0.0
-    var asphalt_detail := FastNoiseLite.new()
-    asphalt_detail.seed = seed_value + 127
-    asphalt_detail.frequency = 0.28
-    asphalt_detail.fractal_octaves = 4
-    asphalt_normal_texture = NoiseTexture2D.new()
-    asphalt_normal_texture.width = 512
-    asphalt_normal_texture.height = 512
-    asphalt_normal_texture.seamless = true
-    asphalt_normal_texture.noise = asphalt_detail
-    asphalt_normal_texture.as_normal_map = true
-    asphalt_normal_texture.bump_strength = 0.035
-    road_mat.normal_enabled = true
-    road_mat.normal_texture = asphalt_normal_texture
-    road_mat.normal_scale = 0.04
-
-    # Keep pedestrian paving legible at street level: noisy facade UVs on broad
-    # horizontal surfaces produced stretched, ribbed-looking paths in the plaza.
-    sidewalk_mat.albedo_color = Color(0.57, 0.56, 0.52)
-    sidewalk_mat.albedo_texture = facade_albedo_texture
-    sidewalk_mat.uv1_triplanar = true
-    sidewalk_mat.uv1_scale = Vector3(0.48, 0.48, 0.48)
-    sidewalk_mat.roughness = 0.94
-    paving_mat.albedo_color = Color(0.67, 0.64, 0.57)
-    paving_mat.albedo_texture = facade_albedo_texture
-    paving_mat.uv1_triplanar = true
-    paving_mat.uv1_scale = Vector3(0.48, 0.48, 0.48)
-    paving_mat.roughness = 0.96
-    park_mat.albedo_color = Color(0.13, 0.29, 0.16)
-    window_mat.albedo_color = Color(0.20, 0.31, 0.37)
-    window_mat.vertex_color_use_as_albedo = true
-    window_mat.metallic = 0.10
-    window_mat.roughness = 0.24
-    window_mat.emission_enabled = true
-    window_mat.emission = Color(1.0, 0.63, 0.28)
-    window_mat.emission_energy_multiplier = 0.0
-    trim_mat.albedo_color = Color(0.78, 0.72, 0.61)
-    # Architectural trim uses a stable stone finish rather than stretched noise.
-    trim_mat.roughness = 0.9
-    window_frame_mat.albedo_color = Color(0.12, 0.15, 0.16)
-    window_frame_mat.metallic = 0.42
-    window_frame_mat.roughness = 0.56
-    tree_mat.albedo_color = Color(0.10, 0.22, 0.12)
-    foliage_light_mat.albedo_color = Color(0.16, 0.30, 0.17)
-    road_line_mat.albedo_color = Color(0.82, 0.78, 0.61)
-    road_line_mat.roughness = 0.9
-    for material in [ground_mat, road_mat, sidewalk_mat, park_mat, trim_mat]:
-        material.roughness = 0.88
-
-func _create_surface_grain_texture(texture_seed: int, contrast: float) -> Texture2D:
-    # Baked, low-contrast microvariation avoids stretched UV streaks on large
-    # facade and asphalt meshes while preserving the district base colors.
-    var noise := FastNoiseLite.new()
-    noise.seed = texture_seed
-    noise.frequency = 0.12
-    noise.fractal_octaves = 4
-    var fine_noise := FastNoiseLite.new()
-    fine_noise.seed = texture_seed + 7919
-    fine_noise.frequency = 0.43
-    fine_noise.fractal_octaves = 2
-    var image := Image.create(256, 256, false, Image.FORMAT_RGB8)
-    for y in range(256):
-        for x in range(256):
-            var sample := noise.get_noise_2d(float(x), float(y))
-            var fine_sample := fine_noise.get_noise_2d(float(x), float(y))
-            var value := clampf(0.92 + sample * contrast + fine_sample * contrast * 0.16, 0.78, 1.0)
-            image.set_pixel(x, y, Color(value, value, value))
-    return ImageTexture.create_from_image(image)
-
-func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, collision := false) -> StaticBody3D:
-    var body := StaticBody3D.new()
-    body.position = pos
-    var mesh_instance := MeshInstance3D.new()
-    var mesh := BoxMesh.new()
-    mesh.size = size
-    mesh_instance.mesh = mesh
-    mesh_instance.material_override = material
-    body.add_child(mesh_instance)
-    if collision:
-        var shape_node := CollisionShape3D.new()
-        var shape := BoxShape3D.new()
-        shape.size = size
-        shape_node.shape = shape
-        body.add_child(shape_node)
-    parent.add_child(body)
-    return body
-
 func _build_ground() -> void:
-    _box(self, Vector3(city_radius * 2.5, 1.0, city_radius * 2.5), Vector3(0, -0.65, 0), ground_mat, true)
+    const TERRAIN_TILE_PATH := "res://assets/terrain/flat_terrain_tile.glb"
+    const TILE_SIZE := 10.0
+    const CHUNK_TILES := 10
+    var terrain_parts := _load_glb_mesh_parts(TERRAIN_TILE_PATH)
+    if terrain_parts.is_empty():
+        push_error("Mandatory authored terrain tile produced no mesh parts.")
+        return
+    var terrain_bounds := _get_glb_parts_bounds(terrain_parts)
+    if terrain_bounds.size.x < 9.9 or terrain_bounds.size.z < 9.9 or terrain_bounds.size.y < 0.1:
+        push_error("Authored terrain GLB bounds do not match its declared 10 m tile: " + str(terrain_bounds))
+        return
+    var tiles_per_side := int(ceil(city_radius * 2.0 / TILE_SIZE))
+    var chunks_per_side := int(ceil(float(tiles_per_side) / float(CHUNK_TILES)))
+    for chunk_x in range(chunks_per_side):
+        for chunk_z in range(chunks_per_side):
+            var batches: Dictionary = {}
+            for local_x in range(CHUNK_TILES):
+                var tile_x := chunk_x * CHUNK_TILES + local_x
+                if tile_x >= tiles_per_side:
+                    continue
+                for local_z in range(CHUNK_TILES):
+                    var tile_z := chunk_z * CHUNK_TILES + local_z
+                    if tile_z >= tiles_per_side:
+                        continue
+                    var center_x := -city_radius + TILE_SIZE * 0.5 + float(tile_x) * TILE_SIZE
+                    var center_z := -city_radius + TILE_SIZE * 0.5 + float(tile_z) * TILE_SIZE
+                    var translation := Vector3(
+                        center_x - terrain_bounds.get_center().x,
+                        TERRAIN_TOP_Y - terrain_bounds.end.y,
+                        center_z - terrain_bounds.get_center().z
+                    )
+                    _append_glb_mesh_parts(terrain_parts, Transform3D(Basis.IDENTITY, translation), batches)
+            _flush_glb_mesh_batches(batches, "AuthoredTerrainGround_%02d_%02d" % [chunk_x, chunk_z])
+
+    # The terrain mesh is visual-only; one collision slab supports the whole playable city.
+    var ground_body := StaticBody3D.new()
+    ground_body.name = "AuthoredTerrainGroundCollision"
+    var ground_collision := CollisionShape3D.new()
+    var ground_shape := BoxShape3D.new()
+    ground_shape.size = Vector3(city_radius * 2.0, 0.8, city_radius * 2.0)
+    ground_collision.shape = ground_shape
+    ground_body.position = Vector3(0.0, TERRAIN_TOP_Y - 0.4, 0.0)
+    ground_body.add_child(ground_collision)
+    add_child(ground_body)
+
+
+func _get_glb_parts_bounds(parts: Array[Dictionary]) -> AABB:
+    var combined := AABB()
+    var found := false
+    for part in parts:
+        var mesh := part["mesh"] as Mesh
+        if mesh == null:
+            continue
+        var part_transform: Transform3D = part["transform"]
+        var part_bounds: AABB = mesh.get_aabb() * part_transform
+        if not found:
+            combined = part_bounds
+            found = true
+        else:
+            combined = combined.merge(part_bounds)
+    return combined
 
 
 func _collect_glb_mesh_parts(node: Node, parent_transform: Transform3D, parts: Array[Dictionary]) -> void:
@@ -229,17 +143,17 @@ func _collect_glb_mesh_parts(node: Node, parent_transform: Transform3D, parts: A
 func _load_glb_mesh_parts(asset_path: String) -> Array[Dictionary]:
     var packed := load(asset_path) as PackedScene
     if packed == null:
-        push_error("Mandatory road GLB failed to load: " + asset_path)
+        push_error("Mandatory authored GLB failed to load: " + asset_path)
         return []
     var root := packed.instantiate()
     if root == null:
-        push_error("Mandatory road GLB failed to instantiate: " + asset_path)
+        push_error("Mandatory authored GLB failed to instantiate: " + asset_path)
         return []
     var parts: Array[Dictionary] = []
     _collect_glb_mesh_parts(root, Transform3D.IDENTITY, parts)
     root.free()
     if parts.is_empty():
-        push_error("Mandatory road GLB contains no MeshInstance3D: " + asset_path)
+        push_error("Mandatory authored GLB contains no MeshInstance3D: " + asset_path)
     return parts
 
 
@@ -329,6 +243,8 @@ func _build_radial_roads() -> void:
         var yaw := angle - PI * 0.5
         for tile_index in range(tile_count):
             var distance := -city_radius + (float(tile_index) + 0.5) * tile_length
+            if absf(distance) < 42.0:
+                continue
             var position := Vector3(sin(angle) * distance, TERRAIN_TOP_Y + 0.018, cos(angle) * distance)
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, tile_length, 1.0), road_batches)
         for radius in ring_radii:
@@ -392,9 +308,7 @@ func _build_district_blocks() -> void:
             elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
                 _build_park(block_position, ring_index)
             elif rng.randf() < 0.82:
-                # Prefer authored, textured architecture for most ordinary
-                # blocks. Procedural shells remain as a fallback and visual
-                # variation, rather than dominating the skyline as plain boxes.
+                # Ordinary blocks are placed only from authored, textured GLB architecture.
                 var architecture_cycle: Array[String] = [
                     "office_building", "mixed_use_building", "skyscraper",
                     "houses/modern-house", "houses/townhouses", "houses/family-house"
@@ -530,9 +444,8 @@ func _build_residential_street() -> void:
             house_index += 1
 
 func _build_industrial_district() -> void:
-    # Compact industrial quarter in the south-east outer city. Imported CC0
-    # warehouse/fuel-station meshes are preferred; procedural shells keep the
-    # district playable when an optional asset is unavailable.
+    # Compact industrial quarter. Every building is a required authored GLB;
+    # a missing asset is a hard scene error, never a procedural shell fallback.
     var industrial_sites: Array[Dictionary] = [
         {"position": Vector3(-70.0, 0.0, 358.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_A", "height": 15.0},
         {"position": Vector3(-100.0, 0.0, 360.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_B", "height": 12.5},
@@ -583,18 +496,18 @@ func _apply_tree_visibility_lod(root_node: Node3D) -> void:
 func _build_imported_district_building(pos: Vector3, angle: float, asset_path: String, node_name: String, target_height: float) -> Node3D:
     var packed := load(asset_path) as PackedScene
     if packed == null:
-        push_warning("District GLB unavailable: " + asset_path)
+        push_error("Required district GLB unavailable: " + asset_path)
         return null
     var instance := packed.instantiate() as Node3D
     if instance == null:
-        push_warning("District GLB root is invalid: " + asset_path)
+        push_error("Required district GLB root is invalid: " + asset_path)
         return null
     # Apply the same physically based glass, metal, masonry and plaster tuning
     # used by the rest of the city to waterfront and landmark GLBs as well.
     _refine_imported_building_materials(instance)
     var local_bounds := _get_local_mesh_bounds(instance)
     if local_bounds.size.y < 0.1 or local_bounds.size.x < 0.1 or local_bounds.size.z < 0.1:
-        push_warning("District GLB has invalid bounds: " + asset_path + " " + str(local_bounds))
+        push_error("Required district GLB has invalid bounds: " + asset_path + " " + str(local_bounds))
         instance.free()
         return null
     var building := Node3D.new()
@@ -783,15 +696,15 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     var asset_path := "res://assets/%s.glb" % asset_name if asset_name.begins_with("waterfront/") else "res://assets/city_buildings/%s.glb" % asset_name
     var packed := load(asset_path) as PackedScene
     if packed == null:
-        push_warning("Textured city building unavailable: " + asset_path)
+        push_error("Required authored city building unavailable: " + asset_path)
         return false
     var instance := packed.instantiate() as Node3D
     if instance == null:
-        push_warning("Textured city building root is invalid: " + asset_path)
+        push_error("Required authored city building root is invalid: " + asset_path)
         return false
     var local_bounds := _get_local_mesh_bounds(instance)
     if local_bounds.size.y < 0.1 or local_bounds.size.x < 0.1 or local_bounds.size.z < 0.1:
-        push_warning("Textured city building has invalid normalized bounds: " + str(local_bounds))
+        push_error("Required authored city building has invalid bounds: " + str(local_bounds))
         instance.free()
         return false
     _refine_imported_building_materials(instance)
@@ -900,9 +813,8 @@ func _refine_imported_building_materials(root_node: Node3D) -> void:
             mesh_instance.set_surface_override_material(surface_index, refined)
 
 
-func _skip_missing_authored_building(_pos: Vector3, _district: int, _angle: float) -> void:
-    # A missing authored asset leaves the lot unbuilt; no primitive or procedural replacement is created.
-    return
+func _skip_missing_authored_building(pos: Vector3, district: int, angle: float) -> void:
+    push_error("Required authored city building placement failed at %s (district %d, angle %.3f)." % [str(pos), district, angle])
 
 func _build_building(_pos: Vector3, _district: int, _angle: float) -> void:
     # Deliberately empty: this project never substitutes procedural geometry for an authored GLB.
@@ -991,16 +903,6 @@ func _texture_has_cutout_alpha(texture: Texture2D) -> bool:
     return false
 
 
-func _park_mesh(mesh: Mesh, position: Vector3, material: Material, node_name: String = "") -> MeshInstance3D:
-    var instance := MeshInstance3D.new()
-    instance.mesh = mesh
-    instance.position = position
-    instance.material_override = material
-    if not node_name.is_empty():
-        instance.name = node_name
-    add_child(instance)
-    return instance
-
 func _build_park(pos: Vector3, district: int) -> void:
     # Park vegetation comes only from imported, textured tree GLBs.
     var park_size := Vector2(17.0, 20.0) if district == 2 else Vector2(13.0, 15.0)
@@ -1014,32 +916,15 @@ func _build_park(pos: Vector3, district: int) -> void:
         _build_tree(pos + offsets[index], rng.randf_range(0.82, 1.16), index + district)
 
 func _build_central_plaza() -> void:
-    # Broad, level pedestrian square with a central green and four separated garden beds.
-    _box(self, Vector3(46, 0.16, 46), Vector3(0, -0.07, 0), sidewalk_mat)
-    var central_lawn := CylinderMesh.new()
-    central_lawn.top_radius = 8.4
-    central_lawn.bottom_radius = 8.4
-    central_lawn.height = 0.12
-    _park_mesh(central_lawn, Vector3(0.0, -0.08, 0.0), park_mat, "PlazaCentralLawn")
-    var crossing := BoxMesh.new()
-    crossing.size = Vector3(1.7, 0.10, 43.0)
-    _park_mesh(crossing, Vector3(0.0, -0.065, 0.0), paving_mat, "PlazaNorthSouthWalk")
-    var crossing_two := BoxMesh.new()
-    crossing_two.size = Vector3(43.0, 0.10, 1.7)
-    _park_mesh(crossing_two, Vector3(0.0, -0.062, 0.0), paving_mat, "PlazaEastWestWalk")
-    # Four small gardens leave clear routes between the square and its entrances.
-    for angle_index in range(4):
-        var angle := TAU * float(angle_index) / 4.0 + PI * 0.25
-        _build_park(Vector3(cos(angle) * 15.0, 0.0, sin(angle) * 15.0), 1)
-    # A low circular fountain gives the plaza a recognizable focal point.
-    var fountain_base := CylinderMesh.new()
-    fountain_base.top_radius = 2.1
-    fountain_base.bottom_radius = 2.35
-    fountain_base.height = 0.42
-    var stone_material := StandardMaterial3D.new()
-    stone_material.albedo_color = Color(0.53, 0.55, 0.54)
-    stone_material.roughness = 0.78
-    _park_mesh(fountain_base, Vector3(0.0, 0.22, 0.0), stone_material, "PlazaFountainBasin")
+    # A single authored 120 m city-park assembly replaces the primitive plaza,
+    # lawn, crossings and fountain. Its 0.7 scale gives an 84 m central block.
+    _place_authored_site_glb(
+        "res://assets/terrain/city_park_block_tile.glb",
+        "AuthoredCentralPark",
+        Vector3(0.0, TERRAIN_TOP_Y + 0.015, 0.0),
+        0.0,
+        0.70
+    )
 
 # Restored runtime and bounds helpers removed from the city generator during earlier edits.
 
@@ -1218,34 +1103,88 @@ func _build_enterable_building() -> void:
     _build_landmark(Vector3(-122.0, 0.0, -122.0), "AUTO WORKSHOP")
 
 func _build_landmark(origin: Vector3, label_text: String) -> void:
-    var wall_mat := StandardMaterial3D.new()
-    wall_mat.albedo_color = Color(0.66, 0.58, 0.46)
-    wall_mat.roughness = 0.88
-    var door_mat := StandardMaterial3D.new()
-    door_mat.albedo_color = Color(0.22, 0.13, 0.08)
+    var asset_path := ""
+    var target_height := 9.0
+    var max_footprint := 16.0
+    match label_text:
+        "CIVIC HOUSE":
+            asset_path = "res://assets/city_buildings/houses/mediterranean-villa.glb"
+            target_height = 9.0
+            max_footprint = 14.0
+        "MARKET HALL":
+            asset_path = "res://assets/interiors/market_hall.glb"
+            target_height = 6.0
+            max_footprint = 16.0
+        "COMMUNITY HOUSE":
+            asset_path = "res://assets/town_midrise_office.glb"
+            target_height = 20.0
+            max_footprint = 20.0
+        "CLINIC":
+            asset_path = "res://assets/city_buildings/hospital_building.glb"
+            target_height = 22.0
+            max_footprint = 24.0
+        "AUTO WORKSHOP":
+            asset_path = "res://assets/interiors/auto_workshop.glb"
+            target_height = 9.0
+            max_footprint = 18.0
+        _:
+            push_error("Unknown enterable landmark label: " + label_text)
+            return
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        push_error("Mandatory enterable landmark GLB failed to load: " + asset_path)
+        return
+    var instance := packed.instantiate() as Node3D
+    if instance == null:
+        push_error("Mandatory enterable landmark GLB root is not Node3D: " + asset_path)
+        return
+    var bounds := _get_local_mesh_bounds(instance)
+    if bounds.size.x < 1.0 or bounds.size.y < 1.0 or bounds.size.z < 1.0:
+        push_error("Mandatory enterable landmark has invalid mesh bounds: " + asset_path)
+        instance.free()
+        return
+    _refine_imported_building_materials(instance)
+    var uniform_scale := _building_lot_scale(bounds, target_height, max_footprint, 0.0)
     var building := Node3D.new()
     building.name = label_text.replace(" ", "") + "_Enterable"
+    building.scale = Vector3.ONE * uniform_scale
     building.position = origin + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
+    instance.name = "AuthoredLandmarkGLB"
+    instance.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
+    building.add_child(instance)
+    _add_landmark_collision_shell(building, bounds)
+    _apply_building_visibility_lod(building)
     add_child(building)
-    _box(building, Vector3(1.0, 7.0, 12.0), Vector3(-6.5, 3.5, 0.0), wall_mat, true)
-    _box(building, Vector3(1.0, 7.0, 12.0), Vector3(6.5, 3.5, 0.0), wall_mat, true)
-    _box(building, Vector3(12.0, 7.0, 1.0), Vector3(0.0, 3.5, 5.5), wall_mat, true)
-    _box(building, Vector3(14.0, 0.55, 12.0), Vector3(0.0, 7.0, 0.0), wall_mat, true)
-    _box(building, Vector3(4.0, 1.1, 1.0), Vector3(0.0, 6.45, -5.5), wall_mat, true)
-    _box(building, Vector3(14.0, 0.3, 12.0), Vector3(0.0, 0.15, 0.0), sidewalk_mat, true)
-    # Door leaf is visibly swung open and has no collision.
-    var door_leaf := _box(building, Vector3(2.4, 4.8, 0.22), Vector3(1.25, 2.4, -5.82), door_mat)
-    door_leaf.rotation.y = PI * 0.5
-    _box(building, Vector3(3.2, 0.22, 0.35), Vector3(0.0, 4.95, -5.82), trim_mat)
-    _box(building, Vector3(0.22, 5.0, 0.35), Vector3(-1.5, 2.5, -5.82), trim_mat)
-    _box(building, Vector3(0.22, 5.0, 0.35), Vector3(1.5, 2.5, -5.82), trim_mat)
-    var sign := Label3D.new()
-    sign.text = label_text + "  •  E TO ENTER"
-    sign.position = Vector3(0.0, 5.55, -6.15)
-    sign.font_size = 40
-    sign.pixel_size = 0.008
-    sign.modulate = Color(0.95, 0.84, 0.62)
-    building.add_child(sign)
+
+
+func _add_landmark_collision_shell(building: Node3D, bounds: AABB) -> void:
+    # Physics-only collision follows the authored building envelope and leaves
+    # a real opening at the front entrance; no visible geometry is synthesized.
+    var width := bounds.size.x
+    var depth := bounds.size.z
+    var height := bounds.size.y
+    var wall_thickness := 0.24
+    var door_width := clampf(width * 0.28, 2.8, 4.2)
+    var side_width := maxf((width - door_width) * 0.5, 0.1)
+    _add_landmark_collision_box(building, "LandmarkLeftCollision", Vector3(wall_thickness, height, depth), Vector3(-width * 0.5, height * 0.5, 0.0))
+    _add_landmark_collision_box(building, "LandmarkRightCollision", Vector3(wall_thickness, height, depth), Vector3(width * 0.5, height * 0.5, 0.0))
+    _add_landmark_collision_box(building, "LandmarkRearCollision", Vector3(width, height, wall_thickness), Vector3(0.0, height * 0.5, depth * 0.5))
+    var front_z := -depth * 0.5
+    for side in [-1.0, 1.0]:
+        var x_position := side * (door_width * 0.5 + side_width * 0.5)
+        _add_landmark_collision_box(building, "LandmarkFrontCollision_%s" % str(side), Vector3(side_width, height, wall_thickness), Vector3(x_position, height * 0.5, front_z))
+
+
+func _add_landmark_collision_box(parent: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3) -> void:
+    var body := StaticBody3D.new()
+    body.name = node_name
+    body.position = local_position
+    var collision := CollisionShape3D.new()
+    var shape := BoxShape3D.new()
+    shape.size = dimensions
+    collision.shape = shape
+    body.add_child(collision)
+    parent.add_child(body)
 
 
 func _build_modular_urban_props() -> void:
@@ -1310,7 +1249,8 @@ func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector
     instance.scale = Vector3.ONE * uniform_scale
     instance.rotation.y = yaw
     var center := Vector3(bounds.position.x + bounds.size.x * 0.5, bounds.position.y, bounds.position.z + bounds.size.z * 0.5) * uniform_scale
-    instance.position = world_pos - Basis(Vector3.UP, yaw) * center
+    var horizontal_center := Basis(Vector3.UP, yaw) * Vector3(center.x, 0.0, center.z)
+    instance.position = world_pos - horizontal_center - Vector3(0.0, center.y, 0.0)
     add_child(instance)
 
 

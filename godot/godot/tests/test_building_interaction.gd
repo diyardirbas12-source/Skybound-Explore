@@ -72,6 +72,15 @@ func _run_tests() -> void:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
         return
     var city_node := world.get_node("City")
+    if city_node.get_node_or_null("AuthoredCentralPark") == null:
+        _fail("The central park is not backed by its required authored GLB.")
+        return
+    if city_node.find_children("AuthoredTerrainGround_*", "MultiMeshInstance3D", true, false).is_empty():
+        _fail("The city terrain is missing its authored tiled GLB ground.")
+        return
+    if city_node.find_children("AuthoredLandmarkGLB", "Node3D", true, false).size() != 5:
+        _fail("All five enterable landmarks must use authored GLB exteriors.")
+        return
     var sector_streamer_for_snapshot := city_node.get_node_or_null("SectorStreamer")
     if sector_streamer_for_snapshot != null and sector_streamer_for_snapshot.has_method("get_inactive_packed_sectors"):
         var sector_snapshot_root := Node3D.new()
@@ -101,7 +110,6 @@ func _run_tests() -> void:
             _fail("Modular urban GLB failed to import: " + urban_path)
             return
     for polyhaven_path in [
-        "res://assets/polyhaven/street_lamp_01.glb",
         "res://assets/polyhaven/tree_small_02.glb"
     ]:
         if not ResourceLoader.exists(polyhaven_path) or not (load(polyhaven_path) is PackedScene):

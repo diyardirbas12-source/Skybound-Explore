@@ -54,6 +54,12 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - CI downloads the glTF source through the public API, bundles dependencies into a self-contained GLB, caps textures at 1K and simplifies the tree for mobile use.
 - The separate Poly Haven Street Lamp 01 download was removed because it was not referenced by the active scene; visible street-light poles are included in the required authored sidewalk/street-furniture GLB.
 
+## Authored terrain, central park and clinic exterior
+- `assets/terrain/flat_terrain_tile.glb`: 10 m square flat terrain tile, Innerscene original; https://www.innerscene.com/tools/library/3d-parts/10-m-square-flat-terrain-tile-f418f856. License: CC0 1.0. The repeatable 10 × 10 m textured turf/soil mesh is instanced in 10 × 10 tile chunks over the city.
+- `assets/terrain/city_park_block_tile.glb`: City park block tile 120 × 120 m, Innerscene original; https://www.innerscene.com/tools/library/3d-parts/city-park-block-tile-120-x-120-m-dfd46071. License: CC0 1.0. The authored assembly contains lawn, crossing paths, pond, trees, streets and sidewalks.
+- `assets/city_buildings/hospital_building.glb`: Hospital Building, tevy v2 LOD0; https://tevy.dev/models/hospital-building/v2/lod0.glb. License: CC0 1.0.
+- CI pins all three source URLs and caps textures at 1K without decimating their authored geometry.
+
 ## Authored building interiors — CC0 1.0
 - `assets/interiors/civic_house.glb`: Furnished Apartment Room, tevy v2 LOD0 — https://tevy.dev/models/apartment-room/v2/lod0.glb
 - `assets/interiors/market_hall.glb`: Village Grocery Shop, tevy v2 LOD0 — https://tevy.dev/models/village-shop/v2/lod0.glb

@@ -44,6 +44,9 @@ REQUIRED = (
     "assets/interiors/community_house.glb",
     "assets/interiors/clinic.glb",
     "assets/interiors/auto_workshop.glb",
+    "assets/terrain/flat_terrain_tile.glb",
+    "assets/terrain/city_park_block_tile.glb",
+    "assets/city_buildings/hospital_building.glb",
 )
 
 def valid_glb(path: Path) -> bool:

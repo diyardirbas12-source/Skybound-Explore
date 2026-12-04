@@ -309,6 +309,29 @@ jobs:
             test -s "$INTERIOR_DIR/$MODEL.glb"
           done
 
+      - name: Download authored terrain, central park and clinic GLBs
+        shell: bash
+        run: |
+          set -euo pipefail
+          TERRAIN_DIR="godot/godot/assets/terrain"
+          CITY_DIR="godot/godot/assets/city_buildings"
+          mkdir -p "$TERRAIN_DIR" "$CITY_DIR"
+          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/10-m-square-flat-terrain-tile-f418f856/download" -o "$TERRAIN_DIR/flat_terrain_tile.glb"
+          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/city-park-block-tile-120-x-120-m-dfd46071/download" -o "$TERRAIN_DIR/city_park_block_tile.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/hospital-building/v2/lod0.glb" -o "$CITY_DIR/hospital_building.glb"
+          test "$(stat -c%s "$TERRAIN_DIR/flat_terrain_tile.glb")" -gt 6000000
+          test "$(stat -c%s "$TERRAIN_DIR/city_park_block_tile.glb")" -gt 500000
+          test "$(stat -c%s "$CITY_DIR/hospital_building.glb")" -gt 2000000
+          npx gltf-transform optimize "$TERRAIN_DIR/flat_terrain_tile.glb" "$TERRAIN_DIR/flat_terrain_tile.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
+          npx gltf-transform optimize "$TERRAIN_DIR/city_park_block_tile.glb" "$TERRAIN_DIR/city_park_block_tile.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
+          npx gltf-transform optimize "$CITY_DIR/hospital_building.glb" "$CITY_DIR/hospital_building.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
+          mv "$TERRAIN_DIR/flat_terrain_tile.optimized.glb" "$TERRAIN_DIR/flat_terrain_tile.glb"
+          mv "$TERRAIN_DIR/city_park_block_tile.optimized.glb" "$TERRAIN_DIR/city_park_block_tile.glb"
+          mv "$CITY_DIR/hospital_building.optimized.glb" "$CITY_DIR/hospital_building.glb"
+          test -s "$TERRAIN_DIR/flat_terrain_tile.glb"
+          test -s "$TERRAIN_DIR/city_park_block_tile.glb"
+          test -s "$CITY_DIR/hospital_building.glb"
+
       - name: Convert character GLBs for Godot compatibility
         shell: bash
         run: |
