@@ -38,9 +38,8 @@ REQUIRED = (
     "assets/roads/scramble_crossing_junction.glb",
     "assets/polyhaven/street_lamp_01.glb",
     "assets/polyhaven/tree_small_02.glb",
-    *(f"assets/urban_modular/{name}.glb" for name in (
-        "street_bench", "street_bin", "street_lamp_modular", "bus_shelter",
-        "street_bollard", "utility_cabinet", "street_planter", "street_hydrant")),
+    "assets/waterfront/waterfront_tile_with_promenade.glb",
+    "assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
 )
 
 def valid_glb(path: Path) -> bool:
