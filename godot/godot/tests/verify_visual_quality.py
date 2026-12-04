@@ -60,6 +60,27 @@ def main() -> int:
     )
     if not source_files:
         errors.append("no authored Godot source/scene files found for the GLB-only scan")
+    city_source_path = args.project / "scripts" / "city_generator.gd"
+    main_scene_path = args.project / "scenes" / "main.tscn"
+    project_config_path = args.project / "project.godot"
+    try:
+        city_source = city_source_path.read_text(encoding="utf-8")
+        main_scene = main_scene_path.read_text(encoding="utf-8")
+        project_config = project_config_path.read_text(encoding="utf-8")
+        if "PhysicalSkyMaterial.new()" not in city_source or "ProceduralSkyMaterial" in city_source:
+            errors.append("the environment must use physical atmospheric sky scattering, not a procedural sky")
+        if "Environment.TONE_MAPPER_ACES" not in city_source:
+            errors.append("ACES tone mapping is not configured")
+        if "env.glow_enabled = true" not in city_source:
+            errors.append("HDR bloom/glow is not enabled")
+        if "CameraAttributesPractical" not in main_scene or "dof_blur_far_enabled = true" not in main_scene:
+            errors.append("camera depth-of-field is not configured")
+        if "CinematicVignette" not in main_scene or "ShaderMaterial_cinematic_vignette" not in main_scene:
+            errors.append("cinematic vignette post-processing is missing")
+        if 'renderer/rendering_method.mobile="mobile"' not in project_config:
+            errors.append("Android must use the Godot Mobile renderer for the configured post-processing path")
+    except (OSError, UnicodeDecodeError) as exc:
+        errors.append(f"cannot inspect required lighting/post-processing configuration: {exc}")
     for source_path in source_files:
         try:
             source = source_path.read_text(encoding="utf-8")
@@ -127,6 +148,9 @@ def main() -> int:
             "no_procedural_visual_mesh_constructors_in_city_generator": True,
             "required_rendered_captures_present_and_decodable": True,
             "capture_resolution_and_detail_thresholds_passed": True,
+            "physical_atmospheric_sky_and_aces": True,
+            "bloom_depth_of_field_and_vignette_wired": True,
+            "android_mobile_renderer_configured": True,
         },
         "captures": captures,
         "note": "Automated technical acceptance only; it does not certify subjective photorealism or target-device performance."

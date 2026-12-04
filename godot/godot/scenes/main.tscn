@@ -1,4 +1,4 @@
-[gd_scene load_steps=13 format=3]
+[gd_scene load_steps=16 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
@@ -12,10 +12,23 @@
 [ext_resource type="Script" path="res://scripts/police_manager.gd" id="11_police"]
 [ext_resource type="Script" path="res://scripts/mission_manager.gd" id="12_missions"]
 [ext_resource type="PackedScene" path="res://assets/people/casual-man.glb" id="10_character"]
+[ext_resource type="Shader" path="res://shaders/cinematic_vignette.gdshader" id="13_vignette"]
 
 [sub_resource type="CapsuleShape3D" id="CapsuleShape_player"]
 radius = 0.38
 height = 1.75
+
+[sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_game"]
+dof_blur_far_enabled = true
+dof_blur_far_distance = 85.0
+dof_blur_far_transition = 35.0
+dof_blur_amount = 0.025
+
+[sub_resource type="ShaderMaterial" id="ShaderMaterial_cinematic_vignette"]
+shader = ExtResource("13_vignette")
+shader_parameter/vignette_strength = 0.16
+shader_parameter/vignette_inner_radius = 0.38
+shader_parameter/vignette_outer_radius = 0.82
 
 [node name="SkyboundExplorer" type="Node3D"]
 
@@ -39,6 +52,7 @@ spring_length = 5.0
 collision_mask = 1
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
+attributes = SubResource("CameraAttributesPractical_game")
 current = true
 fov = 62.0
 
@@ -48,6 +62,18 @@ script = ExtResource("5_vehicle")
 
 [node name="PedestrianManager" type="Node3D" parent="."]
 script = ExtResource("6_pedestrians")
+
+[node name="CinematicVignette" type="CanvasLayer" parent="."]
+layer = -1
+
+[node name="Overlay" type="ColorRect" parent="CinematicVignette"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+material = SubResource("ShaderMaterial_cinematic_vignette")
 
 [node name="MobileHUD" type="CanvasLayer" parent="."]
 script = ExtResource("3_hud")
