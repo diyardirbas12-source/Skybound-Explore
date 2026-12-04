@@ -39,6 +39,16 @@ jobs:
             curl --fail --location --retry 3 "$ASSET_BASE/building-type-$MODEL.glb" -o "$TARGET/building-type-$MODEL.glb"
             test "$(stat -c%s "$TARGET/building-type-$MODEL.glb")" -gt 10000
           done
+
+          # Pinned CC0 city-road modules: four-lane worn asphalt with authored
+          # concrete gutters, plus the matching scramble-crossing junction tile.
+          ROAD_DIR="godot/godot/assets/roads"
+          mkdir -p "$ROAD_DIR"
+          curl --fail --location --retry 3 "https://tevy.dev/models/four-lane-city-road-12-m/v1/lod0.glb" -o "$ROAD_DIR/four_lane_city_road.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/scramble-crossing-junction-box/v1/lod0.glb" -o "$ROAD_DIR/scramble_crossing_junction.glb"
+          test "$(stat -c%s "$ROAD_DIR/four_lane_city_road.glb")" -gt 500000
+          test "$(stat -c%s "$ROAD_DIR/scramble_crossing_junction.glb")" -gt 500000
+
           # Kenney Car Kit 3.1 CC0 vehicles (pinned source revision and SHA-256).
           VEHICLE_DIR="godot/godot/assets/vehicles"
           mkdir -p "$VEHICLE_DIR"
