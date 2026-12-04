@@ -261,7 +261,8 @@ func _build_road_surface_details() -> void:
     pass
 
 func _build_district_blocks() -> void:
-    var radii := [58.0, 112.0, 173.0]
+    # The 84 m square authored park reaches 59.4 m at its corners; keep the first building belt outside it.
+    var radii := [72.0, 120.0, 180.0]
     for ring_index in range(radii.size()):
         var base_radius: float = radii[ring_index]
         # The inner belts use deliberately fewer lots: the previous 48/72-slot
