@@ -706,9 +706,40 @@ func _build_ruined_district() -> void:
 
 
 func _build_waterfront_district() -> void:
-    # Sea, quay, promenade, trees and skyline are one authored CC0 GLB scene.
+    # The waterfront environment is assembled exclusively from reviewed GLB
+    # scenes. Keep the three primary residential landmarks as individually
+    # addressable nodes so collision, grounding and visual tests can inspect them.
     _place_authored_site_glb("res://assets/waterfront/waterfront_tile_with_promenade.glb",
         "AuthoredWaterfrontDistrict", Vector3(350.0, TERRAIN_TOP_Y, 0.0), 0.0, 1.0)
+
+    var primary_sites: Array[Dictionary] = [
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(252.0, 0.0, -58.0), "height": 20.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(252.0, 0.0, 0.0), "height": 28.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(252.0, 0.0, 58.0), "height": 17.0}
+    ]
+    for site in primary_sites:
+        var placed := _build_imported_district_building(
+            site["position"], -PI * 0.5, str(site["asset"]),
+            str(site["name"]), float(site["height"])
+        )
+        if placed == null:
+            push_error("Mandatory waterfront building GLB could not be placed: " + str(site["asset"]))
+            return
+
+    var infill_sites: Array[Dictionary] = [
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(280.0, 0.0, -82.0), "height": 13.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontResidentialInfill_B", "position": Vector3(280.0, 0.0, -28.0), "height": 15.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(280.0, 0.0, 28.0), "height": 12.0},
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(280.0, 0.0, 82.0), "height": 13.0}
+    ]
+    for site in infill_sites:
+        var placed := _build_imported_district_building(
+            site["position"], -PI * 0.5, str(site["asset"]),
+            str(site["name"]), float(site["height"])
+        )
+        if placed == null:
+            push_error("Mandatory waterfront infill GLB could not be placed: " + str(site["asset"]))
+            return
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var packed := load("res://assets/town_midrise_office.glb") as PackedScene
