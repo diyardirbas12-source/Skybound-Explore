@@ -93,10 +93,8 @@ func _run_tests() -> void:
                     collision.collision_layer = 0
                     collision.collision_mask = 0
     var urban_glb_paths := [
-        "res://assets/urban_modular/street_bench.glb",
-        "res://assets/urban_modular/street_bin.glb",
-        "res://assets/urban_modular/street_lamp_modular.glb",
-        "res://assets/urban_modular/bus_shelter.glb"
+        "res://assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
+        "res://assets/waterfront/waterfront_tile_with_promenade.glb"
     ]
     for urban_path in urban_glb_paths:
         if not ResourceLoader.exists(urban_path) or not (load(urban_path) is PackedScene):
@@ -305,25 +303,16 @@ func _run_tests() -> void:
         _fail("Normalized office GLB lost its detailed mesh components during transform baking.")
         return
 
-    if city_node.find_children("PlazaBench_*", "Node3D", true, false).size() != 8:
-        _fail("The eight modular plaza benches were not instanced.")
+    # The former separate bench/bin/shelter GLBs were replaced by four
+    # complete authored sidewalk-and-street-furniture assemblies. Validate the
+    # actual scene instances and their imported geometry, not retired filenames.
+    var street_furniture_assemblies := city_node.find_children("AuthoredStreetFurniture_*", "Node3D", true, false)
+    if street_furniture_assemblies.size() != 4:
+        _fail("The four authored sidewalk and street-furniture assemblies were not instanced.")
         return
-    if city_node.find_children("PlazaBin_*", "Node3D", true, false).size() != 8:
-        _fail("The eight modular plaza bins were not instanced.")
-        return
-    if city_node.find_children("BusShelter_*", "Node3D", true, false).size() != 8:
-        _fail("The eight modular bus shelters were not instanced.")
-        return
-    if city_node.find_children("ModularLamp_*", "Node3D", true, false).size() != 6:
-        _fail("The six lightweight modular fill lamps were not instanced.")
-        return
-    var polyhaven_lamps := city_node.find_children("PolyHavenStreetLamp_*", "Node3D", true, false)
-    if polyhaven_lamps.size() != 6:
-        _fail("The six high-detail Poly Haven street lamps were not instanced.")
-        return
-    for lamp_node in polyhaven_lamps:
-        if lamp_node.find_children("*", "MeshInstance3D", true, false).is_empty():
-            _fail("A Poly Haven street lamp has no imported geometry: " + lamp_node.name)
+    for assembly_node in street_furniture_assemblies:
+        if assembly_node.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("An authored street-furniture assembly has no imported geometry: " + assembly_node.name)
             return
     # The office GLB is validated as an importable source asset above. It is
     # intentionally not placed in the city until its source pivot is repaired;
