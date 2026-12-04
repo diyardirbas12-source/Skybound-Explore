@@ -208,8 +208,14 @@ jobs:
           # support. Decode/repack them to standard GLB before Godot import.
           ROAD_DIR="godot/godot/assets/roads"
           for MODEL in four_lane_city_road scramble_crossing_junction; do
-            npx gltf-transform optimize "$ROAD_DIR/$MODEL.glb" "$ROAD_DIR/$MODEL.decoded.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
-            mv "$ROAD_DIR/$MODEL.decoded.glb" "$ROAD_DIR/$MODEL.glb"
+            npx gltf-transform optimize "$ROAD_DIR/$MODEL.glb" "$ROAD_DIR/$MODEL.meshopt-decoded.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            # optimize() decodes EXT_meshopt_compression but preserves the
+            # quantized integer vertex attributes. Godot 4.7.2 rejects the
+            # required KHR_mesh_quantization extension, so explicitly restore
+            # float attributes and remove that extension before import.
+            npx gltf-transform dequantize "$ROAD_DIR/$MODEL.meshopt-decoded.glb" "$ROAD_DIR/$MODEL.godot.glb"
+            mv "$ROAD_DIR/$MODEL.godot.glb" "$ROAD_DIR/$MODEL.glb"
+            rm "$ROAD_DIR/$MODEL.meshopt-decoded.glb"
           done
           python .github/scripts/generate_urban_assets.py
           test -s godot/godot/assets/urban_modular/street_bench.glb
