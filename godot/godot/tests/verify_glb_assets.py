@@ -34,6 +34,8 @@ REQUIRED = (
         "hair_bob01", "hair_long01", "clothing_tshirt", "clothing_jeans",
         "clothing_shoes", "clothing_hoodie", "clothing_jacket",
         "clothing_shirt", "clothing_trenchcoat")),
+    "assets/roads/four_lane_city_road.glb",
+    "assets/roads/scramble_crossing_junction.glb",
     "assets/polyhaven/street_lamp_01.glb",
     "assets/polyhaven/tree_small_02.glb",
     *(f"assets/urban_modular/{name}.glb" for name in (
