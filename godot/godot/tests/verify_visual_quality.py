@@ -44,35 +44,39 @@ def main() -> int:
     parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args()
     errors: list[str] = []
-    city_path = args.project / "scripts" / "city_generator.gd"
-    if not city_path.is_file():
-        errors.append("city_generator.gd is missing")
-    else:
-        source = city_path.read_text(encoding="utf-8")
-        # These functions create visible world surfaces and must be authored GLB instances.
-        # Return-typed GDScript signatures are supported by function_body().
-        # No procedural mesh constructor is permitted anywhere in the non-sky
-        # world generator. MultiMesh is intentionally allowed only as a batching
-        # container for meshes imported from GLB files.
-        forbidden_mesh_constructors = (
-            "BoxMesh.new()", "CylinderMesh.new()", "SphereMesh.new()",
-            "PlaneMesh.new()", "CapsuleMesh.new()", "PrismMesh.new()",
-            "QuadMesh.new()", "TorusMesh.new()", "ImmediateMesh.new()",
-            "ArrayMesh.new()", "SurfaceTool.new()",
-        )
+    # Scan every authored Godot script and scene, not just the city generator.
+    # A non-sky visual primitive anywhere in the project violates the GLB-only rule.
+    forbidden_mesh_constructors = (
+        "BoxMesh.new()", "CylinderMesh.new()", "SphereMesh.new()",
+        "PlaneMesh.new()", "CapsuleMesh.new()", "PrismMesh.new()",
+        "QuadMesh.new()", "TorusMesh.new()", "TextMesh.new()",
+        "RibbonTrailMesh.new()", "TubeTrailMesh.new()", "ImmediateMesh.new()",
+        "ArrayMesh.new()", "SurfaceTool.new()",
+    )
+    source_files = sorted(
+        path for suffix in ("*.gd", "*.tscn")
+        for path in args.project.rglob(suffix)
+        if ".godot" not in path.parts and ".import" not in path.name
+    )
+    if not source_files:
+        errors.append("no authored Godot source/scene files found for the GLB-only scan")
+    for source_path in source_files:
+        try:
+            source = source_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            errors.append(f"cannot inspect authored scene source {source_path}: {exc}")
+            continue
+        relative = source_path.relative_to(args.project)
         for token in forbidden_mesh_constructors:
             if token in source:
-                errors.append(f"procedural visual geometry remains: {token}; every non-sky visual asset must originate in GLB")
-        for fn in (
-            "_build_ring_roads", "_build_ring_sidewalks", "_build_radial_roads",
-            "_build_road_surface_details", "_build_residential_street", "_build_ground",
+                errors.append(f"{relative}: procedural visual geometry remains: {token}; use authored GLB assets")
+        # Godot text scenes may embed primitive Mesh resources without GDScript constructors.
+        for resource_type in (
+            "BoxMesh", "CylinderMesh", "SphereMesh", "PlaneMesh", "CapsuleMesh",
+            "PrismMesh", "QuadMesh", "TorusMesh", "TextMesh", "ImmediateMesh", "ArrayMesh",
         ):
-            try:
-                body = function_body(source, fn)
-                if "BoxMesh.new()" in body or "CylinderMesh.new()" in body or "PlaneMesh.new()" in body:
-                    errors.append(f"{fn} still constructs visible primitive geometry; use authored GLB assets")
-            except ValueError as exc:
-                errors.append(str(exc))
+            if re.search(r'\\[sub_resource\\s+type="' + re.escape(resource_type) + r'"', source):
+                errors.append(f"{relative}: embedded procedural visual resource remains: {resource_type}")
 
     for filename in REQUIRED_SHOTS:
         path = args.screenshots / filename
