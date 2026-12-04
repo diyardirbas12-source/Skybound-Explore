@@ -211,255 +211,137 @@ func _box(parent: Node3D, size: Vector3, pos: Vector3, material: Material, colli
 func _build_ground() -> void:
     _box(self, Vector3(city_radius * 2.5, 1.0, city_radius * 2.5), Vector3(0, -0.65, 0), ground_mat, true)
 
-func _build_ring_roads() -> void:
-    var segments := 128
-    var markings := MultiMesh.new()
-    markings.transform_format = MultiMesh.TRANSFORM_3D
-    var marking_mesh := BoxMesh.new()
-    marking_mesh.size = Vector3(0.13, 0.025, 2.25)
-    markings.mesh = marking_mesh
-    markings.instance_count = ring_radii.size() * int(segments / 8) * 2
 
-    var marking_index := 0
+func _collect_glb_mesh_parts(node: Node, parent_transform: Transform3D, parts: Array[Dictionary]) -> void:
+    var node_transform := parent_transform
+    if node is Node3D:
+        node_transform = parent_transform * (node as Node3D).transform
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            parts.append({
+                "mesh": mesh_instance.mesh,
+                "material": mesh_instance.material_override,
+                "transform": node_transform
+            })
+    for child in node.get_children():
+        _collect_glb_mesh_parts(child, node_transform, parts)
+
+
+func _load_glb_mesh_parts(asset_path: String) -> Array[Dictionary]:
+    var packed := load(asset_path) as PackedScene
+    if packed == null:
+        push_error("Mandatory road GLB failed to load: " + asset_path)
+        return []
+    var root := packed.instantiate()
+    if root == null:
+        push_error("Mandatory road GLB failed to instantiate: " + asset_path)
+        return []
+    var parts: Array[Dictionary] = []
+    _collect_glb_mesh_parts(root, Transform3D.IDENTITY, parts)
+    root.free()
+    if parts.is_empty():
+        push_error("Mandatory road GLB contains no MeshInstance3D: " + asset_path)
+    return parts
+
+
+func _append_glb_mesh_parts(parts: Array[Dictionary], placement: Transform3D, batches: Dictionary) -> void:
+    for part in parts:
+        var mesh := part["mesh"] as Mesh
+        var material := part["material"] as Material
+        var material_id := material.get_instance_id() if material != null else 0
+        var key := "%d:%d" % [mesh.get_instance_id(), material_id]
+        if not batches.has(key):
+            batches[key] = {"mesh": mesh, "material": material, "transforms": []}
+        var entry: Dictionary = batches[key]
+        var transforms: Array = entry["transforms"]
+        transforms.append(placement * (part["transform"] as Transform3D))
+        entry["transforms"] = transforms
+        batches[key] = entry
+
+
+func _flush_glb_mesh_batches(batches: Dictionary, root_name: String) -> void:
+    var batch_index := 0
+    for key in batches.keys():
+        var entry: Dictionary = batches[key]
+        var transforms: Array = entry["transforms"]
+        var multimesh := MultiMesh.new()
+        multimesh.transform_format = MultiMesh.TRANSFORM_3D
+        multimesh.mesh = entry["mesh"] as Mesh
+        multimesh.instance_count = transforms.size()
+        for index in range(transforms.size()):
+            multimesh.set_instance_transform(index, transforms[index] as Transform3D)
+        var instance := MultiMeshInstance3D.new()
+        instance.name = "%s_%03d" % [root_name, batch_index]
+        instance.multimesh = multimesh
+        var material := entry["material"] as Material
+        if material != null:
+            instance.material_override = material
+        add_child(instance)
+        batch_index += 1
+    if batch_index == 0:
+        push_error("No authored GLB meshes were batched for " + root_name)
+
+
+func _road_tile_transform(position: Vector3, yaw: float, length_m: float, width_scale: float) -> Transform3D:
+    var scale := Vector3(length_m / 16.0, 1.0, width_scale)
+    return Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(scale), position)
+
+
+
+func _build_ring_roads() -> void:
+    const ROAD_PATH := "res://assets/roads/four_lane_city_road.glb"
+    var road_parts := _load_glb_mesh_parts(ROAD_PATH)
+    if road_parts.is_empty():
+        return
+    var batches: Dictionary = {}
     for ring_index in range(ring_radii.size()):
         var radius: float = ring_radii[ring_index]
-        var segment_length := 2.0 * radius * sin(PI / segments) + 0.55
-        var roads := MultiMesh.new()
-        roads.transform_format = MultiMesh.TRANSFORM_3D
-        var road_mesh := BoxMesh.new()
-        road_mesh.size = Vector3(9.0, 0.12, segment_length)
-        roads.mesh = road_mesh
-        roads.instance_count = segments
+        var segment_count := maxi(12, int(round(TAU * radius / 8.0)))
+        var segment_length := TAU * radius / float(segment_count)
+        for segment_index in range(segment_count):
+            var angle := TAU * (float(segment_index) + 0.5) / float(segment_count)
+            var position := Vector3(cos(angle) * radius, TERRAIN_TOP_Y + 0.018, sin(angle) * radius)
+            var yaw := angle - PI * 0.5
+            _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, segment_length, 1.0), batches)
+    _flush_glb_mesh_batches(batches, "AuthoredGLBRingRoad")
 
-        for i in range(segments):
-            var mid := TAU * (float(i) + 0.5) / segments
-            var basis := Basis(Vector3.UP, -mid)
-            var position := Vector3(cos(mid) * radius, -0.095, sin(mid) * radius)
-            roads.set_instance_transform(i, Transform3D(basis, position))
-            if i % 8 == 0:
-                for side in [-1.0, 1.0]:
-                    var mark_position := position + basis * Vector3(side * 2.25, 0.075, 0.0)
-                    markings.set_instance_transform(marking_index, Transform3D(basis, mark_position))
-                    marking_index += 1
-
-        var road_instance := MultiMeshInstance3D.new()
-        road_instance.name = "RingRoad_%02d" % ring_index
-        road_instance.multimesh = roads
-        road_instance.material_override = road_mat
-        add_child(road_instance)
-
-    markings.instance_count = marking_index
-    var marking_instance := MultiMeshInstance3D.new()
-    marking_instance.name = "RingRoadLaneMarkings"
-    marking_instance.multimesh = markings
-    marking_instance.material_override = road_line_mat
-    add_child(marking_instance)
 
 func _build_ring_sidewalks() -> void:
-    # Build each ring with its own arc length so outer sidewalks remain continuous.
-    var segments := 128
-    for ring_index in range(ring_radii.size()):
-        var radius: float = ring_radii[ring_index]
-        var segment_length := 2.0 * radius * sin(PI / segments) + 0.48
-        var sidewalk_mesh := BoxMesh.new()
-        sidewalk_mesh.size = Vector3(1.55, 0.18, segment_length)
-        var sidewalks := MultiMesh.new()
-        sidewalks.transform_format = MultiMesh.TRANSFORM_3D
-        sidewalks.mesh = sidewalk_mesh
-        sidewalks.instance_count = segments * 2
-        var curb_mesh := BoxMesh.new()
-        curb_mesh.size = Vector3(0.16, 0.22, segment_length)
-        var curbs := MultiMesh.new()
-        curbs.transform_format = MultiMesh.TRANSFORM_3D
-        curbs.mesh = curb_mesh
-        curbs.instance_count = segments * 2
-        var index := 0
-        var curb_index := 0
-        for i in range(segments):
-            var angle := TAU * (float(i) + 0.5) / segments
-            var basis := Basis(Vector3.UP, -angle)
-            var center := Vector3(cos(angle) * radius, -0.06, sin(angle) * radius)
-            for side in [-1.0, 1.0]:
-                var sidewalk_offset := Vector3(side * 5.35, 0.0, 0.0)
-                sidewalks.set_instance_transform(index, Transform3D(basis, center + basis * sidewalk_offset))
-                index += 1
-                var curb_offset := Vector3(side * 4.62, -0.015, 0.0)
-                curbs.set_instance_transform(curb_index, Transform3D(basis, center + basis * curb_offset))
-                curb_index += 1
-        var sidewalk_instance := MultiMeshInstance3D.new()
-        sidewalk_instance.name = "RingSidewalk_%02d" % ring_index
-        sidewalk_instance.multimesh = sidewalks
-        sidewalk_instance.material_override = sidewalk_mat
-        add_child(sidewalk_instance)
-        var curb_instance := MultiMeshInstance3D.new()
-        curb_instance.name = "RingCurbs_%02d" % ring_index
-        curb_instance.multimesh = curbs
-        curb_instance.material_override = trim_mat
-        add_child(curb_instance)
+    # The road GLB includes authored concrete gutters; no primitive sidewalk
+    # meshes are generated alongside it.
+    pass
+
 
 func _build_radial_roads() -> void:
-    var roads := MultiMesh.new()
-    roads.transform_format = MultiMesh.TRANSFORM_3D
-    var road_mesh := BoxMesh.new()
-    road_mesh.size = Vector3(9.0, 0.14, city_radius * 2.0)
-    roads.mesh = road_mesh
-    roads.instance_count = radial_roads
-
-    var sidewalks := MultiMesh.new()
-    sidewalks.transform_format = MultiMesh.TRANSFORM_3D
-    var sidewalk_mesh := BoxMesh.new()
-    sidewalk_mesh.size = Vector3(1.7, 0.18, city_radius * 2.0)
-    sidewalks.mesh = sidewalk_mesh
-    sidewalks.instance_count = radial_roads * 2
-
-    var road_index := 0
-    var sidewalk_index := 0
+    const ROAD_PATH := "res://assets/roads/four_lane_city_road.glb"
+    const JUNCTION_PATH := "res://assets/roads/scramble_crossing_junction.glb"
+    var road_parts := _load_glb_mesh_parts(ROAD_PATH)
+    var junction_parts := _load_glb_mesh_parts(JUNCTION_PATH)
+    if road_parts.is_empty() or junction_parts.is_empty():
+        return
+    var road_batches: Dictionary = {}
+    var junction_batches: Dictionary = {}
+    var tile_count := maxi(1, int(ceil(city_radius * 2.0 / 8.0)))
+    var tile_length := city_radius * 2.0 / float(tile_count)
     for ray in range(radial_roads):
-        var angle := TAU * float(ray) / radial_roads
-        var basis := Basis(Vector3.UP, -angle)
-        var center := Vector3(0.0, -0.08, 0.0)
-        roads.set_instance_transform(road_index, Transform3D(basis, center))
-        road_index += 1
-        for side in [-1.0, 1.0]:
-            var offset := Vector3(sin(angle) * 5.4 * side, 0.02, -cos(angle) * 5.4 * side)
-            sidewalks.set_instance_transform(sidewalk_index, Transform3D(basis, center + offset))
-            sidewalk_index += 1
-
-    # Continuous edge guidance gives the avenues a readable asphalt carriageway.
-    var edge_mesh := BoxMesh.new()
-    edge_mesh.size = Vector3(0.10, 0.026, city_radius * 2.0)
-    var edge_lines := MultiMesh.new()
-    edge_lines.transform_format = MultiMesh.TRANSFORM_3D
-    edge_lines.mesh = edge_mesh
-    edge_lines.instance_count = radial_roads * 2
-    var edge_index := 0
-    for ray in range(radial_roads):
-        var edge_angle := TAU * float(ray) / radial_roads
-        var edge_basis := Basis(Vector3.UP, -edge_angle)
-        for side in [-1.0, 1.0]:
-            var edge_position := edge_basis * Vector3(side * 4.28, -0.002, 0.0)
-            edge_lines.set_instance_transform(edge_index, Transform3D(edge_basis, edge_position))
-            edge_index += 1
-    var edge_instance := MultiMeshInstance3D.new()
-    edge_instance.name = "RadialRoadEdgeLines"
-    edge_instance.multimesh = edge_lines
-    edge_instance.material_override = road_line_mat
-    add_child(edge_instance)
-
-    var road_instance := MultiMeshInstance3D.new()
-    road_instance.name = "RadialRoadNetwork"
-    road_instance.multimesh = roads
-    road_instance.material_override = road_mat
-    add_child(road_instance)
-
-    var sidewalk_instance := MultiMeshInstance3D.new()
-    sidewalk_instance.name = "RadialSidewalkNetwork"
-    sidewalk_instance.multimesh = sidewalks
-    sidewalk_instance.material_override = sidewalk_mat
-    add_child(sidewalk_instance)
-
-    # Dashed center lines make the radial avenues legible from street level.
-    var dash_mesh := BoxMesh.new()
-    dash_mesh.size = Vector3(0.13, 0.025, 2.0)
-    var dashes := MultiMesh.new()
-    dashes.transform_format = MultiMesh.TRANSFORM_3D
-    dashes.mesh = dash_mesh
-    var dash_count := int(ceil((city_radius * 2.0 - 10.0) / 9.0)) + 1
-    dashes.instance_count = radial_roads * dash_count
-    var dash_index := 0
-    for ray in range(radial_roads):
-        var angle := TAU * float(ray) / radial_roads
-        var basis := Basis(Vector3.UP, -angle)
-        for dash in range(dash_count):
-            var distance := -city_radius + 5.0 + float(dash) * 9.0
-            var dash_position := Vector3(0.0, -0.005, distance)
-            dashes.set_instance_transform(dash_index, Transform3D(basis, dash_position))
-            dash_index += 1
-    var dash_instance := MultiMeshInstance3D.new()
-    dash_instance.name = "RadialRoadLaneMarkings"
-    dash_instance.multimesh = dashes
-    dash_instance.material_override = road_line_mat
-    add_child(dash_instance)
-
-    # Zebra crossings at every radial-road / ring-road junction improve
-    # pedestrian readability and make the avenue network feel inhabited.
-    var crossing_mesh := BoxMesh.new()
-    crossing_mesh.size = Vector3(7.45, 0.028, 0.46)
-    var crossings := MultiMesh.new()
-    crossings.transform_format = MultiMesh.TRANSFORM_3D
-    crossings.mesh = crossing_mesh
-    var stripes_per_crossing := 7
-    crossings.instance_count = radial_roads * ring_radii.size() * stripes_per_crossing
-    var crossing_index := 0
-    for ray in range(radial_roads):
-        var crossing_angle := TAU * float(ray) / radial_roads
-        var crossing_basis := Basis(Vector3.UP, -crossing_angle)
+        var angle := TAU * float(ray) / float(radial_roads)
+        var yaw := angle - PI * 0.5
+        for tile_index in range(tile_count):
+            var distance := -city_radius + (float(tile_index) + 0.5) * tile_length
+            var position := Vector3(sin(angle) * distance, TERRAIN_TOP_Y + 0.018, cos(angle) * distance)
+            _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, tile_length, 1.0), road_batches)
         for radius in ring_radii:
-            for stripe in range(stripes_per_crossing):
-                var along_road := (float(stripe) - float(stripes_per_crossing - 1) * 0.5) * 0.76
-                var crossing_position := Vector3(0.0, -0.002, radius + along_road)
-                crossings.set_instance_transform(crossing_index, Transform3D(crossing_basis, crossing_position))
-                crossing_index += 1
-    var crossing_instance := MultiMeshInstance3D.new()
-    crossing_instance.name = "RadialRoadZebraCrossings"
-    crossing_instance.multimesh = crossings
-    crossing_instance.material_override = road_line_mat
-    add_child(crossing_instance)
+            var junction_position := Vector3(sin(angle) * radius, TERRAIN_TOP_Y + 0.028, cos(angle) * radius)
+            var junction_transform := Transform3D(Basis(Vector3.UP, yaw), junction_position)
+            _append_glb_mesh_parts(junction_parts, junction_transform, junction_batches)
+    _flush_glb_mesh_batches(road_batches, "AuthoredGLBRadialRoad")
+    _flush_glb_mesh_batches(junction_batches, "AuthoredGLBRoadJunction")
+
 
 func _build_road_surface_details() -> void:
-    var dash_mesh := BoxMesh.new()
-    dash_mesh.size = Vector3(0.16, 0.025, 3.1)
-    var dash_multimesh := MultiMesh.new()
-    dash_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    dash_multimesh.mesh = dash_mesh
-    var dashes_per_side := 11
-    dash_multimesh.instance_count = radial_roads * 2 * dashes_per_side
-    var dash_index := 0
-    for road_index in range(radial_roads):
-        var angle := TAU * float(road_index) / float(radial_roads)
-        var forward := Vector3(sin(angle), 0.0, cos(angle))
-        var right := Vector3(cos(angle), 0.0, -sin(angle))
-        for dash_number in range(dashes_per_side):
-            var radius := 34.0 + float(dash_number) * 17.0
-            for lane_offset in [-3.7, 3.7]:
-                var position: Vector3 = forward * radius + right * lane_offset
-                dash_multimesh.set_instance_transform(dash_index, Transform3D(Basis(Vector3.UP, angle), Vector3(position.x, TERRAIN_TOP_Y + 0.018, position.z)))
-                dash_index += 1
-    var dash_material := StandardMaterial3D.new()
-    dash_material.albedo_color = Color(0.88, 0.87, 0.78)
-    dash_material.roughness = 0.92
-    var dash_instance := MultiMeshInstance3D.new()
-    dash_instance.name = "RadialRoadLaneDashes"
-    dash_instance.multimesh = dash_multimesh
-    dash_instance.material_override = dash_material
-    add_child(dash_instance)
-
-    var cover_mesh := CylinderMesh.new()
-    cover_mesh.top_radius = 0.52
-    cover_mesh.bottom_radius = 0.52
-    cover_mesh.height = 0.035
-    cover_mesh.radial_segments = 20
-    var cover_multimesh := MultiMesh.new()
-    cover_multimesh.transform_format = MultiMesh.TRANSFORM_3D
-    cover_multimesh.mesh = cover_mesh
-    cover_multimesh.instance_count = radial_roads * ring_radii.size()
-    var cover_index := 0
-    for ring_radius in ring_radii:
-        for road_index in range(radial_roads):
-            var angle := TAU * (float(road_index) + 0.35) / float(radial_roads)
-            var position := Vector3(sin(angle) * ring_radius, TERRAIN_TOP_Y + 0.012, cos(angle) * ring_radius)
-            cover_multimesh.set_instance_transform(cover_index, Transform3D(Basis.IDENTITY, position))
-            cover_index += 1
-    var cover_material := StandardMaterial3D.new()
-    cover_material.albedo_color = Color(0.19, 0.21, 0.22)
-    cover_material.roughness = 0.88
-    cover_material.metallic = 0.28
-    var cover_instance := MultiMeshInstance3D.new()
-    cover_instance.name = "RoadManholeCovers"
-    cover_instance.multimesh = cover_multimesh
-    cover_instance.material_override = cover_material
-    add_child(cover_instance)
-
+    # Lane paint, gutters and junction markings are part of the authored road GLBs.
+    pass
 
 func _build_district_blocks() -> void:
     var radii := [58.0, 112.0, 173.0]
@@ -590,24 +472,27 @@ func _build_outer_districts() -> void:
                 _skip_missing_authored_building(position, 1 if ring_index == 0 else 2, angle)
 
 
+
 func _build_residential_street() -> void:
-    # A complete, human-scale residential street replaces the isolated-house
-    # appearance seen in the previous rendered build. Geometry is deliberately
-    # modular and uses the same PBR materials as the main city.
+    const ROAD_PATH := "res://assets/roads/four_lane_city_road.glb"
+    var road_parts := _load_glb_mesh_parts(ROAD_PATH)
+    if road_parts.is_empty():
+        return
     var street_center_x := 165.0
     var street_center_z := 220.0
-    _box(self, Vector3(9.0, 0.14, 164.0), Vector3(street_center_x, -0.075, street_center_z), road_mat, true)
-    _box(self, Vector3(0.16, 0.025, 164.0), Vector3(street_center_x, 0.012, street_center_z), road_line_mat)
-    for side_value in [-1.0, 1.0]:
-        var side: float = float(side_value)
-        var sidewalk_x: float = street_center_x + side * 6.0
-        _box(self, Vector3(2.4, 0.18, 164.0), Vector3(sidewalk_x, -0.045, street_center_z), sidewalk_mat, true)
-        _box(self, Vector3(0.22, 0.22, 164.0), Vector3(street_center_x + side * 4.62, -0.02, street_center_z), trim_mat)
-        _box(self, Vector3(0.45, 0.12, 164.0), Vector3(street_center_x + side * 8.1, -0.06, street_center_z), park_mat)
-    # Broken centre markings, rather than a single uninterrupted painted line.
-    for dash_index in range(13):
-        var dash_z := street_center_z - 76.0 + float(dash_index) * 12.0
-        _box(self, Vector3(0.13, 0.025, 5.2), Vector3(street_center_x, 0.018, dash_z), road_line_mat)
+    var road_batches: Dictionary = {}
+    var segment_count := 21
+    var segment_length := 164.0 / float(segment_count)
+    for segment_index in range(segment_count):
+        var z_position := street_center_z - 82.0 + (float(segment_index) + 0.5) * segment_length
+        var placement := _road_tile_transform(
+            Vector3(street_center_x, TERRAIN_TOP_Y + 0.018, z_position),
+            -PI * 0.5,
+            segment_length,
+            0.72
+        )
+        _append_glb_mesh_parts(road_parts, placement, road_batches)
+    _flush_glb_mesh_batches(road_batches, "AuthoredGLBResidentialRoad")
 
     var house_models: Array[String] = [
         "houses/family-house", "houses/modern-house",
@@ -624,8 +509,6 @@ func _build_residential_street() -> void:
             var house_position := Vector3(house_x, 0.0, z_position)
             var house_height := 9.0 + float(house_index % 3) * 0.85
             var placed := false
-            # Try every authored house model deterministically. A single GLB with
-            # unusual bounds must not silently reduce the number of real homes.
             for candidate_offset in range(house_models.size()):
                 var candidate_index := (house_index + candidate_offset) % house_models.size()
                 var candidate_asset: String = house_models[candidate_index]
@@ -639,56 +522,12 @@ func _build_residential_street() -> void:
                     placed = true
                     break
             if not placed:
-                push_error("Residential street could not place an imported house at index %d." % house_index)
-                _build_building(house_position, 1, 0.0)
-            # Front garden, path and a short driveway tie every home to the street.
-            _box(self, Vector3(20.0, 0.10, 25.0), house_position + Vector3(0.0, -0.08, 0.0), park_mat)
-            _box(self, Vector3(3.2, 0.10, 17.0), Vector3(street_center_x + side * 16.0, -0.015, z_position), sidewalk_mat)
-            _box(self, Vector3(1.25, 0.72, 0.18), Vector3(house_x + side * 10.0, 0.36, z_position - 12.0), trim_mat)
-            _box(self, Vector3(1.25, 0.72, 0.18), Vector3(house_x + side * 10.0, 0.36, z_position + 12.0), trim_mat)
+                push_error("Residential street could not place a mandatory authored house GLB at index %d." % house_index)
             _build_tree(Vector3(house_x + side * 12.0, 0.0, z_position - 8.0), 0.78, house_index + 3)
             if house_index in [0, 2, 5, 7]:
                 var parked_path := "res://assets/vehicles/sedan.glb" if house_index % 2 == 0 else "res://assets/vehicles/suv.glb"
                 _place_residential_vehicle(parked_path, "ResidentialParkedCar_%02d" % house_index, Vector3(street_center_x + side * 16.0, 0.0, z_position), PI * 0.5 if side < 0.0 else -PI * 0.5)
             house_index += 1
-
-    # Street furniture and a small planted traffic-calming island give the
-    # neighbourhood visible scale cues without adding costly dynamic lights.
-    for lamp_index in range(5):
-        var lamp_z := street_center_z - 68.0 + float(lamp_index) * 34.0
-        var lamp_root := Node3D.new()
-        lamp_root.name = "ResidentialStreetLamp_%02d" % lamp_index
-        lamp_root.position = Vector3(street_center_x + 8.0, 0.0, lamp_z)
-        add_child(lamp_root)
-        var pole := MeshInstance3D.new()
-        var pole_mesh := CylinderMesh.new()
-        pole_mesh.top_radius = 0.045
-        pole_mesh.bottom_radius = 0.07
-        pole_mesh.height = 5.4
-        pole.mesh = pole_mesh
-        pole.position.y = 2.7
-        pole.material_override = trim_mat
-        lamp_root.add_child(pole)
-        var arm := MeshInstance3D.new()
-        var arm_mesh := BoxMesh.new()
-        arm_mesh.size = Vector3(0.95, 0.07, 0.07)
-        arm.mesh = arm_mesh
-        arm.position = Vector3(-0.4, 5.2, 0.0)
-        arm.material_override = trim_mat
-        lamp_root.add_child(arm)
-        var fixture := MeshInstance3D.new()
-        var fixture_mesh := BoxMesh.new()
-        fixture_mesh.size = Vector3(0.34, 0.10, 0.22)
-        fixture.mesh = fixture_mesh
-        fixture.position = Vector3(-0.82, 5.12, 0.0)
-        var fixture_material := StandardMaterial3D.new()
-        fixture_material.albedo_color = Color(0.93, 0.78, 0.48)
-        fixture_material.emission_enabled = true
-        fixture_material.emission = Color(0.85, 0.56, 0.26)
-        fixture_material.emission_energy_multiplier = 0.35
-        fixture.material_override = fixture_material
-        lamp_root.add_child(fixture)
-
 
 func _build_industrial_district() -> void:
     # Compact industrial quarter in the south-east outer city. Imported CC0
