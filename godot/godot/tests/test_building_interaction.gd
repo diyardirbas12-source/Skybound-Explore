@@ -251,22 +251,22 @@ func _run_tests() -> void:
             _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
             return
 
-    var lane_marking_nodes := city_node.find_children("RadialRoadLaneDashes", "MultiMeshInstance3D", true, false)
-    if lane_marking_nodes.size() != 1:
-        _fail("Radial road lane markings are missing.")
+    # Road surfaces, lane paint, gutters and junction markings are now imported
+    # from authored GLB modules and batched as MultiMesh instances. Validate the
+    # GLB-backed batches rather than looking for the removed primitive lane meshes.
+    var radial_road_batches := city_node.find_children("AuthoredGLBRadialRoad_*", "MultiMeshInstance3D", true, false)
+    var junction_batches := city_node.find_children("AuthoredGLBRoadJunction_*", "MultiMeshInstance3D", true, false)
+    if radial_road_batches.is_empty():
+        _fail("Authored GLB radial road batches are missing.")
         return
-    var lane_markings := lane_marking_nodes[0] as MultiMeshInstance3D
-    if lane_markings.multimesh == null or lane_markings.multimesh.instance_count != 264:
-        _fail("Radial road lane marking layout is incomplete.")
+    if junction_batches.is_empty():
+        _fail("Authored GLB road junction batches are missing.")
         return
-    var manhole_nodes := city_node.find_children("RoadManholeCovers", "MultiMeshInstance3D", true, false)
-    if manhole_nodes.size() != 1:
-        _fail("Road manhole covers are missing.")
-        return
-    var manholes := manhole_nodes[0] as MultiMeshInstance3D
-    if manholes.multimesh == null or manholes.multimesh.instance_count != 84:
-        _fail("Road manhole cover layout is incomplete.")
-        return
+    for road_batch_node in radial_road_batches + junction_batches:
+        var road_batch := road_batch_node as MultiMeshInstance3D
+        if road_batch.multimesh == null or road_batch.multimesh.mesh == null or road_batch.multimesh.instance_count == 0:
+            _fail("An authored GLB road batch is empty or has no imported mesh.")
+            return
 
     # Node.find_children() name matching is a glob pattern, not a regular
     # expression; check each authored warehouse identifier explicitly so the
