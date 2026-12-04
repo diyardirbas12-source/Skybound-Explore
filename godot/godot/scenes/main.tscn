@@ -1,4 +1,4 @@
-[gd_scene load_steps=14 format=3]
+[gd_scene load_steps=13 format=3]
 
 [ext_resource type="Script" path="res://scripts/city_generator.gd" id="1_city"]
 [ext_resource type="Script" path="res://scripts/player_controller.gd" id="2_player"]
@@ -17,10 +17,6 @@
 radius = 0.38
 height = 1.75
 
-[sub_resource type="CapsuleMesh" id="CapsuleMesh_player"]
-radius = 0.38
-height = 1.75
-
 [node name="SkyboundExplorer" type="Node3D"]
 
 [node name="City" type="Node3D" parent="."]
@@ -34,9 +30,6 @@ collision_mask = 3
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 shape = SubResource("CapsuleShape_player")
-
-[node name="Visual" type="MeshInstance3D" parent="Player"]
-mesh = SubResource("CapsuleMesh_player")
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
 position = Vector3(0, 1.45, 0)

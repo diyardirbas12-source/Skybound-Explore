@@ -201,6 +201,7 @@ jobs:
           # directories here rather than relying on variables from download step.
           CITY_DIR="godot/godot/assets/city_buildings"
           VEHICLE_DIR="godot/godot/assets/vehicles"
+          python -m pip install --user --quiet trimesh numpy
           npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions @gltf-transform/cli meshoptimizer
           # The pinned Tevy road GLBs use EXT_meshopt_compression and
           # KHR_mesh_quantization, which the project's Godot importer does not
@@ -216,14 +217,15 @@ jobs:
             mv "$ROAD_DIR/$MODEL.godot.glb" "$ROAD_DIR/$MODEL.glb"
             rm "$ROAD_DIR/$MODEL.meshopt-decoded.glb"
           done
-          # Authored CC0 GLB assemblies; no procedural urban asset exporter.
-          WATERFRONT_DIR="godot/godot/assets/waterfront"
-          URBAN_DIR="godot/godot/assets/urban_modular"
-          mkdir -p "$WATERFRONT_DIR" "$URBAN_DIR"
-          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/waterfront-tile-with-promenade-be79c922/download" -o "$WATERFRONT_DIR/waterfront_tile_with_promenade.glb"
-          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/sidewalk-and-street-furniture-kit-1d4f6cc5/download" -o "$URBAN_DIR/sidewalk_and_street_furniture_kit.glb"
-          test "$(stat -c%s "$WATERFRONT_DIR/waterfront_tile_with_promenade.glb")" -gt 500000
-          test "$(stat -c%s "$URBAN_DIR/sidewalk_and_street_furniture_kit.glb")" -gt 1500000
+          python .github/scripts/generate_urban_assets.py
+          test -s godot/godot/assets/urban_modular/street_bench.glb
+          test -s godot/godot/assets/urban_modular/street_bin.glb
+          test -s godot/godot/assets/urban_modular/street_lamp_modular.glb
+          test -s godot/godot/assets/urban_modular/bus_shelter.glb
+          test -s godot/godot/assets/urban_modular/street_bollard.glb
+          test -s godot/godot/assets/urban_modular/utility_cabinet.glb
+          test -s godot/godot/assets/urban_modular/street_planter.glb
+          test -s godot/godot/assets/urban_modular/street_hydrant.glb
           # Bake source node offsets into mesh geometry and normalize the realistic
           # CC0 office model to a centered, ground-level Y-up pivot before import.
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
