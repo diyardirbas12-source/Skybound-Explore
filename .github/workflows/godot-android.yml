@@ -425,13 +425,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet Pillow
-          python3 "$PROJECT_DIR/tests/verify_visual_quality.py" --project "$PROJECT_DIR" --screenshots build
+          python3 "$PROJECT_DIR/tests/verify_visual_quality.py" --project "$PROJECT_DIR" --screenshots build --report build/visual_acceptance.json
 
       - name: Upload real gameplay screenshot
         uses: actions/upload-artifact@v4
         with:
           name: SkyboundExplorer-World-Screenshot
-          path: build/SkyboundExplorer-*.png
+          path: |
+            build/SkyboundExplorer-*.png
+            build/visual_acceptance.json
           if-no-files-found: error
           retention-days: 14
 
@@ -439,6 +441,14 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/SkyboundExplorer-Android.apk"
+
+      - name: Final visual plus software release acceptance
+        run: |
+          set -euo pipefail
+          python3 "$PROJECT_DIR/tests/verify_release_acceptance.py" \
+            --report build/visual_acceptance.json \
+            --screenshots build \
+            --apk build/SkyboundExplorer-Android.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
