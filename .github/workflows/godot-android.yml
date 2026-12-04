@@ -8,6 +8,7 @@ on:
       - "godot/godot/**"
       - ".github/workflows/godot-android.yml"
       - ".github/scripts/**"
+# CI also validates the current PR head after authored-asset test updates.
   push:
     branches: [main]
     paths:
