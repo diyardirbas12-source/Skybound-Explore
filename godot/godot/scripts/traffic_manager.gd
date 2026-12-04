@@ -165,14 +165,3 @@ func _make_emissive(color: Color) -> StandardMaterial3D:
     material.emission = color
     material.emission_energy_multiplier = 0.75
     return material
-
-
-func _add_car_detail(car: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> void:
-    var detail := MeshInstance3D.new()
-    detail.name = node_name
-    var mesh := BoxMesh.new()
-    mesh.size = dimensions
-    detail.mesh = mesh
-    detail.position = local_position
-    detail.material_override = material
-    car.add_child(detail)

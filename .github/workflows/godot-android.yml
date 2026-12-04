@@ -290,6 +290,25 @@ jobs:
           test -s "$POLYHAVEN_DIR/tree_small_02.glb"
           test "$(stat -c%s "$POLYHAVEN_DIR/tree_small_02.glb")" -lt 30000000
 
+          # Five authored CC0 interiors replace the former box-built room shells and furniture.
+          INTERIOR_DIR="godot/godot/assets/interiors"
+          mkdir -p "$INTERIOR_DIR"
+          curl --fail --location --retry 3 "https://tevy.dev/models/apartment-room/v2/lod0.glb" -o "$INTERIOR_DIR/civic_house.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/village-shop/v2/lod0.glb" -o "$INTERIOR_DIR/market_hall.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/meeting-room/v2/lod0.glb" -o "$INTERIOR_DIR/community_house.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/hospital-ward/v2/lod0.glb" -o "$INTERIOR_DIR/clinic.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/workshop-building/v2/lod0.glb" -o "$INTERIOR_DIR/auto_workshop.glb"
+          test "$(stat -c%s "$INTERIOR_DIR/civic_house.glb")" -gt 700000
+          test "$(stat -c%s "$INTERIOR_DIR/market_hall.glb")" -gt 250000
+          test "$(stat -c%s "$INTERIOR_DIR/community_house.glb")" -gt 500000
+          test "$(stat -c%s "$INTERIOR_DIR/clinic.glb")" -gt 1000000
+          test "$(stat -c%s "$INTERIOR_DIR/auto_workshop.glb")" -gt 1000000
+          for MODEL in civic_house market_hall community_house clinic auto_workshop; do
+            npx gltf-transform optimize "$INTERIOR_DIR/$MODEL.glb" "$INTERIOR_DIR/$MODEL.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
+            mv "$INTERIOR_DIR/$MODEL.optimized.glb" "$INTERIOR_DIR/$MODEL.glb"
+            test -s "$INTERIOR_DIR/$MODEL.glb"
+          done
+
       - name: Convert character GLBs for Godot compatibility
         shell: bash
         run: |

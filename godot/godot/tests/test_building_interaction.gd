@@ -577,6 +577,15 @@ func _run_tests() -> void:
         if not manager.is_inside_building():
             _fail("Interior state did not activate for building index %d." % index)
             return
+        var interior_names: Array[String] = ["CivicHouseInterior", "MarketHallInterior", "CommunityHouseInterior", "ClinicInterior", "AutoWorkshopInterior"]
+        var active_interior := manager.get_node_or_null(interior_names[index]) as Node3D
+        if active_interior == null:
+            _fail("Authored interior scene root is missing for building index %d." % index)
+            return
+        var authored_interior := active_interior.get_node_or_null("AuthoredInteriorGLB") as Node3D
+        if authored_interior == null or authored_interior.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("Interior %d is not rendered from its required authored GLB." % index)
+            return
         var exit_point: Vector3 = manager.get_exit_position(index)
         player.global_position = exit_point
         if not manager.try_interact(player):

@@ -47,17 +47,21 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - Required credit: "Broadleaf tree models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". The models are authored species-style game assets, not photogrammetry scans.
 
 
-## Poly Haven CC0 hero street and vegetation assets
-- Runtime GLBs downloaded by CI from the official Poly Haven public API into `assets/polyhaven/`:
-  - `street_lamp_01.glb` — Street Lamp 01 by Josh Dean; 3.9 m tall, approximately 31k source triangles; cast-iron body, glass panes, exposed bulb and weathered finish.
-  - `tree_small_02.glb` — Tree Small 02 by Rico Cilliers (modeling) and Rob Tuytel (scanning/processing); approximately 4.6 m tall and 5M source triangles before mobile optimization.
-- Original source pages: https://polyhaven.com/a/street_lamp_01 and https://polyhaven.com/a/tree_small_02
-- License: CC0 1.0 Universal for both assets. Poly Haven permits commercial use, modification and redistribution without attribution; creator/source details are retained here as provenance.
-- CI downloads glTF at 2K, bundles dependencies into self-contained GLB files, caps textures at 1K, and simplifies the hero tree for mobile use. The street lamp retains its authored geometry.
-- Placement: six high-detail street lamps are used among the outer-ring fixtures; Poly Haven Tree Small 02 is one of the park tree variants. The lighter existing broadleaf models remain as additional species.
-- The tree is simplified for Android. It is not shipped at its original 5M-triangle source density.
+## Poly Haven CC0 vegetation asset
+- Runtime GLB downloaded by CI into `assets/polyhaven/tree_small_02.glb`: Tree Small 02 by Rico Cilliers (modeling) and Rob Tuytel (scanning/processing).
+- Original source page: https://polyhaven.com/a/tree_small_02
+- License: CC0 1.0 Universal. Poly Haven permits commercial use, modification and redistribution without attribution; creator/source details are retained here as provenance.
+- CI downloads the glTF source through the public API, bundles dependencies into a self-contained GLB, caps textures at 1K and simplifies the tree for mobile use.
+- The separate Poly Haven Street Lamp 01 download was removed because it was not referenced by the active scene; visible street-light poles are included in the required authored sidewalk/street-furniture GLB.
 
-
+## Authored building interiors — CC0 1.0
+- `assets/interiors/civic_house.glb`: Furnished Apartment Room, tevy v2 LOD0 — https://tevy.dev/models/apartment-room/v2/lod0.glb
+- `assets/interiors/market_hall.glb`: Village Grocery Shop, tevy v2 LOD0 — https://tevy.dev/models/village-shop/v2/lod0.glb
+- `assets/interiors/community_house.glb`: Meeting Room, tevy v2 LOD0 — https://tevy.dev/models/meeting-room/v2/lod0.glb
+- `assets/interiors/clinic.glb`: Hospital Ward, tevy v2 LOD0 — https://tevy.dev/models/hospital-ward/v2/lod0.glb
+- `assets/interiors/auto_workshop.glb`: Car Workshop, tevy v2 LOD0 — https://tevy.dev/models/workshop-building/v2/lod0.glb
+- Source: tevy, https://tevy.dev/models. License: CC0 1.0 for all listed models. CI pins the versioned LOD0 download URLs and caps textures at 1K without simplifying the authored interior geometry.
+- Runtime collision is supplied separately as physics-only collision shapes; no visible room walls, floors or furniture are generated from primitive meshes.
 
 ## Post-apocalyptic district GLBs
 - `ruined_apartment_shell.glb` — Ruined Apartment Shell, tevy v2 LOD1: https://tevy.dev/models/ruined-apartment-shell/v2/lod1.glb
