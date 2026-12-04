@@ -75,7 +75,7 @@ def main() -> int:
             "BoxMesh", "CylinderMesh", "SphereMesh", "PlaneMesh", "CapsuleMesh",
             "PrismMesh", "QuadMesh", "TorusMesh", "TextMesh", "ImmediateMesh", "ArrayMesh",
         ):
-            if re.search(r'\\[sub_resource\\s+type="' + re.escape(resource_type) + r'"', source):
+            if re.search(r'\[sub_resource\s+type="' + re.escape(resource_type) + r'"', source):
                 errors.append(f"{relative}: embedded procedural visual resource remains: {resource_type}")
 
     for filename in REQUIRED_SHOTS:
