@@ -203,6 +203,14 @@ jobs:
           VEHICLE_DIR="godot/godot/assets/vehicles"
           python -m pip install --user --quiet trimesh numpy
           npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions @gltf-transform/cli meshoptimizer
+          # The pinned Tevy road GLBs use EXT_meshopt_compression and
+          # KHR_mesh_quantization, which the project's Godot importer does not
+          # support. Decode/repack them to standard GLB before Godot import.
+          ROAD_DIR="godot/godot/assets/roads"
+          for MODEL in four_lane_city_road scramble_crossing_junction; do
+            npx gltf-transform optimize "$ROAD_DIR/$MODEL.glb" "$ROAD_DIR/$MODEL.decoded.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            mv "$ROAD_DIR/$MODEL.decoded.glb" "$ROAD_DIR/$MODEL.glb"
+          done
           python .github/scripts/generate_urban_assets.py
           test -s godot/godot/assets/urban_modular/street_bench.glb
           test -s godot/godot/assets/urban_modular/street_bin.glb
