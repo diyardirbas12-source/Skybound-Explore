@@ -442,7 +442,7 @@ jobs:
           mkdir -p build
           godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/SkyboundExplorer-Android.apk"
 
-      - name: Final visual plus software release acceptance
+      - name: Final visual plus software release acceptance (mandatory)
         run: |
           set -euo pipefail
           python3 "$PROJECT_DIR/tests/verify_release_acceptance.py" \
