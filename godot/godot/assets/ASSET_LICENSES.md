@@ -93,3 +93,9 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - License for all above models: Creative Commons Attribution 4.0 International. Commercial use and modification are permitted with attribution.
 - Required credit: "Models by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0". Models are original authored game assets with textured materials and rigging where stated; they are not photogrammetry scans or copies of real-world branded products.
 - CI simplifies the detailed vehicles and residential models for the target mobile GPU and limits texture dimensions to 1K. Human crowd models retain their authored PBR textures and embedded idle/walk/run clips.
+
+
+## Authored urban assembly GLBs — CC0 1.0
+- `assets/waterfront/waterfront_tile_with_promenade.glb`: Innerscene original, 120 × 120 m waterfront assembly with sea, stone quay, promenade, boardwalk, trees and mid-rise buildings. Pinned library item `waterfront-tile-with-promenade-be79c922`. CC0 1.0.
+- `assets/urban_modular/sidewalk_and_street_furniture_kit.glb`: Innerscene original, 42.1 m paved sidewalk assembly with kerbs, lights, signals, bench, bin, bollards, shelter, kiosk, hydrant and tree pit. Pinned library item `sidewalk-and-street-furniture-kit-1d4f6cc5`. CC0 1.0.
+- These original GLBs replace the former Python/trimesh procedural urban-prop exporter.
