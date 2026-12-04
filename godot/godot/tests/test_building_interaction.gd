@@ -177,9 +177,8 @@ func _run_tests() -> void:
     if waterfront_buildings.size() != 3:
         _fail("The waterfront district must place all three authored modern residential buildings.")
         return
-    if city_node.find_children("RuinsFacadeDetail_*", "Node3D", true, false).size() != 4:
-        _fail("The derelict district is missing its four reconstructed facade-detail groups.")
-        return
+    # The former procedural facade-detail groups were intentionally removed.
+    # The authored ruin shells, vines, ivy and rubble are validated separately below.
     if city_node.find_children("WaterfrontResidentialInfill_*", "Node3D", true, false).size() != 4:
         _fail("The waterfront skyline is missing four secondary residential buildings.")
         return
