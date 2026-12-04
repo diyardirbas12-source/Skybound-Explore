@@ -36,7 +36,6 @@ REQUIRED = (
         "clothing_shirt", "clothing_trenchcoat")),
     "assets/roads/four_lane_city_road.glb",
     "assets/roads/scramble_crossing_junction.glb",
-    "assets/polyhaven/street_lamp_01.glb",
     "assets/polyhaven/tree_small_02.glb",
     "assets/waterfront/waterfront_tile_with_promenade.glb",
     "assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
