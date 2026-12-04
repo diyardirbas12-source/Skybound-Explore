@@ -370,7 +370,7 @@ jobs:
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
-      - name: Verify authored road and junction GLBs load in Godot
+      - name: Verify every authored GLB loads and instantiates in Godot
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_road_glb_assets.gd
 
       - name: Enforce mandatory GLB asset integrity
