@@ -255,7 +255,8 @@ func _append_glb_mesh_parts(parts: Array[Dictionary], placement: Transform3D, ba
             batches[key] = {"mesh": mesh, "material": material, "transforms": []}
         var entry: Dictionary = batches[key]
         var transforms: Array = entry["transforms"]
-        transforms.append(placement * (part["transform"] as Transform3D))
+        var part_transform: Transform3D = part["transform"]
+        transforms.append(placement * part_transform)
         entry["transforms"] = transforms
         batches[key] = entry
 
@@ -270,7 +271,8 @@ func _flush_glb_mesh_batches(batches: Dictionary, root_name: String) -> void:
         multimesh.mesh = entry["mesh"] as Mesh
         multimesh.instance_count = transforms.size()
         for index in range(transforms.size()):
-            multimesh.set_instance_transform(index, transforms[index] as Transform3D)
+            var instance_transform: Transform3D = transforms[index]
+            multimesh.set_instance_transform(index, instance_transform)
         var instance := MultiMeshInstance3D.new()
         instance.name = "%s_%03d" % [root_name, batch_index]
         instance.multimesh = multimesh
