@@ -241,9 +241,10 @@ func _build_radial_roads() -> void:
     for ray in range(radial_roads):
         var angle := TAU * float(ray) / float(radial_roads)
         var yaw := angle - PI * 0.5
+        var park_exit_distance: float = 42.0 / maxf(absf(sin(angle)), absf(cos(angle)))
         for tile_index in range(tile_count):
             var distance := -city_radius + (float(tile_index) + 0.5) * tile_length
-            if absf(distance) < 42.0:
+            if absf(distance) < park_exit_distance:
                 continue
             var position := Vector3(sin(angle) * distance, TERRAIN_TOP_Y + 0.018, cos(angle) * distance)
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, tile_length, 1.0), road_batches)
@@ -328,7 +329,8 @@ func _build_district_blocks() -> void:
                 if not _build_imported_city_building(block_position, angle, asset, target_height):
                     _skip_missing_authored_building(block_position, ring_index, angle)
             else:
-                _skip_missing_authored_building(block_position, ring_index, angle)
+                # Deliberate open lot; no authored building was requested here.
+                pass
     _build_ruined_district()
     _build_waterfront_district()
     _build_outer_districts()
@@ -363,6 +365,7 @@ func _build_outer_districts() -> void:
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
             var target_height: float = [24.0, 32.0, 48.0][ring_index] + rng.randf_range(-4.0, 6.0)
             var placed := false
+            var attempted_placement := false
             var outer_house_cycle: Array[String] = [
                 "houses/family-house", "houses/modern-house", "houses/stone-cottage",
                 "houses/bungalow", "houses/townhouses", "houses/mediterranean-villa"
@@ -373,6 +376,7 @@ func _build_outer_districts() -> void:
             var residential_chances: Array[float] = [0.72, 0.48, 0.18]
             var residential_chance: float = residential_chances[ring_index]
             if rng.randf() < residential_chance:
+                attempted_placement = true
                 if ring_index == 0 or rng.randf() < 0.55:
                     var house_asset: String = outer_house_cycle[int(block_index / 3 + ring_index) % outer_house_cycle.size()]
                     placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(8.5, 12.5))
@@ -380,8 +384,9 @@ func _build_outer_districts() -> void:
                     var apartment_asset: String = "waterfront/apartment_block" if block_index % 2 == 0 else "waterfront/mixed_tenant_block"
                     placed = _build_imported_city_building(position, angle, apartment_asset, rng.randf_range(15.0, 22.0))
             elif block_index % 10 != 0:
+                attempted_placement = true
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
-            if not placed:
+            if attempted_placement and not placed:
                 # No substitute geometry is permitted when a required GLB fails.
                 _skip_missing_authored_building(position, 1 if ring_index == 0 else 2, angle)
 
@@ -1022,13 +1027,13 @@ func _build_street_lighting() -> void:
     # Four-lane radial streets receive lamps on both sidewalk edges.
     for spoke in range(12):
         var angle := TAU * float(spoke) / 12.0
-        var radial := Vector3(cos(angle), 0.0, sin(angle))
-        var tangent := Vector3(-sin(angle), 0.0, cos(angle))
+        var radial := Vector3(sin(angle), 0.0, cos(angle))
+        var tangent := Vector3(cos(angle), 0.0, -sin(angle))
         for distance in [120.0, 250.0, 380.0]:
             for side in [-1.0, 1.0]:
                 var position := radial * float(distance) + tangent * float(side) * 7.5
                 position.y = TERRAIN_TOP_Y
-                var yaw := PI - angle if side > 0.0 else -angle
+                var yaw: float = angle - PI * 0.5 if side > 0.0 else PI * 0.5 - angle
                 _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
                 lamp_index += 1
     _flush_glb_mesh_batches(batches, "AuthoredStreetLamp")
@@ -1147,6 +1152,7 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
     var asset_path := ""
     var target_height := 9.0
     var max_footprint := 16.0
+    var model_yaw: float = 0.0
     match label_text:
         "CIVIC HOUSE":
             asset_path = "res://assets/city_buildings/houses/mediterranean-villa.glb"
@@ -1156,6 +1162,7 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
             asset_path = "res://assets/interiors/market_hall.glb"
             target_height = 6.0
             max_footprint = 16.0
+            model_yaw = PI
         "COMMUNITY HOUSE":
             asset_path = "res://assets/town_midrise_office.glb"
             target_height = 20.0
@@ -1164,10 +1171,12 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
             asset_path = "res://assets/city_buildings/hospital_building.glb"
             target_height = 22.0
             max_footprint = 24.0
+            model_yaw = PI
         "AUTO WORKSHOP":
             asset_path = "res://assets/interiors/auto_workshop.glb"
             target_height = 9.0
             max_footprint = 18.0
+            model_yaw = PI
         _:
             push_error("Unknown enterable landmark label: " + label_text)
             return
@@ -1192,6 +1201,7 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
     building.position = origin + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
     instance.name = "AuthoredLandmarkGLB"
     instance.position = Vector3(-bounds.get_center().x, -bounds.position.y, -bounds.get_center().z)
+    instance.rotation.y = model_yaw
     building.add_child(instance)
     _add_landmark_collision_shell(building, bounds)
     _apply_building_visibility_lod(building)

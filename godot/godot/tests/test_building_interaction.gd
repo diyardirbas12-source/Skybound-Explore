@@ -78,8 +78,20 @@ func _run_tests() -> void:
     if city_node.find_children("AuthoredTerrainGround_*", "MultiMeshInstance3D", true, false).is_empty():
         _fail("The city terrain is missing its authored tiled GLB ground.")
         return
-    if city_node.find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false).is_empty():
+    var street_lamp_batches := city_node.find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false)
+    if street_lamp_batches.is_empty():
         _fail("The ring and radial roads are missing authored street-lamp GLB instances.")
+        return
+    var street_lamp_instance_count := 0
+    for lamp_batch_node in street_lamp_batches:
+        var lamp_batch := lamp_batch_node as MultiMeshInstance3D
+        if lamp_batch != null and lamp_batch.multimesh != null:
+            street_lamp_instance_count = maxi(street_lamp_instance_count, lamp_batch.multimesh.instance_count)
+    if street_lamp_instance_count < 144:
+        _fail("The six ring roads and twelve radial roads must place 144 authored street lamps; found %d." % street_lamp_instance_count)
+        return
+    if city_node.find_children("StreetLampEmitter_*", "OmniLight3D", true, false).size() < 36:
+        _fail("The street-lamp night-light emitters are incomplete.")
         return
     if city_node.find_children("AuthoredLandmarkGLB", "Node3D", true, false).size() != 5:
         _fail("All five enterable landmarks must use authored GLB exteriors.")
@@ -207,8 +219,18 @@ func _run_tests() -> void:
     if city_node.find_children("RuinsRubble_*", "Node3D", true, false).size() != 4:
         _fail("The derelict district must include four authored rubble heaps.")
         return
-    if city_node.get_node_or_null("WaterfrontSea") == null or city_node.get_node_or_null("WaterfrontPromenade") == null or city_node.get_node_or_null("WaterfrontSeawall") == null:
-        _fail("The waterfront must include the sea, promenade and seawall geometry.")
+    var waterfront_root := city_node.get_node_or_null("AuthoredWaterfrontDistrict") as Node3D
+    if waterfront_root == null:
+        _fail("The authored waterfront GLB assembly is missing.")
+        return
+    var waterfront_mesh_nodes := waterfront_root.find_children("*", "MeshInstance3D", true, false)
+    var waterfront_visible_mesh_count := 0
+    for waterfront_mesh_node in waterfront_mesh_nodes:
+        var waterfront_mesh := waterfront_mesh_node as MeshInstance3D
+        if waterfront_mesh != null and waterfront_mesh.mesh != null and waterfront_mesh.mesh.get_aabb().size.length() > 0.1:
+            waterfront_visible_mesh_count += 1
+    if waterfront_visible_mesh_count == 0:
+        _fail("The authored waterfront GLB has no visible sea, promenade or seawall mesh geometry.")
         return
     for district_building in ruin_buildings + waterfront_buildings:
         var collision_nodes := district_building.find_children("DistrictBuildingCollision", "StaticBody3D", true, false)

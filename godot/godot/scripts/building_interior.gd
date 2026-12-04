@@ -113,6 +113,7 @@ func _build_room(index: int) -> void:
         -bounds.position.y * uniform_scale,
         -bounds.get_center().z * uniform_scale
     )
+    model.rotation.y = PI
     root.add_child(model)
     _build_physics_shell(root, INTERIOR_DEPTHS[index])
 
