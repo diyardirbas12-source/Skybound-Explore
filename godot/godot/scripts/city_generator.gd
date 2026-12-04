@@ -382,7 +382,7 @@ func _build_outer_districts() -> void:
             elif block_index % 10 != 0:
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
             if not placed:
-                # The procedural fallback remains deliberately lightweight.
+                # No substitute geometry is permitted when a required GLB fails.
                 _skip_missing_authored_building(position, 1 if ring_index == 0 else 2, angle)
 
 
@@ -657,19 +657,19 @@ func _build_waterfront_district() -> void:
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var packed := load("res://assets/town_midrise_office.glb") as PackedScene
     if packed == null:
-        push_warning("Realistic office GLB unavailable; using procedural building fallback.")
+        push_error("Required authored office GLB unavailable: res://assets/town_midrise_office.glb")
         return false
     var building := Node3D.new()
     building.name = "ImportedGLBOfficeBuilding"
     var instance := packed.instantiate() as Node3D
     if instance == null:
-        push_warning("Realistic office GLB root is invalid; using procedural building fallback.")
+        push_error("Required authored office GLB root is invalid: res://assets/town_midrise_office.glb")
         building.free()
         return false
     building.add_child(instance)
     var local_bounds := _get_local_mesh_bounds(instance)
     if local_bounds.size.y < 2.0:
-        push_warning("Normalized office GLB has invalid local bounds: " + str(local_bounds))
+        push_error("Required authored office GLB has invalid local bounds: " + str(local_bounds))
         building.free()
         return false
     var uniform_scale := _building_lot_scale(local_bounds, target_height, 20.0, angle)
@@ -1022,7 +1022,6 @@ func _update_day_night() -> void:
     sun_light.rotation_degrees = Vector3(-sin(solar_angle) * 78.0, -32.0, 0.0)
     sun_light.light_energy = lerpf(0.06, 1.05, daylight)
     sun_light.light_color = Color(1.0, 0.72, 0.52).lerp(Color(1.0, 0.96, 0.88), daylight)
-    window_mat.emission_energy_multiplier = lerpf(0.0, 0.85, 1.0 - daylight)
     for lamp in street_lights:
         lamp.light_energy = lerpf(0.0, 1.35, 1.0 - daylight)
     var env: Environment = world_environment.environment
