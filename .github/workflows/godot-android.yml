@@ -2,6 +2,12 @@ name: Godot Android Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "godot/godot/**"
+      - ".github/workflows/godot-android.yml"
+      - ".github/scripts/**"
   push:
     branches: [main]
     paths:
@@ -349,6 +355,9 @@ jobs:
 
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
+
+      - name: Verify authored road and junction GLBs load in Godot
+        run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_road_glb_assets.gd
 
       - name: Enforce mandatory GLB asset integrity
         run: python3 "$PROJECT_DIR/tests/verify_glb_assets.py" --project "$PROJECT_DIR"
