@@ -75,10 +75,9 @@ jobs:
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/town-midrise-office-external-stair-building/7a5a89e592d4/glb.glb?dl=1" -o "godot/godot/assets/town_midrise_office.glb"
           test "$(stat -c%s godot/godot/assets/town_midrise_office.glb)" -gt 1000000
 
-          # Optional third-party architecture downloads. These hosts can be
-          # intermittently unavailable in CI; pinned CC0 building assets and
-          # procedural fallbacks remain available, so mirror outages must not
-          # abort Android builds.
+          # Supplemental architecture downloads are optional only when the
+          # corresponding authored GLB is not part of the active scene. Required
+          # scene assets are downloaded and validated separately with fail-closed checks.
           CITY_DIR="godot/godot/assets/city_buildings"
           mkdir -p "$CITY_DIR"
           download_optional() {
@@ -277,25 +276,18 @@ jobs:
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/waterfront/$MODEL.glb"
           done
 
-          # Human-authored Poly Haven CC0 assets: detailed cast-iron street lamp
-          # and a scanned broadleaf hero tree. Download glTF at 2K, bundle to GLB,
-          # then optimize geometry/textures for the Android runtime.
+          # Poly Haven CC0 broadleaf tree used by the park species rotation.
+          # The visible street-light poles are already supplied by the required
+          # authored sidewalk/street-furniture GLB, so do not download an unused
+          # second lamp asset into every Android build.
           POLYHAVEN_DIR="godot/godot/assets/polyhaven"
           mkdir -p "$POLYHAVEN_DIR"
-          python .github/scripts/download_polyhaven_model.py street_lamp_01 "$POLYHAVEN_DIR/street_lamp_01.glb" 2k
           python .github/scripts/download_polyhaven_model.py tree_small_02 "$POLYHAVEN_DIR/tree_small_02.source.glb" 2k
-          # Source glTF folders are temporary build inputs and must never be imported by Godot.
-          test ! -d "$POLYHAVEN_DIR/street_lamp_01_source"
           test ! -d "$POLYHAVEN_DIR/tree_small_02_source"
-          npx gltf-transform optimize "$POLYHAVEN_DIR/street_lamp_01.glb" "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
-          mv "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" "$POLYHAVEN_DIR/street_lamp_01.glb"
           npx gltf-transform optimize "$POLYHAVEN_DIR/tree_small_02.source.glb" "$POLYHAVEN_DIR/tree_small_02.glb" --simplify-ratio 0.02 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
           rm "$POLYHAVEN_DIR/tree_small_02.source.glb"
-          python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/street_lamp_01.glb"
           python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/tree_small_02.glb"
-          test -s "$POLYHAVEN_DIR/street_lamp_01.glb"
           test -s "$POLYHAVEN_DIR/tree_small_02.glb"
-          test "$(stat -c%s "$POLYHAVEN_DIR/street_lamp_01.glb")" -lt 20000000
           test "$(stat -c%s "$POLYHAVEN_DIR/tree_small_02.glb")" -lt 30000000
 
       - name: Convert character GLBs for Godot compatibility
