@@ -39,6 +39,7 @@ REQUIRED = (
     "assets/polyhaven/tree_small_02.glb",
     "assets/waterfront/waterfront_tile_with_promenade.glb",
     "assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
+    "assets/urban_modular/city_street_lamp.glb",
     "assets/interiors/civic_house.glb",
     "assets/interiors/market_hall.glb",
     "assets/interiors/community_house.glb",

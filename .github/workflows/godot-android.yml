@@ -304,9 +304,12 @@ jobs:
           test "$(stat -c%s "$INTERIOR_DIR/clinic.glb")" -gt 1000000
           test "$(stat -c%s "$INTERIOR_DIR/auto_workshop.glb")" -gt 1000000
           for MODEL in civic_house market_hall community_house clinic auto_workshop; do
-            npx gltf-transform optimize "$INTERIOR_DIR/$MODEL.glb" "$INTERIOR_DIR/$MODEL.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
-            mv "$INTERIOR_DIR/$MODEL.optimized.glb" "$INTERIOR_DIR/$MODEL.glb"
+            npx gltf-transform optimize "$INTERIOR_DIR/$MODEL.glb" "$INTERIOR_DIR/$MODEL.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            npx gltf-transform dequantize "$INTERIOR_DIR/$MODEL.optimized.glb" "$INTERIOR_DIR/$MODEL.dequantized.glb"
+            mv "$INTERIOR_DIR/$MODEL.dequantized.glb" "$INTERIOR_DIR/$MODEL.glb"
+            rm "$INTERIOR_DIR/$MODEL.optimized.glb"
             test -s "$INTERIOR_DIR/$MODEL.glb"
+            if grep -a -q 'KHR_mesh_quantization' "$INTERIOR_DIR/$MODEL.glb"; then echo "Unsupported quantization remains in $MODEL"; exit 1; fi
           done
 
       - name: Download authored terrain, central park and clinic GLBs
@@ -322,15 +325,24 @@ jobs:
           test "$(stat -c%s "$TERRAIN_DIR/flat_terrain_tile.glb")" -gt 6000000
           test "$(stat -c%s "$TERRAIN_DIR/city_park_block_tile.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/hospital_building.glb")" -gt 2000000
-          npx gltf-transform optimize "$TERRAIN_DIR/flat_terrain_tile.glb" "$TERRAIN_DIR/flat_terrain_tile.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
-          npx gltf-transform optimize "$TERRAIN_DIR/city_park_block_tile.glb" "$TERRAIN_DIR/city_park_block_tile.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
-          npx gltf-transform optimize "$CITY_DIR/hospital_building.glb" "$CITY_DIR/hospital_building.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
-          mv "$TERRAIN_DIR/flat_terrain_tile.optimized.glb" "$TERRAIN_DIR/flat_terrain_tile.glb"
-          mv "$TERRAIN_DIR/city_park_block_tile.optimized.glb" "$TERRAIN_DIR/city_park_block_tile.glb"
-          mv "$CITY_DIR/hospital_building.optimized.glb" "$CITY_DIR/hospital_building.glb"
-          test -s "$TERRAIN_DIR/flat_terrain_tile.glb"
-          test -s "$TERRAIN_DIR/city_park_block_tile.glb"
-          test -s "$CITY_DIR/hospital_building.glb"
+          for MODEL_PATH in "$TERRAIN_DIR/flat_terrain_tile" "$TERRAIN_DIR/city_park_block_tile" "$CITY_DIR/hospital_building"; do
+            npx gltf-transform optimize "$MODEL_PATH.glb" "$MODEL_PATH.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            npx gltf-transform dequantize "$MODEL_PATH.optimized.glb" "$MODEL_PATH.dequantized.glb"
+            mv "$MODEL_PATH.dequantized.glb" "$MODEL_PATH.glb"
+            rm "$MODEL_PATH.optimized.glb"
+            test -s "$MODEL_PATH.glb"
+            if grep -a -q 'KHR_mesh_quantization' "$MODEL_PATH.glb"; then echo "Unsupported quantization remains in $MODEL_PATH"; exit 1; fi
+          done
+
+          # A dedicated CC0 9 m city lamp replaces the floating light-only poles.
+          URBAN_DIR="godot/godot/assets/urban_modular"
+          curl --fail --location --retry 3 "https://tevy.dev/models/city-street-lamp/v1/lod0.glb" -o "$URBAN_DIR/city_street_lamp.source.glb"
+          test "$(stat -c%s "$URBAN_DIR/city_street_lamp.source.glb")" -gt 700000
+          npx gltf-transform optimize "$URBAN_DIR/city_street_lamp.source.glb" "$URBAN_DIR/city_street_lamp.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+          npx gltf-transform dequantize "$URBAN_DIR/city_street_lamp.optimized.glb" "$URBAN_DIR/city_street_lamp.glb"
+          rm "$URBAN_DIR/city_street_lamp.source.glb" "$URBAN_DIR/city_street_lamp.optimized.glb"
+          test -s "$URBAN_DIR/city_street_lamp.glb"
+          if grep -a -q 'KHR_mesh_quantization' "$URBAN_DIR/city_street_lamp.glb"; then echo "Unsupported quantization remains in city street lamp"; exit 1; fi
 
       - name: Convert character GLBs for Godot compatibility
         shell: bash

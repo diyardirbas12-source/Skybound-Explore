@@ -999,19 +999,61 @@ func _create_cloud_cover_texture() -> Texture2D:
 
 
 func _build_street_lighting() -> void:
-    # Imported GLBs supply visible poles; only light emitters are created here.
-    for index in range(16):
-        var angle := TAU * float(index) / 16.0
-        var radius := 38.0 if index % 2 == 0 else 92.0
-        var lamp := OmniLight3D.new()
-        lamp.name = "StreetLampLight_%02d" % index
-        lamp.position = Vector3(cos(angle) * radius, 4.9, sin(angle) * radius)
-        lamp.light_color = Color(1.0, 0.76, 0.48)
-        lamp.light_energy = 0.0
-        lamp.omni_range = 13.0
-        lamp.shadow_enabled = false
-        add_child(lamp)
-        street_lights.append(lamp)
+    const STREET_LAMP_PATH := "res://assets/urban_modular/city_street_lamp.glb"
+    var lamp_parts := _load_glb_mesh_parts(STREET_LAMP_PATH)
+    if lamp_parts.is_empty():
+        push_error("Mandatory authored city street-lamp GLB has no mesh parts.")
+        return
+    var lamp_bounds := _get_glb_parts_bounds(lamp_parts)
+    if lamp_bounds.size.y < 8.5 or lamp_bounds.size.z < 3.0:
+        push_error("Authored city street-lamp bounds do not match the 9 m lamp asset: " + str(lamp_bounds))
+        return
+    var batches: Dictionary = {}
+    var lamp_index := 0
+    # Ring-road lamps sit on the outer sidewalk and aim their LED arms inward.
+    for ring_radius in ring_radii:
+        for index in range(12):
+            var angle := TAU * float(index) / 12.0
+            var radius := ring_radius + 7.5
+            var position := Vector3(cos(angle) * radius, TERRAIN_TOP_Y, sin(angle) * radius)
+            var yaw := -PI * 0.5 - angle
+            _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
+            lamp_index += 1
+    # Four-lane radial streets receive lamps on both sidewalk edges.
+    for spoke in range(12):
+        var angle := TAU * float(spoke) / 12.0
+        var radial := Vector3(cos(angle), 0.0, sin(angle))
+        var tangent := Vector3(-sin(angle), 0.0, cos(angle))
+        for distance in [120.0, 250.0, 380.0]:
+            for side in [-1.0, 1.0]:
+                var position := radial * float(distance) + tangent * float(side) * 7.5
+                position.y = TERRAIN_TOP_Y
+                var yaw := PI - angle if side > 0.0 else -angle
+                _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
+                lamp_index += 1
+    _flush_glb_mesh_batches(batches, "AuthoredStreetLamp")
+    for lamp_node in find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false):
+        (lamp_node as MultiMeshInstance3D).visibility_range_end = 430.0
+
+
+func _append_street_lamp(parts: Array[Dictionary], bounds: AABB, world_position: Vector3, yaw: float, batches: Dictionary, lamp_index: int) -> void:
+    var basis := Basis(Vector3.UP, yaw)
+    var center := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
+    var horizontal_center := basis * Vector3(center.x, 0.0, center.z)
+    var translation := world_position - horizontal_center - Vector3(0.0, center.y, 0.0)
+    _append_glb_mesh_parts(parts, Transform3D(basis, translation), batches)
+    # One low-cost emitter for every fourth visible pole; the lamp GLB supplies
+    # its own emissive LED head on every instance.
+    if lamp_index % 4 == 0:
+        var emitter := OmniLight3D.new()
+        emitter.name = "StreetLampEmitter_%03d" % lamp_index
+        emitter.position = world_position + basis * Vector3(0.0, 8.55, 1.71)
+        emitter.light_color = Color(1.0, 0.76, 0.48)
+        emitter.light_energy = 0.0
+        emitter.omni_range = 18.0
+        emitter.shadow_enabled = false
+        add_child(emitter)
+        street_lights.append(emitter)
 
 func _update_day_night() -> void:
     if sun_light == null or world_environment == null:
@@ -1170,7 +1212,7 @@ func _add_landmark_collision_shell(building: Node3D, bounds: AABB) -> void:
     _add_landmark_collision_box(building, "LandmarkRearCollision", Vector3(width, height, wall_thickness), Vector3(0.0, height * 0.5, depth * 0.5))
     var front_z := -depth * 0.5
     for side in [-1.0, 1.0]:
-        var x_position := side * (door_width * 0.5 + side_width * 0.5)
+        var x_position: float = float(side) * (door_width * 0.5 + side_width * 0.5)
         _add_landmark_collision_box(building, "LandmarkFrontCollision_%s" % str(side), Vector3(side_width, height, wall_thickness), Vector3(x_position, height * 0.5, front_z))
 
 

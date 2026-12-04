@@ -60,6 +60,8 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - `assets/city_buildings/hospital_building.glb`: Hospital Building, tevy v2 LOD0; https://tevy.dev/models/hospital-building/v2/lod0.glb. License: CC0 1.0.
 - CI pins all three source URLs and caps textures at 1K without decimating their authored geometry.
 
+- `assets/urban_modular/city_street_lamp.glb`: City Street Lamp, tevy v1 LOD0, 9.12 m tall, 3,600 triangles; https://tevy.dev/models/city-street-lamp. License: CC0 1.0.
+
 ## Authored building interiors — CC0 1.0
 - `assets/interiors/civic_house.glb`: Furnished Apartment Room, tevy v2 LOD0 — https://tevy.dev/models/apartment-room/v2/lod0.glb
 - `assets/interiors/market_hall.glb`: Village Grocery Shop, tevy v2 LOD0 — https://tevy.dev/models/village-shop/v2/lod0.glb

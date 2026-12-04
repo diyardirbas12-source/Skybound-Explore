@@ -136,7 +136,7 @@ func _build_physics_shell(root: Node3D, depth: float) -> void:
     var side_width := (ROOM_WIDTH - DOOR_OPENING_WIDTH) * 0.5
     var front_z := -depth * 0.5
     for side in [-1.0, 1.0]:
-        var x_position := side * (DOOR_OPENING_WIDTH * 0.5 + side_width * 0.5)
+        var x_position: float = float(side) * (DOOR_OPENING_WIDTH * 0.5 + side_width * 0.5)
         _add_collision_box(root, "RoomFrontWallCollision_%s" % str(side), Vector3(side_width, ROOM_HEIGHT, 0.20), Vector3(x_position, ROOM_HEIGHT * 0.5, front_z))
 
 func _add_collision_box(parent: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3) -> void:

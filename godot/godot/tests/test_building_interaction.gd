@@ -78,6 +78,9 @@ func _run_tests() -> void:
     if city_node.find_children("AuthoredTerrainGround_*", "MultiMeshInstance3D", true, false).is_empty():
         _fail("The city terrain is missing its authored tiled GLB ground.")
         return
+    if city_node.find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false).is_empty():
+        _fail("The ring and radial roads are missing authored street-lamp GLB instances.")
+        return
     if city_node.find_children("AuthoredLandmarkGLB", "Node3D", true, false).size() != 5:
         _fail("All five enterable landmarks must use authored GLB exteriors.")
         return
