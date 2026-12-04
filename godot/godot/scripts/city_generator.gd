@@ -1034,7 +1034,7 @@ func _build_street_lighting() -> void:
             for side in [-1.0, 1.0]:
                 var position := radial * float(distance) + tangent * float(side) * 7.5
                 position.y = TERRAIN_TOP_Y
-                var yaw: float = angle - PI * 0.5 if side > 0.0 else PI * 0.5 - angle
+                var yaw: float = angle - PI * 0.5 if side > 0.0 else angle + PI * 0.5
                 _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
                 lamp_index += 1
     _flush_glb_mesh_batches(batches, "AuthoredStreetLamp")
