@@ -397,7 +397,8 @@ func _run_tests() -> void:
     if loaded_people.size() < 8:
         _fail("The city must import all eight distinct rigged pedestrian models; loaded %d." % loaded_people.size())
         return
-    for person_index in range(8):        var person_scene := loaded_people[person_index] as PackedScene
+    for person_index in range(8):
+        var person_scene := loaded_people[person_index] as PackedScene
         var person_model := person_scene.instantiate() as Node3D if person_scene != null else null
         if person_model == null or CharacterAssembler.find_skeleton(person_model) == null:
             _fail("A distinct pedestrian model is missing its humanoid skeleton at index %d." % person_index)
