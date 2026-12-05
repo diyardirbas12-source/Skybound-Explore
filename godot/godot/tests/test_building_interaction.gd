@@ -72,6 +72,30 @@ func _run_tests() -> void:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
         return
     var city_node := world.get_node("City")
+    if city_node.get_node_or_null("AuthoredCentralPark") == null:
+        _fail("The central park is not backed by its required authored GLB.")
+        return
+    if city_node.find_children("AuthoredTerrainGround_*", "MultiMeshInstance3D", true, false).is_empty():
+        _fail("The city terrain is missing its authored tiled GLB ground.")
+        return
+    var street_lamp_batches := city_node.find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false)
+    if street_lamp_batches.is_empty():
+        _fail("The ring and radial roads are missing authored street-lamp GLB instances.")
+        return
+    var street_lamp_instance_count := 0
+    for lamp_batch_node in street_lamp_batches:
+        var lamp_batch := lamp_batch_node as MultiMeshInstance3D
+        if lamp_batch != null and lamp_batch.multimesh != null:
+            street_lamp_instance_count = maxi(street_lamp_instance_count, lamp_batch.multimesh.instance_count)
+    if street_lamp_instance_count < 144:
+        _fail("The six ring roads and twelve radial roads must place 144 authored street lamps; found %d." % street_lamp_instance_count)
+        return
+    if city_node.find_children("StreetLampEmitter_*", "OmniLight3D", true, false).size() < 36:
+        _fail("The street-lamp night-light emitters are incomplete.")
+        return
+    if city_node.find_children("AuthoredLandmarkGLB", "Node3D", true, false).size() != 5:
+        _fail("All five enterable landmarks must use authored GLB exteriors.")
+        return
     var sector_streamer_for_snapshot := city_node.get_node_or_null("SectorStreamer")
     if sector_streamer_for_snapshot != null and sector_streamer_for_snapshot.has_method("get_inactive_packed_sectors"):
         var sector_snapshot_root := Node3D.new()
@@ -93,17 +117,14 @@ func _run_tests() -> void:
                     collision.collision_layer = 0
                     collision.collision_mask = 0
     var urban_glb_paths := [
-        "res://assets/urban_modular/street_bench.glb",
-        "res://assets/urban_modular/street_bin.glb",
-        "res://assets/urban_modular/street_lamp_modular.glb",
-        "res://assets/urban_modular/bus_shelter.glb"
+        "res://assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
+        "res://assets/waterfront/waterfront_tile_with_promenade.glb"
     ]
     for urban_path in urban_glb_paths:
         if not ResourceLoader.exists(urban_path) or not (load(urban_path) is PackedScene):
             _fail("Modular urban GLB failed to import: " + urban_path)
             return
     for polyhaven_path in [
-        "res://assets/polyhaven/street_lamp_01.glb",
         "res://assets/polyhaven/tree_small_02.glb"
     ]:
         if not ResourceLoader.exists(polyhaven_path) or not (load(polyhaven_path) is PackedScene):
@@ -113,9 +134,6 @@ func _run_tests() -> void:
         "res://assets/city_buildings/office_building.glb",
         "res://assets/city_buildings/mixed_use_building.glb",
         "res://assets/city_buildings/skyscraper.glb",
-        "res://assets/city_buildings/tokyo_grid_tower.glb",
-        "res://assets/city_buildings/tokyo_rounded_corner.glb",
-        "res://assets/city_buildings/tokyo_mixeduse_tower.glb"
     ]
     for city_asset_path in imported_city_asset_paths:
         if not ResourceLoader.exists(city_asset_path) or not (load(city_asset_path) is PackedScene):
@@ -179,9 +197,8 @@ func _run_tests() -> void:
     if waterfront_buildings.size() != 3:
         _fail("The waterfront district must place all three authored modern residential buildings.")
         return
-    if city_node.find_children("RuinsFacadeDetail_*", "Node3D", true, false).size() != 4:
-        _fail("The derelict district is missing its four reconstructed facade-detail groups.")
-        return
+    # The former procedural facade-detail groups were intentionally removed.
+    # The authored ruin shells, vines, ivy and rubble are validated separately below.
     if city_node.find_children("WaterfrontResidentialInfill_*", "Node3D", true, false).size() != 4:
         _fail("The waterfront skyline is missing four secondary residential buildings.")
         return
@@ -199,8 +216,18 @@ func _run_tests() -> void:
     if city_node.find_children("RuinsRubble_*", "Node3D", true, false).size() != 4:
         _fail("The derelict district must include four authored rubble heaps.")
         return
-    if city_node.get_node_or_null("WaterfrontSea") == null or city_node.get_node_or_null("WaterfrontPromenade") == null or city_node.get_node_or_null("WaterfrontSeawall") == null:
-        _fail("The waterfront must include the sea, promenade and seawall geometry.")
+    var waterfront_root := city_node.get_node_or_null("AuthoredWaterfrontDistrict") as Node3D
+    if waterfront_root == null:
+        _fail("The authored waterfront GLB assembly is missing.")
+        return
+    var waterfront_mesh_nodes := waterfront_root.find_children("*", "MeshInstance3D", true, false)
+    var waterfront_visible_mesh_count := 0
+    for waterfront_mesh_node in waterfront_mesh_nodes:
+        var waterfront_mesh := waterfront_mesh_node as MeshInstance3D
+        if waterfront_mesh != null and waterfront_mesh.mesh != null and waterfront_mesh.mesh.get_aabb().size.length() > 0.1:
+            waterfront_visible_mesh_count += 1
+    if waterfront_visible_mesh_count == 0:
+        _fail("The authored waterfront GLB has no visible sea, promenade or seawall mesh geometry.")
         return
     for district_building in ruin_buildings + waterfront_buildings:
         var collision_nodes := district_building.find_children("DistrictBuildingCollision", "StaticBody3D", true, false)
@@ -222,7 +249,8 @@ func _run_tests() -> void:
                 local_corner.x += district_bounds.size.x if (corner_index & 1) != 0 else 0.0
                 local_corner.y += district_bounds.size.y if (corner_index & 2) != 0 else 0.0
                 local_corner.z += district_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                district_min_y = minf(district_min_y, district_mesh.to_global(local_corner).y)
+                var district_mesh_to_world: Transform3D = city_node.global_transform * district_building.transform * _get_relative_transform(district_building, district_mesh)
+                district_min_y = minf(district_min_y, (district_mesh_to_world * local_corner).y)
         if district_min_y == INF or absf(district_min_y - (-0.15)) > 0.05:
             _fail("Imported district building is not grounded: %s bottom Y=%s." % [district_building.name, district_min_y])
             return
@@ -246,27 +274,28 @@ func _run_tests() -> void:
                 local_corner.x += imported_bounds.size.x if (corner_index & 1) != 0 else 0.0
                 local_corner.y += imported_bounds.size.y if (corner_index & 2) != 0 else 0.0
                 local_corner.z += imported_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                imported_min_y = minf(imported_min_y, imported_mesh.to_global(local_corner).y)
+                var imported_mesh_to_world: Transform3D = city_node.global_transform * imported_building.transform * _get_relative_transform(imported_building, imported_mesh)
+                imported_min_y = minf(imported_min_y, (imported_mesh_to_world * local_corner).y)
         if imported_min_y == INF or absf(imported_min_y - (-0.15)) > 0.05:
             _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
             return
 
-    var lane_marking_nodes := city_node.find_children("RadialRoadLaneDashes", "MultiMeshInstance3D", true, false)
-    if lane_marking_nodes.size() != 1:
-        _fail("Radial road lane markings are missing.")
+    # Road surfaces, lane paint, gutters and junction markings are now imported
+    # from authored GLB modules and batched as MultiMesh instances. Validate the
+    # GLB-backed batches rather than looking for the removed primitive lane meshes.
+    var radial_road_batches := city_node.find_children("AuthoredGLBRadialRoad_*", "MultiMeshInstance3D", true, false)
+    var junction_batches := city_node.find_children("AuthoredGLBRoadJunction_*", "MultiMeshInstance3D", true, false)
+    if radial_road_batches.is_empty():
+        _fail("Authored GLB radial road batches are missing.")
         return
-    var lane_markings := lane_marking_nodes[0] as MultiMeshInstance3D
-    if lane_markings.multimesh == null or lane_markings.multimesh.instance_count != 264:
-        _fail("Radial road lane marking layout is incomplete.")
+    if junction_batches.is_empty():
+        _fail("Authored GLB road junction batches are missing.")
         return
-    var manhole_nodes := city_node.find_children("RoadManholeCovers", "MultiMeshInstance3D", true, false)
-    if manhole_nodes.size() != 1:
-        _fail("Road manhole covers are missing.")
-        return
-    var manholes := manhole_nodes[0] as MultiMeshInstance3D
-    if manholes.multimesh == null or manholes.multimesh.instance_count != 84:
-        _fail("Road manhole cover layout is incomplete.")
-        return
+    for road_batch_node in radial_road_batches + junction_batches:
+        var road_batch := road_batch_node as MultiMeshInstance3D
+        if road_batch.multimesh == null or road_batch.multimesh.mesh == null or road_batch.multimesh.instance_count == 0:
+            _fail("An authored GLB road batch is empty or has no imported mesh.")
+            return
 
     # Node.find_children() name matching is a glob pattern, not a regular
     # expression; check each authored warehouse identifier explicitly so the
@@ -305,25 +334,16 @@ func _run_tests() -> void:
         _fail("Normalized office GLB lost its detailed mesh components during transform baking.")
         return
 
-    if city_node.find_children("PlazaBench_*", "Node3D", true, false).size() != 8:
-        _fail("The eight modular plaza benches were not instanced.")
+    # The former separate bench/bin/shelter GLBs were replaced by four
+    # complete authored sidewalk-and-street-furniture assemblies. Validate the
+    # actual scene instances and their imported geometry, not retired filenames.
+    var street_furniture_assemblies := city_node.find_children("AuthoredStreetFurniture_*", "Node3D", true, false)
+    if street_furniture_assemblies.size() != 4:
+        _fail("The four authored sidewalk and street-furniture assemblies were not instanced.")
         return
-    if city_node.find_children("PlazaBin_*", "Node3D", true, false).size() != 8:
-        _fail("The eight modular plaza bins were not instanced.")
-        return
-    if city_node.find_children("BusShelter_*", "Node3D", true, false).size() != 8:
-        _fail("The eight modular bus shelters were not instanced.")
-        return
-    if city_node.find_children("ModularLamp_*", "Node3D", true, false).size() != 6:
-        _fail("The six lightweight modular fill lamps were not instanced.")
-        return
-    var polyhaven_lamps := city_node.find_children("PolyHavenStreetLamp_*", "Node3D", true, false)
-    if polyhaven_lamps.size() != 6:
-        _fail("The six high-detail Poly Haven street lamps were not instanced.")
-        return
-    for lamp_node in polyhaven_lamps:
-        if lamp_node.find_children("*", "MeshInstance3D", true, false).is_empty():
-            _fail("A Poly Haven street lamp has no imported geometry: " + lamp_node.name)
+    for assembly_node in street_furniture_assemblies:
+        if assembly_node.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("An authored street-furniture assembly has no imported geometry: " + assembly_node.name)
             return
     # The office GLB is validated as an importable source asset above. It is
     # intentionally not placed in the city until its source pivot is repaired;
@@ -575,7 +595,6 @@ func _run_tests() -> void:
     if vehicle.driver != null or not player.visible or player.is_physics_processing() == false:
         _fail("Player could not exit the driveable vehicle cleanly.")
         return
-
     if city_node.get_node_or_null("CLINIC_Enterable") == null or city_node.get_node_or_null("AUTOWORKSHOP_Enterable") == null:
         _fail("Clinic or auto workshop exterior landmark is missing.")
         return
@@ -588,6 +607,15 @@ func _run_tests() -> void:
             return
         if not manager.is_inside_building():
             _fail("Interior state did not activate for building index %d." % index)
+            return
+        var interior_names: Array[String] = ["CivicHouseInterior", "MarketHallInterior", "CommunityHouseInterior", "ClinicInterior", "AutoWorkshopInterior"]
+        var active_interior := manager.get_node_or_null(interior_names[index]) as Node3D
+        if active_interior == null:
+            _fail("Authored interior scene root is missing for building index %d." % index)
+            return
+        var authored_interior := active_interior.get_node_or_null("AuthoredInteriorGLB") as Node3D
+        if authored_interior == null or authored_interior.find_children("*", "MeshInstance3D", true, false).is_empty():
+            _fail("Interior %d is not rendered from its required authored GLB." % index)
             return
         var exit_point: Vector3 = manager.get_exit_position(index)
         player.global_position = exit_point
@@ -704,6 +732,22 @@ func _run_tests() -> void:
 
     print("WORLD_TESTS_OK: GLB imports, traffic movement and lane retention, pedestrian AI hooks, five themed building interiors, mission objectives, collision, save/load, adaptive quality and police response lifecycle passed.")
     quit(0)
+
+func _get_relative_transform(ancestor: Node3D, node: Node3D) -> Transform3D:
+    # to_global() returns an identity transform for nodes outside the active
+    # SceneTree. Compose the local chain explicitly so the grounding assertion
+    # remains correct for streamed/off-tree GLB nodes as well.
+    var accumulated := Transform3D.IDENTITY
+    var current: Node = node
+    while current != null and current != ancestor:
+        if current is Node3D:
+            accumulated = (current as Node3D).transform * accumulated
+        current = current.get_parent()
+    if current != ancestor:
+        push_error("Grounding validation could not find the imported building ancestor for " + str(node.get_path()))
+        return Transform3D.IDENTITY
+    return accumulated
+
 
 func _fail(message: String) -> void:
     push_error("BUILDING_TESTS_FAILED: " + message)

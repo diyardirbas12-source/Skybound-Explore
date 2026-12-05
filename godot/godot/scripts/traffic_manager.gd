@@ -4,7 +4,7 @@ extends Node3D
 const TRAFFIC_VEHICLE_SCRIPT := preload("res://scripts/traffic_vehicle.gd")
 
 @export_range(0, 12, 1) var traffic_count: int = 10
-@export var ring_radii: Array[float] = [42.0, 88.0, 145.0, 205.0]
+@export var ring_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
 @export var speed_min: float = 7.0
 @export var speed_max: float = 10.0
 @export var random_seed: int = 28117
@@ -165,14 +165,3 @@ func _make_emissive(color: Color) -> StandardMaterial3D:
     material.emission = color
     material.emission_energy_multiplier = 0.75
     return material
-
-
-func _add_car_detail(car: Node3D, node_name: String, dimensions: Vector3, local_position: Vector3, material: Material) -> void:
-    var detail := MeshInstance3D.new()
-    detail.name = node_name
-    var mesh := BoxMesh.new()
-    mesh.size = dimensions
-    detail.mesh = mesh
-    detail.position = local_position
-    detail.material_override = material
-    car.add_child(detail)

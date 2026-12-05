@@ -15,7 +15,7 @@ var wanted_level: int = 0
 var response_timer: float = 0.0
 var scan_accumulator: float = 0.0
 var police_units: Array[CharacterBody3D] = []
-var siren_materials: Array[StandardMaterial3D] = []
+var siren_lights: Array[OmniLight3D] = []
 var siren_phase: float = 0.0
 var pursuit_speeds: Dictionary = {}
 var obstacle_scan_timers: Dictionary = {}
@@ -95,7 +95,7 @@ func clear_wanted_level() -> void:
     pursuit_speeds.clear()
     obstacle_scan_timers.clear()
     obstacle_directions.clear()
-    siren_materials.clear()
+    siren_lights.clear()
 
 func get_active_police_count() -> int:
     _prune_invalid_units()
@@ -155,7 +155,7 @@ func _spawn_police_unit(index: int) -> void:
     _add_siren_bar(unit)
     var player_angle := atan2(player.global_position.z, player.global_position.x)
     var spawn_angle := player_angle + angle
-    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
+    var road_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
     var player_radius := Vector2(player.global_position.x, player.global_position.z).length()
     var road_radius: float = road_radii[0]
     var best_error := INF
@@ -178,21 +178,15 @@ func _add_siren_bar(unit: Node3D) -> void:
     bar.position = Vector3(0.0, 1.48, -0.12)
     unit.add_child(bar)
     for side in [-1.0, 1.0]:
-        var lens := MeshInstance3D.new()
-        lens.name = "BlueLens" if side < 0.0 else "RedLens"
-        var mesh := BoxMesh.new()
-        mesh.size = Vector3(0.42, 0.13, 0.24)
-        lens.mesh = mesh
-        lens.position.x = side * 0.23
-        var material := StandardMaterial3D.new()
-        material.albedo_color = Color(0.12, 0.20, 0.95) if side < 0.0 else Color(0.85, 0.06, 0.05)
-        material.emission_enabled = true
-        material.emission = Color(0.1, 0.2, 1.0) if side < 0.0 else Color(1.0, 0.025, 0.01)
-        material.emission_energy_multiplier = 2.0
-        lens.material_override = material
-        bar.add_child(lens)
-        siren_materials.append(material)
-
+        var light := OmniLight3D.new()
+        light.name = "BlueSirenEmitter" if side < 0.0 else "RedSirenEmitter"
+        light.position.x = side * 0.23
+        light.light_color = Color(0.10, 0.20, 0.95) if side < 0.0 else Color(0.85, 0.06, 0.05)
+        light.light_energy = 0.0
+        light.omni_range = 22.0
+        light.shadow_enabled = false
+        bar.add_child(light)
+        siren_lights.append(light)
 
 func _get_vehicle_bounds(root: Node3D) -> AABB:
     root.force_update_transform()
@@ -209,24 +203,17 @@ func _get_vehicle_bounds(root: Node3D) -> AABB:
     return combined
 
 func _animate_siren(delta: float) -> void:
-    if siren_materials.is_empty():
+    if siren_lights.is_empty():
         return
     siren_phase = fposmod(siren_phase + delta * 5.0, TAU)
     var blue_on := sin(siren_phase) >= 0.0
-    for index in range(siren_materials.size()):
-        var material := siren_materials[index]
-        if not is_instance_valid(material):
-            continue
-        var is_blue := index % 2 == 0
-        var active := is_blue == blue_on
-        var base_color := Color(0.10, 0.20, 0.95) if is_blue else Color(0.85, 0.06, 0.05)
-        var glow_color := Color(0.08, 0.18, 1.0) if is_blue else Color(1.0, 0.025, 0.01)
-        material.albedo_color = base_color if active else base_color.darkened(0.72)
-        material.emission = glow_color if active else Color.BLACK
-        material.emission_energy_multiplier = 2.0 if active else 0.0
+    for index in range(siren_lights.size()):
+        var light := siren_lights[index]
+        if is_instance_valid(light):
+            light.light_energy = 2.8 if (index % 2 == 0) == blue_on else 0.0
 
 func _nearest_road_radius(radius: float) -> float:
-    var road_radii: Array[float] = [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
+    var road_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
     var nearest := road_radii[0]
     var best_error := INF
     for candidate in road_radii:
@@ -334,7 +321,7 @@ func _get_obstacle_aware_direction(unit: Node3D, desired_direction: Vector3) -> 
         var probe := unit.global_position + candidate * 6.5
         var radius := Vector2(probe.x, probe.z).length()
         var ring_error := INF
-        for road_radius in [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]:
+        for road_radius in [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]:
             ring_error = minf(ring_error, absf(radius - float(road_radius)))
         var angle := atan2(probe.z, probe.x)
         var radial_step := TAU / 12.0
