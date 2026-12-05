@@ -252,7 +252,8 @@ func _run_tests() -> void:
                 local_corner.x += district_bounds.size.x if (corner_index & 1) != 0 else 0.0
                 local_corner.y += district_bounds.size.y if (corner_index & 2) != 0 else 0.0
                 local_corner.z += district_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                district_min_y = minf(district_min_y, district_mesh.to_global(local_corner).y)
+                var district_mesh_to_world := city_node.global_transform * district_building.transform * _get_relative_transform(district_building, district_mesh)
+                district_min_y = minf(district_min_y, (district_mesh_to_world * local_corner).y)
         if district_min_y == INF or absf(district_min_y - (-0.15)) > 0.05:
             _fail("Imported district building is not grounded: %s bottom Y=%s." % [district_building.name, district_min_y])
             return
@@ -276,7 +277,8 @@ func _run_tests() -> void:
                 local_corner.x += imported_bounds.size.x if (corner_index & 1) != 0 else 0.0
                 local_corner.y += imported_bounds.size.y if (corner_index & 2) != 0 else 0.0
                 local_corner.z += imported_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                imported_min_y = minf(imported_min_y, imported_mesh.to_global(local_corner).y)
+                var imported_mesh_to_world := city_node.global_transform * imported_building.transform * _get_relative_transform(imported_building, imported_mesh)
+                imported_min_y = minf(imported_min_y, (imported_mesh_to_world * local_corner).y)
         if imported_min_y == INF or absf(imported_min_y - (-0.15)) > 0.05:
             _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
             return
@@ -734,6 +736,22 @@ func _run_tests() -> void:
 
     print("WORLD_TESTS_OK: GLB imports, traffic movement and lane retention, pedestrian AI hooks, five themed building interiors, mission objectives, collision, save/load, adaptive quality and police response lifecycle passed.")
     quit(0)
+
+func _get_relative_transform(ancestor: Node3D, node: Node3D) -> Transform3D:
+    # to_global() returns an identity transform for nodes outside the active
+    # SceneTree. Compose the local chain explicitly so the grounding assertion
+    # remains correct for streamed/off-tree GLB nodes as well.
+    var accumulated := Transform3D.IDENTITY
+    var current: Node = node
+    while current != null and current != ancestor:
+        if current is Node3D:
+            accumulated = (current as Node3D).transform * accumulated
+        current = current.get_parent()
+    if current != ancestor:
+        push_error("Grounding validation could not find the imported building ancestor for " + node.get_path())
+        return Transform3D.IDENTITY
+    return accumulated
+
 
 func _fail(message: String) -> void:
     push_error("BUILDING_TESTS_FAILED: " + message)
