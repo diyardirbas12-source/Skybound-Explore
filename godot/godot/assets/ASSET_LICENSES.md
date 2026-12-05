@@ -88,7 +88,7 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 ## Realistic downtown landmark buildings — CC0 1.0
 - `tokyo_grid_tower.glb` — Tokyo Highrise Grid Facade Tower Kit; 8,356 triangles, 84 meshes, 10 materials and 23 textures; source describes a realistic stone-clad high-rise office tower. Source: https://3d.freegameui.net/en/models/tokyo-highrise-grid-facade-tower-kit
 - `tokyo_rounded_corner.glb` — Tokyo Fashion Building Rounded Corner Kit; 11,796 triangles, 96 meshes, 6 materials and 16 textures; source describes a realistic curved retail tower. Source: https://3d.freegameui.net/en/models/tokyo-fashion-building-rounded-corner-kit
-- `tokyo_mixeduse_tower.glb` — Tokyo Highrise Mixeduse Podium Tower Kit; 12,092 triangles, 43 meshes, 13 materials and 15 textures; source describes a realistic mixed-use high-rise with a commercial podium. Source: https://3d.freegameui.net/en/models/tokyo-highrise-mixeduse-podium-tower-kit
+- `tokyo_tower_condominium.glb` — Tokyo Tower Condominium Kit; 2,982 triangles, 106 meshes, 16 materials and 8 textures (up to 2K); source describes a realistic 30–45-storey residential tower with balconies, 38.4 × 117.6 × 43.7 m. Source: https://3d.freegameui.net/en/models/tokyo-tower-condominium-kit
 - Publisher: Free Game 3D Assets / freegameui.net. License: CC0 1.0 as declared on each asset page; free commercial use, modification and redistribution without attribution.
 - CI downsizes textures to 1K, optimizes GLB geometry and normalizes grounded pivots before Godot import. These are authored realistic-style assets, not photogrammetry scans.
 
