@@ -85,14 +85,6 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - License: CC0 1.0. The three residential models form the eastern waterfront skyline, backed by a generated sea plane, promenade and seawall.
 
 
-## Realistic downtown landmark buildings — CC0 1.0
-- `tokyo_grid_tower.glb` — Tokyo Highrise Grid Facade Tower Kit; 8,356 triangles, 84 meshes, 10 materials and 23 textures; source describes a realistic stone-clad high-rise office tower. Source: https://3d.freegameui.net/en/models/tokyo-highrise-grid-facade-tower-kit
-- `tokyo_rounded_corner.glb` — Tokyo Fashion Building Rounded Corner Kit; 11,796 triangles, 96 meshes, 6 materials and 16 textures; source describes a realistic curved retail tower. Source: https://3d.freegameui.net/en/models/tokyo-fashion-building-rounded-corner-kit
-- Publisher: Free Game 3D Assets / freegameui.net. License: CC0 1.0 as declared on each asset page; free commercial use, modification and redistribution without attribution.
-- CI downsizes textures to 1K, optimizes GLB geometry and normalizes grounded pivots before Godot import. These are authored realistic-style assets, not photogrammetry scans.
-
-- Kenney Car Kit 3.1 (sedan, SUV, police vehicle GLBs): CC0 1.0. Pinned mirror: https://github.com/Papyszoo/CC0-Public-Domain-Models (revision 6eff5b79357bff6bf9b578f7a50b29d8cb42ed74); source pack: https://kenney.nl/assets/car-kit.
-
 
 ## Real-scale residential houses, detailed civilian cars and rigged people — CC BY 4.0
 - Residential GLBs downloaded by CI into `assets/city_buildings/houses/`: Family House, Modern House, Stone Cottage, Bungalow, Townhouses and Mediterranean Villa.

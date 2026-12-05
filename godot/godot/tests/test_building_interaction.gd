@@ -134,9 +134,6 @@ func _run_tests() -> void:
         "res://assets/city_buildings/office_building.glb",
         "res://assets/city_buildings/mixed_use_building.glb",
         "res://assets/city_buildings/skyscraper.glb",
-        "res://assets/city_buildings/tokyo_grid_tower.glb",
-        "res://assets/city_buildings/tokyo_rounded_corner.glb",
-        "res://assets/city_buildings/tokyo_mixeduse_tower.glb"
     ]
     for city_asset_path in imported_city_asset_paths:
         if not ResourceLoader.exists(city_asset_path) or not (load(city_asset_path) is PackedScene):
