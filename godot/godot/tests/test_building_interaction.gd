@@ -2,11 +2,14 @@ extends SceneTree
 
 const MAIN_SCENE := preload("res://scenes/main.tscn")
 
+var _test_world: Node
+
 func _initialize() -> void:
     call_deferred("_run_tests")
 
 func _run_tests() -> void:
     var world := MAIN_SCENE.instantiate()
+    _test_world = world
     root.add_child(world)
     await process_frame
     await physics_frame
@@ -709,8 +712,13 @@ func _run_tests() -> void:
         _fail("Police response unit is missing its visual emergency lightbar.")
         return
     var lightbar := police_unit.get_node("PoliceLightbar")
-    if lightbar.get_node_or_null("BlueLens") == null or lightbar.get_node_or_null("RedLens") == null:
-        _fail("Police lightbar must contain separate red and blue emergency lenses.")
+    var blue_lens := lightbar.get_node_or_null("BlueLens") as OmniLight3D
+    var red_lens := lightbar.get_node_or_null("RedLens") as OmniLight3D
+    if blue_lens == null or red_lens == null:
+        _fail("Police lightbar must contain separate blue and red emergency light emitters.")
+        return
+    if blue_lens.light_color.b <= blue_lens.light_color.r or red_lens.light_color.r <= red_lens.light_color.b:
+        _fail("Police emergency light emitters do not use distinct blue and red colors.")
         return
     var police_radius := Vector2(police_unit.global_position.x, police_unit.global_position.z).length()
     var nearest_road_error := INF
@@ -735,6 +743,9 @@ func _run_tests() -> void:
         return
 
     print("WORLD_TESTS_OK: GLB imports, traffic movement and lane retention, pedestrian AI hooks, five themed building interiors, mission objectives, collision, save/load, adaptive quality and police response lifecycle passed.")
+    world.free()
+    _test_world = null
+    await process_frame
     quit(0)
 
 func _get_relative_transform(ancestor: Node3D, node: Node3D) -> Transform3D:
@@ -755,4 +766,8 @@ func _get_relative_transform(ancestor: Node3D, node: Node3D) -> Transform3D:
 
 func _fail(message: String) -> void:
     push_error("BUILDING_TESTS_FAILED: " + message)
+    if is_instance_valid(_test_world):
+        _test_world.free()
+        _test_world = null
+    await process_frame
     quit(1)

@@ -179,7 +179,7 @@ func _add_siren_bar(unit: Node3D) -> void:
     unit.add_child(bar)
     for side in [-1.0, 1.0]:
         var light := OmniLight3D.new()
-        light.name = "BlueSirenEmitter" if side < 0.0 else "RedSirenEmitter"
+        light.name = "BlueLens" if side < 0.0 else "RedLens"
         light.position.x = side * 0.23
         light.light_color = Color(0.10, 0.20, 0.95) if side < 0.0 else Color(0.85, 0.06, 0.05)
         light.light_energy = 0.0
