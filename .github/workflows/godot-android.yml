@@ -128,14 +128,12 @@ jobs:
             test "$(stat -c%s "$PEOPLE_DIR/$MODEL.glb")" -gt 650000
           done
 
-          # Realistic CC0 downtown landmarks: textured Japanese-style office,
-          # rounded retail tower and mixed-use podium high-rise.
+          # Realistic CC0 downtown landmarks: textured Japanese-style office and
+          # rounded retail tower. Both are directly used as authored city assets.
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" -o "$CITY_DIR/tokyo_grid_tower.glb"
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-fashion-building-rounded-corner-kit/0ee2d9f1833b/glb.glb?dl=1" -o "$CITY_DIR/tokyo_rounded_corner.glb"
-          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-tower-condominium-kit/f6d68481af6d/glb.glb?dl=1" -o "$CITY_DIR/tokyo_tower_condominium.glb"
           test "$(stat -c%s "$CITY_DIR/tokyo_grid_tower.glb")" -gt 1000000
           test "$(stat -c%s "$CITY_DIR/tokyo_rounded_corner.glb")" -gt 1000000
-          test "$(stat -c%s "$CITY_DIR/tokyo_tower_condominium.glb")" -gt 3500000
 
           # Authored CC0 derelict buildings, hanging vines, ground ivy and rubble.
           RUINS_DIR="godot/godot/assets/ruins"
@@ -240,7 +238,7 @@ jobs:
             mv "$VEHICLE_DIR/$MODEL.optimized.glb" "$VEHICLE_DIR/$MODEL.glb"
           done
 
-          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_tower_condominium; do
+          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner; do
             MODEL_PATH="godot/godot/assets/city_buildings/$MODEL.glb"
             # The first three models are optional downloads. Never fail the
             # entire Android pipeline when their third-party host is unavailable;
@@ -439,7 +437,7 @@ jobs:
           for MODEL in beech_tree sugar_maple plane_tree; do
             test -s "$PROJECT_DIR/assets/trees/$MODEL.glb"
           done
-          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_tower_condominium residential_house; do
+          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner residential_house; do
             test -s "$PROJECT_DIR/assets/city_buildings/$MODEL.glb"
           done
           for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
