@@ -597,7 +597,8 @@ func _build_ruined_district() -> void:
                 for vine_index in range(3):
                     var vine := hanging_vine_scene.instantiate() as Node3D
                     if vine == null:
-                        continue                    vine.name = "RuinsVine_%02d_%02d" % [index, vine_index]
+                        continue
+                    vine.name = "RuinsVine_%02d_%02d" % [index, vine_index]
                     vine.scale = Vector3.ONE * 1.35
                     vine.rotation.y = PI * 0.5
                     var z_offset := (float(vine_index) - 1.0) * 5.8
