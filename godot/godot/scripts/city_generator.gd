@@ -29,7 +29,7 @@ func _ready() -> void:
     _build_ring_sidewalks()
     _build_radial_roads()
     _build_road_surface_details()
-    _build_district_blocks()
+    _build_vinish_city_districts()
     _build_enterable_building()
     _build_central_plaza()
     _build_lighting()
@@ -260,6 +260,62 @@ func _build_road_surface_details() -> void:
     # Lane paint, gutters and junction markings are part of the authored road GLBs.
     pass
 
+
+func _build_vinish_city_districts() -> void:
+    # Four complete, real-scale Vinish.Dev GLB districts form one connected city.
+    var districts: Array[Dictionary] = [
+        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-210.0, 0.0, -210.0), "yaw": 0.0},
+        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-210.0, 0.0, 210.0), "yaw": PI * 0.5},
+        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(210.0, 0.0, -210.0), "yaw": 0.0},
+        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(210.0, 0.0, 210.0), "yaw": 0.0}
+    ]
+    var imported_building_total := 0
+    for district_data in districts:
+        var asset_path: String = district_data["path"]
+        var packed := load(asset_path) as PackedScene
+        if packed == null:
+            push_error("Required Vinish.Dev city district GLB failed to import: " + asset_path)
+            continue
+        var instance := packed.instantiate()
+        if not instance is Node3D:
+            push_error("Vinish.Dev city district root must be Node3D: " + asset_path)
+            instance.queue_free()
+            continue
+        var district := instance as Node3D
+        district.name = "VinishDistrict_" + str(district_data["name"])
+        district.position = district_data["position"]
+        district.rotation.y = float(district_data["yaw"])
+        district.add_to_group("vinish_city_districts")
+        add_child(district)
+        for descendant in district.find_children("*", "Node3D", true, false):
+            var node := descendant as Node3D
+            if node.name.begins_with("Limestone_Building") \
+                or node.name.begins_with("Brick_Building") \
+                or node.name.begins_with("Glass_Tower") \
+                or node.name.begins_with("Art_Deco_Tower") \
+                or node.name.begins_with("Row_House") \
+                or node.name.begins_with("Corner_Deli_Building") \
+                or node.name.begins_with("Limestone_Block") \
+                or node.name.begins_with("Tower") \
+                or node.name.begins_with("Twisting_Tower") \
+                or node.name.begins_with("Crescent_Tower") \
+                or node.name.begins_with("Supertall_Tower"):
+                node.add_to_group("city_buildings")
+                imported_building_total += 1
+            if node is GeometryInstance3D:
+                var geometry := node as GeometryInstance3D
+                geometry.visibility_range_end = 520.0
+                geometry.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+    if imported_building_total < 430:
+        push_error("Vinish city districts are not sufficiently dense: expected at least 430 authored building nodes, found %d." % imported_building_total)
+    print("VINISH_CITY_DISTRICTS_LOADED: %d authored building nodes across four connected districts." % imported_building_total)
+    _build_ruined_district()
+    _build_waterfront_district()
+    _build_outer_districts()
+    _build_residential_street()
+    _build_industrial_district()
+
+
 func _build_district_blocks() -> void:
     # The 84 m square authored park reaches 59.4 m at its corners; keep the first building belt outside it.
     var radii := [72.0, 120.0, 180.0]
@@ -335,9 +391,6 @@ func _build_district_blocks() -> void:
                         target_height = rng.randf_range(8.5, 12.5)
                 if not _build_imported_city_building(block_position, angle, asset, target_height):
                     _skip_missing_authored_building(block_position, ring_index, angle)
-            else:
-                # Deliberate open lot; no authored building was requested here.
-                pass
     _build_ruined_district()
     _build_waterfront_district()
     _build_outer_districts()

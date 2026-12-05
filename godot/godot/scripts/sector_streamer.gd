@@ -98,7 +98,8 @@ func _is_streamable_node(node: Node3D) -> bool:
     # industrial district by their actual authored scene-node names.
     return node_name.begins_with("ImportedCityBuilding_") \
         or node_name.begins_with("AuthoredStreetFurniture_") \
-        or node_name.begins_with("Industrial")
+        or node_name.begins_with("Industrial") \
+        or node_name.begins_with("VinishDistrict_")
 
 func _sector_key(position: Vector3) -> Vector2i:
     return Vector2i(floori(position.x / sector_size), floori(position.z / sector_size))

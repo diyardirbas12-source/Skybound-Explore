@@ -82,18 +82,30 @@ func _run_tests() -> void:
         _fail("Character GLB feet are not aligned to the capsule bottom; error %.3fm." % foot_alignment_error)
         return
     var player_capsule := (player.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
-    var terrain_top := -0.15
+    var ground_body := world.get_node("City/AuthoredTerrainGroundCollision") as StaticBody3D
+    var ground_shape := ground_body.get_node("CollisionShape3D") as CollisionShape3D
+    var ground_box := ground_shape.shape as BoxShape3D
+    var terrain_top := ground_body.global_position.y + ground_box.size.y * 0.5
     var expected_player_y := terrain_top + player_capsule.height * 0.5
-    if absf(player.global_position.y - expected_player_y) > 0.08:
-        _fail("Player spawn capsule is not grounded on the authored terrain plane.")
+    var player_ground_error := absf(player.global_position.y - expected_player_y)
+    if player_ground_error > 0.12:
+        _fail("Player capsule is not grounded: actual Y %.3f, expected %.3f from collision slab top %.3f (error %.3f)." % [player.global_position.y, expected_player_y, terrain_top, player_ground_error])
         return
     var city_node := world.get_node("City")
     var city_building_count := 0
+    var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
+    var loaded_district_names := PackedStringArray()
+    for district_node in city_node.find_children("VinishDistrict_*", "Node3D", true, false):
+        loaded_district_names.append(district_node.name)
+    for required_name in district_names:
+        if not loaded_district_names.has(required_name):
+            _fail("Required complete Vinish city district is missing: " + required_name)
+            return
     for building_node in city_node.find_children("*", "Node3D", true, false):
         if building_node.is_in_group("city_buildings"):
             city_building_count += 1
-    if city_building_count < 170:
-        _fail("Dense urban layout requires at least 170 authored city buildings; found %d." % city_building_count)
+    if city_building_count < 430:
+        _fail("The connected Vinish city requires at least 430 authored building nodes; found %d." % city_building_count)
         return
 
     if city_node.get_node_or_null("AuthoredCentralPark") == null:

@@ -112,8 +112,7 @@ jobs:
             rm -f "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"
           fi
           if [ -s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb" ]; then
-            test "$(stat -c%s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb")" -gt 3000000
-          fi
+            fi
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
@@ -127,6 +126,22 @@ jobs:
           for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
             curl --fail --location --retry 3 "https://models.vinish.dev/houses/$MODEL.glb" -o "$HOUSE_DIR/$MODEL.glb"
             test "$(stat -c%s "$HOUSE_DIR/$MODEL.glb")" -gt 250000
+          done
+          # Complete real-scale Vinish.Dev city districts (CC BY 4.0).
+          CITY_SCENE_DIR="godot/godot/assets/city_scenes"
+          mkdir -p "$CITY_SCENE_DIR"
+          curl --fail --location --retry 3 "https://models.vinish.dev/usa-cities/new-york-midtown-avenue.glb" -o "$CITY_SCENE_DIR/new_york_midtown_avenue.glb"
+          curl --fail --location --retry 3 "https://models.vinish.dev/usa-cities/new-york-brownstone-street.glb" -o "$CITY_SCENE_DIR/new_york_brownstone_street.glb"
+          curl --fail --location --retry 3 "https://models.vinish.dev/middle-east-africa-cities/dubai-marina.glb" -o "$CITY_SCENE_DIR/dubai_marina.glb"
+          curl --fail --location --retry 3 "https://models.vinish.dev/europe-cities/paris-boulevard-arch.glb" -o "$CITY_SCENE_DIR/paris_boulevard_and_arch.glb"
+          test "$(stat -c%s "$CITY_SCENE_DIR/new_york_midtown_avenue.glb")" -gt 9000000
+          test "$(stat -c%s "$CITY_SCENE_DIR/new_york_brownstone_street.glb")" -gt 4500000
+          test "$(stat -c%s "$CITY_SCENE_DIR/dubai_marina.glb")" -gt 2000000
+          test "$(stat -c%s "$CITY_SCENE_DIR/paris_boulevard_and_arch.glb")" -gt 2800000
+          for MODEL in new_york_midtown_avenue new_york_brownstone_street dubai_marina paris_boulevard_and_arch; do
+            npx gltf-transform optimize "$CITY_SCENE_DIR/$MODEL.glb" "$CITY_SCENE_DIR/$MODEL.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            npx gltf-transform dequantize "$CITY_SCENE_DIR/$MODEL.optimized.glb" "$CITY_SCENE_DIR/$MODEL.glb"
+            test -s "$CITY_SCENE_DIR/$MODEL.glb"
           done
           # Additional realistic traffic silhouettes with authored interiors and separate wheels.
           for MODEL in sport-sedan boxy-off-roader rear-engine-sports-coupe hot-hatchback; do

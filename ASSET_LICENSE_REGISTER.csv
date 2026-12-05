@@ -8,3 +8,7 @@ PBR materials,ambientCG,CC0,planned,Add only after recording exact source asset 
 Characters and architecture GLB,Original project assets or individually verified sources,MIT or CC0 preferred; CC-BY only with attribution,not_started,No final GLB assets included yet
 Animations and audio,Original or individually verified open-license sources,MIT or CC0 preferred; CC-BY only with attribution,not_started,No final animation or audio assets included yet
 3D models and vegetation,Poly Haven Street Lamp 01 and Tree Small 02,CC0-1.0,integrated via pinned official API downloads,Street lamp 31k source tris; scanned tree simplified for Android; 1K runtime textures
+City district,New York Midtown Avenue by vinish.dev,CC BY 4.0,required full-scene GLB,https://vinish.dev/free-3d-models/usa-cities/new-york-midtown
+City district,New York Brownstone Street by vinish.dev,CC BY 4.0,required full-scene GLB,https://vinish.dev/free-3d-models/usa-cities/new-york-brownstones
+City district,Dubai Marina by vinish.dev,CC BY 4.0,required full-scene GLB,https://vinish.dev/free-3d-models/middle-east-africa-cities/dubai-marina
+City district,Paris Boulevard and Arch by vinish.dev,CC BY 4.0,required full-scene GLB,https://vinish.dev/free-3d-models/europe-cities/paris-boulevard-arch

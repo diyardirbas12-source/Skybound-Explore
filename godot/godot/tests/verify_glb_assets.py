@@ -23,6 +23,9 @@ REQUIRED = (
     *(f"assets/city_buildings/houses/{name}.glb" for name in (
         "family-house", "modern-house", "stone-cottage", "bungalow",
         "townhouses", "mediterranean-villa")),
+    *(f"assets/city_scenes/{name}.glb" for name in (
+        "new_york_midtown_avenue", "new_york_brownstone_street",
+        "dubai_marina", "paris_boulevard_and_arch")),
     *(f"assets/ruins/{name}.glb" for name in (
         "ruined_apartment_shell", "abandoned_warehouse", "abandoned_fuel_station",
         "long_hanging_vine", "creeping_ivy", "large_rubble_heap")),
