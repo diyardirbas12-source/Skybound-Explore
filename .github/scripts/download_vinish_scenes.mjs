@@ -57,7 +57,7 @@ try {
 
     // The viewer is a page-level modal; wait for its actual download control,
     // not merely for the static caption on the model card.
-    const downloadControl = page.getByText("Download GLB", { exact: true }).last();
+    const downloadControl = page.locator("a").filter({ hasText: /Download GLB\\s*\\(/ }).last();
     try {
       await downloadControl.waitFor({ state: "visible", timeout: 90_000 });
     } catch (error) {
