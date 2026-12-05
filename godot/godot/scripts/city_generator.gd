@@ -397,7 +397,8 @@ func _build_residential_street() -> void:
     const ROAD_PATH := "res://assets/roads/four_lane_city_road.glb"
     var road_parts := _load_glb_mesh_parts(ROAD_PATH)
     if road_parts.is_empty():
-        return    var street_center_x := 165.0
+        return
+    var street_center_x := 165.0
     var street_center_z := 220.0
     var road_batches: Dictionary = {}
     var segment_count := 21
