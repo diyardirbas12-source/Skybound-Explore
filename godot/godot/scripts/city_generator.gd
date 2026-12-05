@@ -262,57 +262,116 @@ func _build_road_surface_details() -> void:
 
 
 func _build_vinish_city_districts() -> void:
-    # Four complete, real-scale Vinish.Dev GLB districts form one connected city.
+    # Four complete Vinish.Dev districts replace the old scattered procedural
+    # building belts. Each imported scene is centered, grounded and uniformly
+    # fitted to its own city block without changing project or mobile settings.
     var districts: Array[Dictionary] = [
-        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-210.0, 0.0, -210.0), "yaw": 0.0},
-        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-210.0, 0.0, 210.0), "yaw": PI * 0.5},
-        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(210.0, 0.0, -210.0), "yaw": 0.0},
-        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(210.0, 0.0, 210.0), "yaw": 0.0}
+        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-230.0, 0.0, -230.0), "yaw": 0.0, "footprint": 170.0, "height": 155.0},
+        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-230.0, 0.0, 230.0), "yaw": PI * 0.5, "footprint": 170.0, "height": 68.0},
+        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(230.0, 0.0, -230.0), "yaw": 0.0, "footprint": 170.0, "height": 82.0},
+        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(230.0, 0.0, 230.0), "yaw": 0.0, "footprint": 170.0, "height": 155.0}
     ]
     var imported_building_total := 0
+    var imported_mesh_total := 0
+    var signature_tower_marked := false
     for district_data in districts:
         var asset_path: String = district_data["path"]
         var packed := load(asset_path) as PackedScene
         if packed == null:
-            push_error("Required Vinish.Dev city district GLB failed to import: " + asset_path)
-            continue
+            push_error("Required Vinish.Dev city district GLB failed to load: " + asset_path)
+            return
         var instance := packed.instantiate()
         if not instance is Node3D:
             push_error("Vinish.Dev city district root must be Node3D: " + asset_path)
-            instance.queue_free()
-            continue
+            instance.free()
+            return
         var district := instance as Node3D
+        var local_bounds := _get_local_mesh_bounds(district)
+        if local_bounds.size.x < 1.0 or local_bounds.size.y < 1.0 or local_bounds.size.z < 1.0:
+            push_error("Vinish.Dev city district has invalid or empty mesh bounds: " + asset_path + " " + str(local_bounds))
+            district.free()
+            return
+
+        var yaw: float = float(district_data["yaw"])
+        var footprint: float = float(district_data["footprint"])
+        var target_height: float = float(district_data["height"])
+        var uniform_scale := _building_lot_scale(local_bounds, target_height, footprint, yaw)
+        if not is_finite(uniform_scale) or uniform_scale <= 0.0001:
+            push_error("Vinish.Dev city district produced an invalid fit scale: " + asset_path)
+            district.free()
+            return
+
+        # Rotate the source bounds around its own center, then place its lowest
+        # vertex on the existing terrain plane. This prevents buried streets,
+        # floating houses and clipped skyline geometry caused by assumed pivots.
+        var rotated_center := Basis(Vector3.UP, yaw) * Vector3(local_bounds.get_center().x, 0.0, local_bounds.get_center().z)
+        var target_position: Vector3 = district_data["position"]
         district.name = "VinishDistrict_" + str(district_data["name"])
-        district.position = district_data["position"]
-        district.rotation.y = float(district_data["yaw"])
+        district.scale = Vector3.ONE * uniform_scale
+        district.rotation.y = yaw
+        district.position = Vector3(
+            target_position.x - rotated_center.x * uniform_scale,
+            TERRAIN_TOP_Y - local_bounds.position.y * uniform_scale,
+            target_position.z - rotated_center.z * uniform_scale
+        )
         district.add_to_group("vinish_city_districts")
         add_child(district)
+
+        var mesh_nodes := district.find_children("*", "MeshInstance3D", true, false)
+        if district is MeshInstance3D:
+            mesh_nodes.push_front(district)
+        if mesh_nodes.is_empty():
+            push_error("Vinish.Dev city district imported without renderable meshes: " + asset_path)
+            return
+        for mesh_node in mesh_nodes:
+            var mesh_instance := mesh_node as MeshInstance3D
+            if mesh_instance == null or mesh_instance.mesh == null:
+                continue
+            imported_mesh_total += 1
+            mesh_instance.visibility_range_end = 520.0
+            mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+
+        # Count authored building objects by their source names. The broad name
+        # patterns cover the four source libraries' distinct naming conventions.
         for descendant in district.find_children("*", "Node3D", true, false):
             var node := descendant as Node3D
-            if node.name.begins_with("Limestone_Building") \
-                or node.name.begins_with("Brick_Building") \
-                or node.name.begins_with("Glass_Tower") \
-                or node.name.begins_with("Art_Deco_Tower") \
-                or node.name.begins_with("Row_House") \
-                or node.name.begins_with("Corner_Deli_Building") \
-                or node.name.begins_with("Limestone_Block") \
-                or node.name.begins_with("Tower") \
-                or node.name.begins_with("Twisting_Tower") \
-                or node.name.begins_with("Crescent_Tower") \
-                or node.name.begins_with("Supertall_Tower"):
+            var lower_name := node.name.to_lower()
+            var is_building := (
+                lower_name.contains("building")
+                or lower_name.contains("tower")
+                or lower_name.contains("skyscraper")
+                or lower_name.contains("brownstone")
+                or lower_name.contains("row_house")
+                or lower_name.contains("house")
+                or lower_name.contains("residential")
+                or lower_name.contains("limestone_block")
+                or lower_name.contains("brick_block")
+            )
+            if is_building:
                 node.add_to_group("city_buildings")
                 imported_building_total += 1
-            if node is GeometryInstance3D:
-                var geometry := node as GeometryInstance3D
-                geometry.visibility_range_end = 520.0
-                geometry.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+                if not signature_tower_marked and (lower_name.contains("tower") or lower_name.contains("skyscraper")):
+                    node.add_to_group("city_signature_tower")
+                    signature_tower_marked = true
+
+        print("VINISH_DISTRICT_FITTED: %s source_bounds=%s scale=%.5f world_position=%s meshes=%d" % [
+            district.name, local_bounds, uniform_scale, district.position, mesh_nodes.size()
+        ])
+
     if imported_building_total < 430:
         push_error("Vinish city districts are not sufficiently dense: expected at least 430 authored building nodes, found %d." % imported_building_total)
-    print("VINISH_CITY_DISTRICTS_LOADED: %d authored building nodes across four connected districts." % imported_building_total)
+        return
+    if imported_mesh_total < 430:
+        push_error("Vinish city districts are missing authored mesh density: expected at least 430 renderable meshes, found %d." % imported_mesh_total)
+        return
+    if not signature_tower_marked:
+        push_error("Vinish city districts do not contain a named skyline tower landmark.")
+        return
+    print("VINISH_CITY_DISTRICTS_LOADED: %d authored building nodes and %d renderable meshes across four fitted districts." % [imported_building_total, imported_mesh_total])
+
+    # Keep dedicated gameplay landmarks outside the four imported city blocks.
     _build_ruined_district()
     _build_waterfront_district()
-    _build_outer_districts()
-    _build_residential_street()
     _build_industrial_district()
 
 

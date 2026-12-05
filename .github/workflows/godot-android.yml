@@ -107,10 +107,7 @@ jobs:
           # This CC0 tower's direct file endpoint currently returns HTTP 404.
           # Keep the optional asset when the provider restores it; otherwise use the
           # already-pinned authored skyscraper GLB for the signature skyline lot.
-          if ! curl --fail --location --retry 2 "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" -o "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"; then
-            echo "Tokyo Highrise Grid Facade Tower unavailable (HTTP 404); using authored skyscraper alternative."
-            rm -f "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"
-          fi
+          download_optional "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb" 500000
           # The Tokyo tower is optional while its upstream endpoint returns 404.
           # The city generator uses the required authored skyscraper GLB for that lot.
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000

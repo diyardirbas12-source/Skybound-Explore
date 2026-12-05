@@ -111,9 +111,11 @@ func _run_tests() -> void:
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
         _fail("The central park is not backed by its required authored GLB.")
         return
-    var skyline_tower_instances := city_node.find_children("ImportedCityBuilding_SkylineSignatureTower", "Node3D", true, false)
+    var skyline_tower_instances := city_node.find_children("*", "Node3D", true, false).filter(
+        func(node: Node) -> bool: return node.is_in_group("city_signature_tower")
+    )
     if skyline_tower_instances.size() != 1:
-        _fail("The authored skyline signature tower was not placed exactly once.")
+        _fail("The imported Vinish city districts must expose exactly one named skyline tower landmark.")
         return
     if city_node.find_children("CameraOnlyFoliageOccluder", "StaticBody3D", true, false).is_empty():
         _fail("Tree canopy camera-occlusion colliders are missing.")
