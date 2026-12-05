@@ -99,8 +99,8 @@ func _run_tests() -> void:
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
         _fail("The central park is not backed by its required authored GLB.")
         return
-    var tokyo_tower_instances := city_node.find_children("ImportedCityBuilding_SkylineSignatureTower", "Node3D", true, false)
-    if tokyo_tower_instances.size() != 1:
+    var skyline_tower_instances := city_node.find_children("ImportedCityBuilding_SkylineSignatureTower", "Node3D", true, false)
+    if skyline_tower_instances.size() != 1:
         _fail("The authored skyline signature tower was not placed exactly once.")
         return
     if city_node.find_children("CameraOnlyFoliageOccluder", "StaticBody3D", true, false).is_empty():
