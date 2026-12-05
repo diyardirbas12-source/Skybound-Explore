@@ -534,9 +534,9 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
-    if not _ground_authored_building(building, "res://assets/town_midrise_office.glb"):
-        building.queue_free()
-        return null
+    # local_bounds already includes every imported GLB node transform. The
+    # placement above therefore puts its lowest mesh vertex exactly on the
+    # terrain plane; do not apply a second world-space correction here.
     return building
 
 
@@ -723,9 +723,9 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
-    if not _ground_authored_building(building, asset_path):
-        building.queue_free()
-        return false
+    # local_bounds already includes the imported root and nested mesh offsets.
+    # Positioning from that AABB is the authoritative grounding operation; a
+    # second global-space correction is unsafe while the parent is being built.
     return true
 
 
