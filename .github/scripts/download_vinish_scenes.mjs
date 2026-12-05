@@ -36,47 +36,61 @@ try {
   const context = await browser.newContext({ acceptDownloads: true });
   for (const scene of scenes) {
     const page = await context.newPage();
-    page.setDefaultTimeout(45_000);
+    page.setDefaultTimeout(60_000);
+    page.on("pageerror", error => console.log(`Page JavaScript error on ${scene.title}: ${error.message}`));
     console.log(`Opening official Vinish page: ${scene.page}`);
     await page.goto(scene.page, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.locator("body").waitFor();
 
-    // The full-scene card is the first model on each city page. Open its
-    // interactive viewer; Vinish generates the download in the page origin.
-    const viewLabel = page.getByText("3D view", { exact: true }).first();
-    if (await viewLabel.isVisible().catch(() => false)) {
-      await viewLabel.click().catch(() => {});
+    // Open the full-scene model by clicking its preview image. The visible
+    // "3D view" caption is not itself the reliable viewer activation target.
+    const preview = page.locator("img").filter({ has: page.locator("xpath=..") });
+    const sceneImage = page.locator(`img[alt*="${scene.title}"]`).first();
+    if (await sceneImage.count()) {
+      await sceneImage.scrollIntoViewIfNeeded();
+      await sceneImage.click({ timeout: 30_000 });
+    } else {
+      const sceneHeading = page.getByRole("heading", { name: scene.title, exact: true }).first();
+      await sceneHeading.scrollIntoViewIfNeeded();
+      await sceneHeading.click({ timeout: 30_000 });
     }
 
-    let downloadLabel = page.getByText("Download GLB", { exact: true }).last();
+    // The viewer is a page-level modal; wait for its actual download control,
+    // not merely for the static caption on the model card.
+    const downloadControl = page.getByText("Download GLB", { exact: true }).last();
     try {
-      await downloadLabel.waitFor({ state: "visible", timeout: 25_000 });
-    } catch {
-      const title = page.getByText(scene.title, { exact: true }).first();
-      await title.scrollIntoViewIfNeeded();
-      await title.click().catch(() => {});
-      downloadLabel = page.getByText("Download GLB", { exact: true }).last();
-      await downloadLabel.waitFor({ state: "visible", timeout: 45_000 });
+      await downloadControl.waitFor({ state: "visible", timeout: 90_000 });
+    } catch (error) {
+      const diagnostics = await page.locator("a,button,[role=button]").evaluateAll(nodes =>
+        nodes.map(node => ({
+          tag: node.tagName,
+          text: (node.innerText || node.getAttribute("aria-label") || "").trim().slice(0, 100),
+          visible: !!(node.offsetWidth || node.offsetHeight || node.getClientRects().length),
+        })).filter(item => item.visible).slice(-35)
+      );
+      await page.screenshot({ path: path.join(outputDir, `${scene.key}-viewer-error.png`), fullPage: false }).catch(() => {});
+      console.log(`Viewer controls found for ${scene.title}: ${JSON.stringify(diagnostics)}`);
+      throw new Error(`Official GLB viewer did not expose its Download GLB control for ${scene.title}: ${error.message}`);
     }
 
-    console.log(`Triggering browser-native GLB download for ${scene.title}`);
+    console.log(`Triggering official browser GLB download for ${scene.title}`);
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 120_000 }),
-      downloadLabel.click(),
+      downloadControl.click(),
     ]);
     const destination = path.join(outputDir, `${scene.key}.glb`);
     await download.saveAs(destination);
 
     const data = await fs.readFile(destination);
     if (data.length < scene.minBytes || data.toString("ascii", 0, 4) !== "glTF") {
-      throw new Error(`Invalid or undersized GLB for ${scene.title}: ${data.length} bytes`);
+      throw new Error(`Invalid or undersized original GLB for ${scene.title}: ${data.length} bytes`);
     }
     const version = data.readUInt32LE(4);
     const declaredLength = data.readUInt32LE(8);
     if (version !== 2 || declaredLength !== data.length) {
       throw new Error(`GLB header mismatch for ${scene.title}: version=${version}, declared=${declaredLength}, actual=${data.length}`);
     }
-    console.log(`Downloaded and validated ${destination} (${data.length} bytes, glTF 2.0)`);
+    console.log(`Downloaded and validated original Vinish model ${destination} (${data.length} bytes, glTF 2.0)`);
     await page.close();
   }
 } finally {
