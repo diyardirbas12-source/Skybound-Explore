@@ -39,6 +39,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Print each exact asset URL in CI logs so unavailable upstream files can be fixed precisely.
+          set -x
           ASSET_BASE="https://raw.githubusercontent.com/petroulacl/fps-buildings-env-kit/1dd8e932402deb82422920df2e7fd079391e55d3/buildings/kenney-city-kit-suburban/Models/GLB%20format"
           TARGET="godot/godot/assets/kenney_city_kit"
           mkdir -p "$TARGET"
