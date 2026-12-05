@@ -534,7 +534,34 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
+    if not _ground_authored_building(building, asset_path):
+        building.queue_free()
+        return null
     return building
+
+
+func _ground_authored_building(root_node: Node3D, asset_path: String) -> bool:
+    # Validate the final, imported scene transform after the hierarchy is in
+    # the active tree. GLB root offsets, nested pivots and importer transforms
+    # can differ from the raw mesh AABB, so pre-placement bounds alone are not
+    # a sufficient grounding guarantee.
+    if not root_node.is_inside_tree():
+        push_error("Cannot ground authored building outside the active scene tree: " + asset_path)
+        return false
+    var world_bounds := _get_world_mesh_bounds(root_node)
+    if world_bounds.size.length() < 0.1:
+        push_error("Authored building has no world-space mesh bounds after placement: " + asset_path)
+        return false
+    var correction := TERRAIN_TOP_Y - world_bounds.position.y
+    root_node.global_position += Vector3(0.0, correction, 0.0)
+    root_node.force_update_transform()
+    var corrected_bounds := _get_world_mesh_bounds(root_node)
+    if corrected_bounds.size.length() < 0.1 or absf(corrected_bounds.position.y - TERRAIN_TOP_Y) > 0.02:
+        push_error("Authored building grounding validation failed: %s bottom=%s expected=%s" % [
+            asset_path, corrected_bounds.position.y, TERRAIN_TOP_Y
+        ])
+        return false
+    return true
 
 
 func _build_ruined_district() -> void:
@@ -695,6 +722,9 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
+    if not _ground_authored_building(building, asset_path):
+        building.queue_free()
+        return false
     return true
 
 
