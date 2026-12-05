@@ -687,15 +687,16 @@ func _build_waterfront_district() -> void:
             return
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
-    var packed := load("res://assets/town_midrise_office.glb") as PackedScene
+    var asset_path := "res://assets/town_midrise_office.glb"
+    var packed := load(asset_path) as PackedScene
     if packed == null:
-        push_error("Required authored office GLB unavailable: res://assets/town_midrise_office.glb")
+        push_error("Required authored office GLB unavailable: " + asset_path)
         return false
     var building := Node3D.new()
     building.name = "ImportedGLBOfficeBuilding"
     var instance := packed.instantiate() as Node3D
     if instance == null:
-        push_error("Required authored office GLB root is invalid: res://assets/town_midrise_office.glb")
+        push_error("Required authored office GLB root is invalid: " + asset_path)
         building.free()
         return false
     building.add_child(instance)
