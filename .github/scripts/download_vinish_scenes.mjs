@@ -42,22 +42,30 @@ try {
     await page.goto(scene.page, { waitUntil: "domcontentloaded", timeout: 120_000 });
     await page.locator("body").waitFor();
 
-    // Open the full-scene model by clicking its preview image. The visible
-    // "3D view" caption is not itself the reliable viewer activation target.
-    const preview = page.locator("img").filter({ has: page.locator("xpath=..") });
+    // Open the full-scene model card using its explicit card action.
+    // The preview image itself can be a plain image link rather than the
+    // interactive viewer trigger, so record its DOM ancestry for diagnostics.
     const sceneImage = page.locator(`img[alt*="${scene.title}"]`).first();
-    if (await sceneImage.count()) {
-      await sceneImage.scrollIntoViewIfNeeded();
-      await sceneImage.click({ timeout: 30_000 });
-    } else {
-      const sceneHeading = page.getByRole("heading", { name: scene.title, exact: true }).first();
-      await sceneHeading.scrollIntoViewIfNeeded();
-      await sceneHeading.click({ timeout: 30_000 });
+    if (!(await sceneImage.count())) {
+      throw new Error(`Could not locate the full-scene preview image for ${scene.title}`);
     }
+    await sceneImage.scrollIntoViewIfNeeded();
+    const previewInfo = await sceneImage.evaluate(img => ({
+      alt: img.getAttribute("alt"),
+      imageUrl: img.currentSrc || img.src,
+      anchorHref: img.closest("a")?.href ?? null,
+      clickableAncestor: img.closest("a,button,[role=button]")?.outerHTML?.slice(0, 900) ?? null,
+    }));
+    console.log(`Full-scene preview DOM for ${scene.title}: ${JSON.stringify(previewInfo)}`);
 
-    // The viewer is a page-level modal; wait for its actual download control,
-    // not merely for the static caption on the model card.
-    const downloadControl = page.locator("a").filter({ hasText: /Download GLB\s*\(/ }).last();
+    // On the Vinish model pages the dedicated "View and download" action
+    // opens the viewer modal; clicking the preview alone may only select it.
+    const viewAction = page.getByText("View and download", { exact: true }).first();
+    await viewAction.scrollIntoViewIfNeeded();
+    await viewAction.click({ timeout: 30_000 });
+
+    // The viewer's download anchor includes the generated file size.
+    const downloadControl = page.getByRole("link", { name: /Download GLB/ }).last();
     try {
       await downloadControl.waitFor({ state: "visible", timeout: 90_000 });
     } catch (error) {
