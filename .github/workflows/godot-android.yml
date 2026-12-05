@@ -129,7 +129,7 @@ jobs:
           # Vinish serves these scene downloads through its own page-origin JavaScript.
           # Use a real headless browser to click each official Download GLB control;
           # direct curl requests to guessed storage paths returned HTTP 404.
-          npm install --no-save playwright
+          npm install --no-save playwright @gltf-transform/cli @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
           npx playwright install --with-deps chromium
           node .github/scripts/download_vinish_scenes.mjs "$CITY_SCENE_DIR"
           test "$(stat -c%s "$CITY_SCENE_DIR/new_york_midtown_avenue.glb")" -gt 9000000
