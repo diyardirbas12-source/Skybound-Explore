@@ -111,12 +111,11 @@ jobs:
             echo "Tokyo Highrise Grid Facade Tower unavailable (HTTP 404); using authored skyscraper alternative."
             rm -f "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"
           fi
-          if [ -s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb" ]; then
-            fi
+          # The Tokyo tower is optional while its upstream endpoint returns 404.
+          # The city generator uses the required authored skyscraper GLB for that lot.
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
-          test "$(stat -c%s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb")" -gt 3000000
           # CC0 realistic suburban family house, used for low-rise residential streets.
           curl --fail --location --retry 3 "https://cdn.mint.gg/owned-artifacts/05b0e4a6592a82a5a224eeb6b5b90fedd472483c7d316b5e7f5820cb823233da" -o "$CITY_DIR/residential_house.glb"
           test "$(stat -c%s "$CITY_DIR/residential_house.glb")" -gt 1000000
