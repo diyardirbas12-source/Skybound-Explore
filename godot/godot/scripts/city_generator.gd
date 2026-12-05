@@ -379,7 +379,7 @@ func _build_outer_districts() -> void:
             if ring_index == 2 and block_index == 23:
                 placed = _build_imported_city_building(
                     position, angle, "tokyo_highrise_grid_facade_tower", 76.0,
-                    "TokyoHighriseGridFacadeTower"
+                    "SkylineSignatureTower"
                 )
             elif rng.randf() < residential_chances[ring_index]:
                 if ring_index <= 1:
@@ -727,6 +727,10 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
 
 func _build_imported_city_building(pos: Vector3, angle: float, asset_name: String, target_height: float, instance_label: String = "") -> bool:
     var asset_path := "res://assets/%s.glb" % asset_name if asset_name.begins_with("waterfront/") else "res://assets/city_buildings/%s.glb" % asset_name
+    if asset_name == "tokyo_highrise_grid_facade_tower" and not ResourceLoader.exists(asset_path):
+        push_warning("Tokyo Highrise Grid Facade Tower download is unavailable; using the installed authored skyscraper GLB for this skyline lot.")
+        asset_name = "skyscraper"
+        asset_path = "res://assets/city_buildings/skyscraper.glb"
     var packed := load(asset_path) as PackedScene
     if packed == null:
         push_error("Required authored city building unavailable: " + asset_path)

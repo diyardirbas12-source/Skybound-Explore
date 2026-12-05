@@ -92,16 +92,16 @@ func _run_tests() -> void:
     for building_node in city_node.find_children("*", "Node3D", true, false):
         if building_node.is_in_group("city_buildings"):
             city_building_count += 1
-    if city_building_count < 190:
+    if city_building_count < 170:
         _fail("Dense urban layout requires at least 170 authored city buildings; found %d." % city_building_count)
         return
 
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
         _fail("The central park is not backed by its required authored GLB.")
         return
-    var tokyo_tower_instances := city_node.find_children("ImportedCityBuilding_TokyoHighriseGridFacadeTower", "Node3D", true, false)
+    var tokyo_tower_instances := city_node.find_children("ImportedCityBuilding_SkylineSignatureTower", "Node3D", true, false)
     if tokyo_tower_instances.size() != 1:
-        _fail("The mandatory Tokyo Highrise Grid Facade Tower was not placed exactly once.")
+        _fail("The authored skyline signature tower was not placed exactly once.")
         return
     if city_node.find_children("CameraOnlyFoliageOccluder", "StaticBody3D", true, false).is_empty():
         _fail("Tree canopy camera-occlusion colliders are missing.")

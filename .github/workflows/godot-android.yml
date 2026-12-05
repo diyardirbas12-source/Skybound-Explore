@@ -104,7 +104,16 @@ jobs:
           curl --fail --location --retry 3 "https://grab3d.com/dl/office-building/office-building.glb" -o "$CITY_DIR/office_building.glb"
           curl --fail --location --retry 3 "https://grab3d.com/dl/mixed-use-building/mixed-use-building.glb" -o "$CITY_DIR/mixed_use_building.glb"
           curl --fail --location --retry 3 "https://grab3d.com/dl/skyscraper/skyscraper.glb" -o "$CITY_DIR/skyscraper.glb"
-          curl --fail --location --retry 5 --retry-all-errors "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" -o "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"
+          # This CC0 tower's direct file endpoint currently returns HTTP 404.
+          # Keep the optional asset when the provider restores it; otherwise use the
+          # already-pinned authored skyscraper GLB for the signature skyline lot.
+          if ! curl --fail --location --retry 2 "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" -o "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"; then
+            echo "Tokyo Highrise Grid Facade Tower unavailable (HTTP 404); using authored skyscraper alternative."
+            rm -f "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"
+          fi
+          if [ -s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb" ]; then
+            test "$(stat -c%s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb")" -gt 3000000
+          fi
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
@@ -442,7 +451,7 @@ jobs:
           for MODEL in beech_tree sugar_maple plane_tree; do
             test -s "$PROJECT_DIR/assets/trees/$MODEL.glb"
           done
-          for MODEL in office_building mixed_use_building skyscraper tokyo_highrise_grid_facade_tower residential_house; do
+          for MODEL in office_building mixed_use_building skyscraper residential_house; do
             test -s "$PROJECT_DIR/assets/city_buildings/$MODEL.glb"
           done
           for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
