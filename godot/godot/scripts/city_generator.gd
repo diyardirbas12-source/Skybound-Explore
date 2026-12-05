@@ -997,7 +997,8 @@ func _build_lighting() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_ACES
     env.tonemap_exposure = 1.02
     env.tonemap_white = 5.2
-    env.adjustment_enabled = true    env.adjustment_brightness = 1.0
+    env.adjustment_enabled = true
+    env.adjustment_brightness = 1.0
     env.adjustment_contrast = 1.10
     env.adjustment_saturation = 1.02
     env.glow_enabled = true
@@ -1196,7 +1197,8 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
             max_footprint = 18.0
             model_yaw = PI
         _:
-            push_error("Unknown enterable landmark label: " + label_text)            return
+            push_error("Unknown enterable landmark label: " + label_text)
+            return
     var packed := load(asset_path) as PackedScene
     if packed == null:
         push_error("Mandatory enterable landmark GLB failed to load: " + asset_path)
