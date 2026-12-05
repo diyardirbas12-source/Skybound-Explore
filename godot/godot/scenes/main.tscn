@@ -18,6 +18,9 @@
 radius = 0.38
 height = 1.75
 
+[sub_resource type="SphereShape3D" id="CameraOcclusionShape"]
+radius = 0.28
+
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_game"]
 dof_blur_far_enabled = true
 dof_blur_far_distance = 85.0
@@ -36,7 +39,7 @@ shader_parameter/vignette_outer_radius = 0.82
 script = ExtResource("1_city")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 1.2, 30)
+position = Vector3(0, 0.725, 30)
 script = ExtResource("2_player")
 character_model_scene = ExtResource("10_character")
 collision_mask = 3
@@ -49,7 +52,9 @@ position = Vector3(0, 1.45, 0)
 
 [node name="SpringArm3D" type="SpringArm3D" parent="Player/CameraPivot"]
 spring_length = 5.0
-collision_mask = 1
+margin = 0.25
+shape = SubResource("CameraOcclusionShape")
+collision_mask = 5
 
 [node name="Camera3D" type="Camera3D" parent="Player/CameraPivot/SpringArm3D"]
 attributes = SubResource("CameraAttributesPractical_game")

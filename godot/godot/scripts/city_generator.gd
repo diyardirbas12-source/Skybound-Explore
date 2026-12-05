@@ -268,7 +268,7 @@ func _build_district_blocks() -> void:
         # The inner belts use deliberately fewer lots: the previous 48/72-slot
         # rings placed buildings closer together than their own footprints.
         # These counts leave room for real streets, setbacks and sidewalks.
-        var count := 12 if ring_index == 0 else (24 if ring_index == 1 else 36)
+        var count := 18 if ring_index == 0 else (30 if ring_index == 1 else 42)
         for i in range(count):
             var angle := TAU * (float(i) + 0.5) / count
             var sector_angle := fposmod(angle, TAU / radial_roads)
@@ -290,7 +290,10 @@ func _build_district_blocks() -> void:
                 if not _build_imported_office_building(block_position, angle, 24.0):
                     _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 0 and i == 7:
-                if not _build_imported_city_building(block_position, angle, "skyscraper", 36.0):
+                if not _build_imported_city_building(block_position, angle, "skyscraper", 42.0):
+                    _skip_missing_authored_building(block_position, ring_index, angle)
+            elif ring_index == 0 and i == 12:
+                if not _build_imported_city_building(block_position, angle, "tokyo_highrise_grid_facade_tower", 68.0):
                     _skip_missing_authored_building(block_position, ring_index, angle)
             elif ring_index == 1 and i % 6 == 2:
                 # Use authored residential GLBs inside the walkable city too;
@@ -307,13 +310,14 @@ func _build_district_blocks() -> void:
             elif ring_index == 2 and i % 18 == 11:
                 if not _build_imported_city_building(block_position, angle, "mixed_use_building", 12.0):
                     _skip_missing_authored_building(block_position, ring_index, angle)
-            elif rng.randf() < (0.18 if ring_index == 2 else 0.07):
+            elif rng.randf() < (0.06 if ring_index == 2 else 0.025):
                 _build_park(block_position, ring_index)
-            elif rng.randf() < 0.82:
+            else:
                 # Ordinary blocks are placed only from authored, textured GLB architecture.
                 var architecture_cycle: Array[String] = [
                     "office_building", "mixed_use_building", "skyscraper",
-                    "houses/modern-house", "houses/townhouses", "houses/family-house"
+                    "tokyo_highrise_grid_facade_tower", "houses/modern-house",
+                    "houses/townhouses", "houses/family-house"
                 ]
                 var residential_cycle: Array[String] = [
                     "houses/family-house", "houses/modern-house",
@@ -322,7 +326,9 @@ func _build_district_blocks() -> void:
                     "residential_house"
                 ]
                 var asset := architecture_cycle[rng.randi_range(0, architecture_cycle.size() - 1)]
-                var target_height := rng.randf_range(16.0, 30.0) if ring_index == 0 else rng.randf_range(8.5, 17.0)
+                var target_height := rng.randf_range(24.0, 42.0) if ring_index == 0 else rng.randf_range(10.0, 20.0)
+                if asset == "tokyo_highrise_grid_facade_tower":
+                    target_height = rng.randf_range(58.0, 82.0)
                 if ring_index >= 1 and rng.randf() < 0.68:
                     asset = residential_cycle[rng.randi_range(0, residential_cycle.size() - 1)]
                     if asset.begins_with("houses/") or asset == "residential_house":
@@ -340,56 +346,58 @@ func _build_district_blocks() -> void:
 
 
 func _build_outer_districts() -> void:
-    # Three additional concentric neighbourhood belts expand the playable
-    # footprint while preserving clear corridors for radial avenues.
-    var outer_radii: Array[float] = [260.0, 345.0, 425.0]
-    # Raise outer-neighbourhood lot density without shrinking the 20 m
-    # building footprint cap. The wider angular spacing keeps façades separated
-    # while making the skyline and suburban belts read as continuous districts.
-    var block_counts: Array[int] = [60, 72, 84]
-    var asset_cycle: Array[String] = ["office_building", "mixed_use_building", "skyscraper"]
+    # Five staggered belts replace the previous sparse three-ring layout.
+    # Their radial spacing leaves room for the authored ring roads and building setbacks.
+    var outer_radii: Array[float] = [240.0, 280.0, 335.0, 375.0, 425.0]
+    var block_counts: Array[int] = [60, 68, 80, 88, 100]
+    var asset_cycle: Array[String] = [
+        "office_building", "mixed_use_building", "skyscraper",
+        "tokyo_highrise_grid_facade_tower"
+    ]
+    var residential_chances: Array[float] = [0.88, 0.78, 0.58, 0.36, 0.18]
     for ring_index in range(outer_radii.size()):
         var base_radius: float = outer_radii[ring_index]
         var block_count: int = block_counts[ring_index]
         for block_index in range(block_count):
-            var angle := TAU * (float(block_index) + 0.5) / float(block_count)
+            # Half-step offsets alternate between belts, preventing repeated radial rows.
+            var stagger := 0.5 if ring_index % 2 == 0 else 1.0
+            var angle := TAU * (float(block_index) + stagger) / float(block_count)
             var sector_angle := fposmod(angle, TAU / float(radial_roads))
             if sector_angle < 0.13 or sector_angle > TAU / float(radial_roads) - 0.13:
                 continue
-            # Keep the existing waterfront and derelict districts spatially distinct.
+            # Keep the dedicated waterfront and derelict neighbourhoods unobstructed.
             if cos(angle) > 0.68 or cos(angle) < -0.70:
                 continue
-            var radius := base_radius + rng.randf_range(-1.5, 1.5)
+            var radius := base_radius + rng.randf_range(-1.2, 1.2)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
             if _is_reserved_district_area(position):
                 continue
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
-            var target_height: float = [24.0, 32.0, 48.0][ring_index] + rng.randf_range(-4.0, 6.0)
+            var target_height: float = [24.0, 30.0, 38.0, 50.0, 64.0][ring_index] + rng.randf_range(-3.0, 7.0)
             var placed := false
-            var attempted_placement := false
-            var outer_house_cycle: Array[String] = [
-                "houses/family-house", "houses/modern-house", "houses/stone-cottage",
-                "houses/bungalow", "houses/townhouses", "houses/mediterranean-villa"
-            ]
-            # Keep the outer belts human-scaled: detached homes and apartment
-            # blocks dominate the first belt, mid-rise housing the second, and
-            # high-rise landmarks are concentrated toward the skyline belt.
-            var residential_chances: Array[float] = [0.72, 0.48, 0.18]
-            var residential_chance: float = residential_chances[ring_index]
-            if rng.randf() < residential_chance:
-                attempted_placement = true
-                if ring_index == 0 or rng.randf() < 0.55:
-                    var house_asset: String = outer_house_cycle[int(block_index / 3 + ring_index) % outer_house_cycle.size()]
-                    placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(8.5, 12.5))
+            if rng.randf() < residential_chances[ring_index]:
+                if ring_index <= 1:
+                    var house_cycle: Array[String] = [
+                        "houses/family-house", "houses/modern-house", "houses/stone-cottage",
+                        "houses/bungalow", "houses/townhouses", "houses/mediterranean-villa"
+                    ]
+                    var house_asset: String = house_cycle[posmod(block_index + ring_index * 2, house_cycle.size())]
+                    placed = _build_imported_city_building(position, angle, house_asset, rng.randf_range(9.0, 13.0))
                 else:
-                    var apartment_asset: String = "waterfront/apartment_block" if block_index % 2 == 0 else "waterfront/mixed_tenant_block"
-                    placed = _build_imported_city_building(position, angle, apartment_asset, rng.randf_range(15.0, 22.0))
-            elif block_index % 10 != 0:
-                attempted_placement = true
+                    var apartment_cycle: Array[String] = [
+                        "waterfront/apartment_block", "waterfront/korean_apartment_tower",
+                        "waterfront/mixed_tenant_block"
+                    ]
+                    var apartment_asset: String = apartment_cycle[posmod(block_index + ring_index, apartment_cycle.size())]
+                    placed = _build_imported_city_building(position, angle, apartment_asset, rng.randf_range(16.0, 28.0))
+            else:
+                if ring_index >= 2 and block_index % 7 == 0:
+                    asset_name = "tokyo_highrise_grid_facade_tower"
+                    target_height = rng.randf_range(58.0, 82.0)
                 placed = _build_imported_city_building(position, angle, asset_name, target_height)
-            if attempted_placement and not placed:
-                # No substitute geometry is permitted when a required GLB fails.
-                _skip_missing_authored_building(position, 1 if ring_index == 0 else 2, angle)
+            if not placed:
+                # Fail closed: never leave a silent empty lot when a required building was selected.
+                _skip_missing_authored_building(position, ring_index + 3, angle)
 
 
 
@@ -728,6 +736,7 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     _refine_imported_building_materials(instance)
     var building := Node3D.new()
     building.name = "ImportedCityBuilding_" + (instance_label if not instance_label.is_empty() else asset_name.replace("/", "_").replace("-", "_"))
+    building.add_to_group("city_buildings")
     building.add_child(instance)
     var uniform_scale := _building_lot_scale(local_bounds, target_height, 20.0, angle)
     building.scale = Vector3.ONE * uniform_scale
@@ -865,6 +874,23 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     imported_tree.name = "ImportedTreeModel"
     _refine_imported_tree_materials(imported_tree)
     imported_root.add_child(imported_tree)
+    var tree_bounds := _get_local_mesh_bounds(imported_root)
+    if tree_bounds.size.length() > 0.1:
+        var camera_occluder := StaticBody3D.new()
+        camera_occluder.name = "CameraOnlyFoliageOccluder"
+        camera_occluder.collision_layer = 4
+        camera_occluder.collision_mask = 0
+        var canopy_shape := CollisionShape3D.new()
+        var canopy_sphere := SphereShape3D.new()
+        canopy_sphere.radius = maxf(maxf(tree_bounds.size.x, tree_bounds.size.z) * 0.42, 0.8)
+        canopy_shape.shape = canopy_sphere
+        canopy_shape.position = Vector3(
+            tree_bounds.get_center().x,
+            tree_bounds.position.y + tree_bounds.size.y * 0.68,
+            tree_bounds.get_center().z
+        )
+        camera_occluder.add_child(canopy_shape)
+        imported_root.add_child(camera_occluder)
     _apply_tree_visibility_lod(imported_root)
     add_child(imported_root)
 

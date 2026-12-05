@@ -74,7 +74,28 @@ func _run_tests() -> void:
     if office_model == null:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
         return
+    if not player.has_method("get_character_foot_alignment_error"):
+        _fail("Player controller does not expose its measured foot-to-capsule alignment.")
+        return
+    var foot_alignment_error := float(player.call("get_character_foot_alignment_error"))
+    if foot_alignment_error > 0.06:
+        _fail("Character GLB feet are not aligned to the capsule bottom; error %.3fm." % foot_alignment_error)
+        return
+    var player_capsule := (player.get_node("CollisionShape3D") as CollisionShape3D).shape as CapsuleShape3D
+    var terrain_top := -0.15
+    var expected_player_y := terrain_top + player_capsule.height * 0.5
+    if absf(player.global_position.y - expected_player_y) > 0.08:
+        _fail("Player spawn capsule is not grounded on the authored terrain plane.")
+        return
     var city_node := world.get_node("City")
+    var city_building_count := 0
+    for building_node in city_node.find_children("*", "Node3D", true, false):
+        if building_node.is_in_group("city_buildings"):
+            city_building_count += 1
+    if city_building_count < 170:
+        _fail("Dense urban layout requires at least 170 authored city buildings; found %d." % city_building_count)
+        return
+
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
         _fail("The central park is not backed by its required authored GLB.")
         return

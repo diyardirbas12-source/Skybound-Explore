@@ -19,7 +19,7 @@ REQUIRED = (
     *(f"assets/trees/{name}.glb" for name in ("beech_tree", "sugar_maple", "plane_tree")),
     *(f"assets/city_buildings/{name}.glb" for name in (
         "office_building", "mixed_use_building", "skyscraper",
-        "residential_house")),
+        "tokyo_highrise_grid_facade_tower", "residential_house")),
     *(f"assets/city_buildings/houses/{name}.glb" for name in (
         "family-house", "modern-house", "stone-cottage", "bungalow",
         "townhouses", "mediterranean-villa")),

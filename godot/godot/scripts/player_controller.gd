@@ -33,6 +33,7 @@ var animation_player: AnimationPlayer
 var active_animation: StringName = &""
 var active_vehicle: Node3D
 var attached_character_mesh_count: int = 0
+var character_local_bounds: AABB
 
 func _ready() -> void:
     if not OS.has_feature("mobile"):
@@ -53,7 +54,16 @@ func _load_character_model() -> void:
         return
     character_visual = instance as Node3D
     character_visual.name = "RiggedCharacter"
-    character_visual.position = model_position_offset + Vector3(0.0, -0.875, 0.0)
+    character_local_bounds = _get_character_local_bounds(character_visual)
+    if character_local_bounds.size.y < 0.1:
+        push_error("Player character GLB has no valid renderable vertical bounds.")
+        character_visual.queue_free()
+        character_visual = null
+        return
+    var collision_shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
+    var capsule := collision_shape.shape as CapsuleShape3D if collision_shape != null else null
+    var feet_below_body := -capsule.height * 0.5 if capsule != null else -0.875
+    character_visual.position = model_position_offset + Vector3(0.0, feet_below_body - character_local_bounds.position.y, 0.0)
     character_visual.rotation.y = deg_to_rad(model_yaw_offset_degrees)
     add_child(character_visual)
     # Dedicated Vinish people assets are complete dressed characters with their
@@ -75,6 +85,39 @@ func _load_character_model() -> void:
     _refine_character_materials(character_visual)
     if fallback_visual != null:
         fallback_visual.visible = false
+
+func _get_character_local_bounds(root_node: Node3D) -> AABB:
+    return _collect_character_local_bounds(root_node, root_node, root_node.transform)
+
+
+func _collect_character_local_bounds(node: Node, root_node: Node3D, parent_transform: Transform3D) -> AABB:
+    var accumulated := parent_transform
+    if node != root_node and node is Node3D:
+        accumulated = parent_transform * (node as Node3D).transform
+    var combined := AABB()
+    var has_bounds := false
+    if node is MeshInstance3D:
+        var mesh_instance := node as MeshInstance3D
+        if mesh_instance.mesh != null:
+            combined = mesh_instance.get_aabb() * accumulated
+            has_bounds = true
+    for child in node.get_children():
+        var child_bounds := _collect_character_local_bounds(child, root_node, accumulated)
+        if child_bounds.size.length() > 0.001:
+            combined = child_bounds if not has_bounds else combined.merge(child_bounds)
+            has_bounds = true
+    return combined
+
+
+func get_character_foot_alignment_error() -> float:
+    if character_visual == null or character_local_bounds.size.y < 0.1:
+        return INF
+    var collision_shape := get_node_or_null("CollisionShape3D") as CollisionShape3D
+    var capsule := collision_shape.shape as CapsuleShape3D if collision_shape != null else null
+    var expected_foot_y := -capsule.height * 0.5 if capsule != null else -0.875
+    var actual_foot_y := character_visual.position.y + character_local_bounds.position.y
+    return absf(actual_foot_y - expected_foot_y)
+
 
 func _refine_character_materials(root_node: Node3D) -> void:
     # Preserve the source model's texture maps while tuning physically plausible
