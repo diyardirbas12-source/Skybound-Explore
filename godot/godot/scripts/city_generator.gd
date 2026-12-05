@@ -197,8 +197,7 @@ func _flush_glb_mesh_batches(batches: Dictionary, root_name: String) -> void:
         push_error("No authored GLB meshes were batched for " + root_name)
 
 
-func _road_tile_transform(position: Vector3, yaw: float, length_m: float, width_scale: float) -> Transform3D:
-    var scale := Vector3(length_m / 16.0, 1.0, width_scale)
+func _road_tile_transform(position: Vector3, yaw: float, length_m: float, width_scale: float) -> Transform3D:    var scale := Vector3(length_m / 16.0, 1.0, width_scale)
     return Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(scale), position)
 
 
@@ -397,8 +396,7 @@ func _build_residential_street() -> void:
     const ROAD_PATH := "res://assets/roads/four_lane_city_road.glb"
     var road_parts := _load_glb_mesh_parts(ROAD_PATH)
     if road_parts.is_empty():
-        return
-    var street_center_x := 165.0
+        return    var street_center_x := 165.0
     var street_center_z := 220.0
     var road_batches: Dictionary = {}
     var segment_count := 21
@@ -534,7 +532,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
-    if not _ground_authored_building(building, asset_path):
+    if not _ground_authored_building(building, "res://assets/town_midrise_office.glb"):
         building.queue_free()
         return null
     return building
@@ -597,8 +595,7 @@ func _build_ruined_district() -> void:
                 for vine_index in range(3):
                     var vine := hanging_vine_scene.instantiate() as Node3D
                     if vine == null:
-                        continue
-                    vine.name = "RuinsVine_%02d_%02d" % [index, vine_index]
+                        continue                    vine.name = "RuinsVine_%02d_%02d" % [index, vine_index]
                     vine.scale = Vector3.ONE * 1.35
                     vine.rotation.y = PI * 0.5
                     var z_offset := (float(vine_index) - 1.0) * 5.8
@@ -799,7 +796,6 @@ func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
             return true
     return false
 
-
 func _building_lot_scale(bounds: AABB, target_height: float, max_footprint: float, angle: float = 0.0) -> float:
     # Constrain the rotated world-space footprint, not just the unrotated GLB
     # dimensions. This prevents long facades from crossing sidewalks or lots.
@@ -997,8 +993,7 @@ func _build_lighting() -> void:
     env.tonemap_mode = Environment.TONE_MAPPER_ACES
     env.tonemap_exposure = 1.02
     env.tonemap_white = 5.2
-    env.adjustment_enabled = true
-    env.adjustment_brightness = 1.0
+    env.adjustment_enabled = true    env.adjustment_brightness = 1.0
     env.adjustment_contrast = 1.10
     env.adjustment_saturation = 1.02
     env.glow_enabled = true
@@ -1197,8 +1192,7 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
             max_footprint = 18.0
             model_yaw = PI
         _:
-            push_error("Unknown enterable landmark label: " + label_text)
-            return
+            push_error("Unknown enterable landmark label: " + label_text)            return
     var packed := load(asset_path) as PackedScene
     if packed == null:
         push_error("Mandatory enterable landmark GLB failed to load: " + asset_path)

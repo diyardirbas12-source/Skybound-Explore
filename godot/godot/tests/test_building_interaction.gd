@@ -197,8 +197,7 @@ func _run_tests() -> void:
         _fail("The post-apocalyptic district must place all four authored damaged buildings.")
         return
     var waterfront_buildings := city_node.find_children("WaterfrontBuilding_*", "Node3D", true, false)
-    if waterfront_buildings.size() != 3:
-        _fail("The waterfront district must place all three authored modern residential buildings.")
+    if waterfront_buildings.size() != 3:        _fail("The waterfront district must place all three authored modern residential buildings.")
         return
     # The former procedural facade-detail groups were intentionally removed.
     # The authored ruin shells, vines, ivy and rubble are validated separately below.
@@ -252,7 +251,7 @@ func _run_tests() -> void:
                 local_corner.x += district_bounds.size.x if (corner_index & 1) != 0 else 0.0
                 local_corner.y += district_bounds.size.y if (corner_index & 2) != 0 else 0.0
                 local_corner.z += district_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                var district_mesh_to_world := city_node.global_transform * district_building.transform * _get_relative_transform(district_building, district_mesh)
+                var district_mesh_to_world: Transform3D = city_node.global_transform * district_building.transform * _get_relative_transform(district_building, district_mesh)
                 district_min_y = minf(district_min_y, (district_mesh_to_world * local_corner).y)
         if district_min_y == INF or absf(district_min_y - (-0.15)) > 0.05:
             _fail("Imported district building is not grounded: %s bottom Y=%s." % [district_building.name, district_min_y])
@@ -277,7 +276,7 @@ func _run_tests() -> void:
                 local_corner.x += imported_bounds.size.x if (corner_index & 1) != 0 else 0.0
                 local_corner.y += imported_bounds.size.y if (corner_index & 2) != 0 else 0.0
                 local_corner.z += imported_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                var imported_mesh_to_world := city_node.global_transform * imported_building.transform * _get_relative_transform(imported_building, imported_mesh)
+                var imported_mesh_to_world: Transform3D = city_node.global_transform * imported_building.transform * _get_relative_transform(imported_building, imported_mesh)
                 imported_min_y = minf(imported_min_y, (imported_mesh_to_world * local_corner).y)
         if imported_min_y == INF or absf(imported_min_y - (-0.15)) > 0.05:
             _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
@@ -397,8 +396,7 @@ func _run_tests() -> void:
     if loaded_people.size() < 8:
         _fail("The city must import all eight distinct rigged pedestrian models; loaded %d." % loaded_people.size())
         return
-    for person_index in range(8):
-        var person_scene := loaded_people[person_index] as PackedScene
+    for person_index in range(8):        var person_scene := loaded_people[person_index] as PackedScene
         var person_model := person_scene.instantiate() as Node3D if person_scene != null else null
         if person_model == null or CharacterAssembler.find_skeleton(person_model) == null:
             _fail("A distinct pedestrian model is missing its humanoid skeleton at index %d." % person_index)
@@ -598,7 +596,6 @@ func _run_tests() -> void:
     if vehicle.driver != null or not player.visible or player.is_physics_processing() == false:
         _fail("Player could not exit the driveable vehicle cleanly.")
         return
-
     if city_node.get_node_or_null("CLINIC_Enterable") == null or city_node.get_node_or_null("AUTOWORKSHOP_Enterable") == null:
         _fail("Clinic or auto workshop exterior landmark is missing.")
         return
@@ -748,7 +745,7 @@ func _get_relative_transform(ancestor: Node3D, node: Node3D) -> Transform3D:
             accumulated = (current as Node3D).transform * accumulated
         current = current.get_parent()
     if current != ancestor:
-        push_error("Grounding validation could not find the imported building ancestor for " + node.get_path())
+        push_error("Grounding validation could not find the imported building ancestor for " + str(node.get_path()))
         return Transform3D.IDENTITY
     return accumulated
 
