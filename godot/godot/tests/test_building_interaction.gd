@@ -197,7 +197,8 @@ func _run_tests() -> void:
         _fail("The post-apocalyptic district must place all four authored damaged buildings.")
         return
     var waterfront_buildings := city_node.find_children("WaterfrontBuilding_*", "Node3D", true, false)
-    if waterfront_buildings.size() != 3:        _fail("The waterfront district must place all three authored modern residential buildings.")
+    if waterfront_buildings.size() != 3:
+        _fail("The waterfront district must place all three authored modern residential buildings.")
         return
     # The former procedural facade-detail groups were intentionally removed.
     # The authored ruin shells, vines, ivy and rubble are validated separately below.

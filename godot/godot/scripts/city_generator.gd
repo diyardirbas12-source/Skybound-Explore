@@ -197,7 +197,8 @@ func _flush_glb_mesh_batches(batches: Dictionary, root_name: String) -> void:
         push_error("No authored GLB meshes were batched for " + root_name)
 
 
-func _road_tile_transform(position: Vector3, yaw: float, length_m: float, width_scale: float) -> Transform3D:    var scale := Vector3(length_m / 16.0, 1.0, width_scale)
+func _road_tile_transform(position: Vector3, yaw: float, length_m: float, width_scale: float) -> Transform3D:
+    var scale := Vector3(length_m / 16.0, 1.0, width_scale)
     return Transform3D(Basis(Vector3.UP, yaw) * Basis.from_scale(scale), position)
 
 
