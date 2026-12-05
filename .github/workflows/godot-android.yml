@@ -112,7 +112,8 @@ jobs:
             rm -f "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb"
           fi
           if [ -s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb" ]; then
-            fi
+            test "$(stat -c%s "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb")" -gt 3000000
+          fi
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
