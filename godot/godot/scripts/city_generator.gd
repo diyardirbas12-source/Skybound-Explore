@@ -631,8 +631,13 @@ func _build_waterfront_district() -> void:
     # The waterfront environment is assembled exclusively from reviewed GLB
     # scenes. Keep the three primary residential landmarks as individually
     # addressable nodes so collision, grounding and visual tests can inspect them.
-    _place_authored_site_glb("res://assets/waterfront/waterfront_tile_with_promenade.glb",
-        "AuthoredWaterfrontDistrict", Vector3(350.0, TERRAIN_TOP_Y, 0.0), 0.0, 1.0)
+    var waterfront_tile := _place_authored_site_glb(
+        "res://assets/waterfront/waterfront_tile_with_promenade.glb",
+        "AuthoredWaterfrontDistrict", Vector3(350.0, TERRAIN_TOP_Y, 0.0), 0.0, 1.0
+    )
+    if waterfront_tile == null or not _configure_waterfront_water(waterfront_tile):
+        push_error("Mandatory waterfront GLB does not expose a usable authored water surface.")
+        return
 
     var primary_sites: Array[Dictionary] = [
         {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(252.0, 0.0, -58.0), "height": 20.0},
@@ -1274,23 +1279,91 @@ func _place_residential_vehicle(path: String, node_name: String, world_pos: Vect
             mesh_instance.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 
 
-func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:
+func _configure_waterfront_water(waterfront_root: Node3D) -> bool:
+    # Reuse the water mesh authored in the waterfront GLB. The animated material
+    # is applied to that real mesh; no PlaneMesh or other runtime geometry is made.
+    var mesh_nodes := waterfront_root.find_children("*", "MeshInstance3D", true, false)
+    if waterfront_root is MeshInstance3D:
+        mesh_nodes.push_front(waterfront_root)
+    var water_source: MeshInstance3D = null
+    for candidate in mesh_nodes:
+        var mesh_instance := candidate as MeshInstance3D
+        if mesh_instance == null or mesh_instance.mesh == null:
+            continue
+        var labels := mesh_instance.name + " " + mesh_instance.mesh.resource_name
+        for surface_index in range(mesh_instance.mesh.get_surface_count()):
+            var source_material := mesh_instance.get_active_material(surface_index)
+            if source_material != null:
+                labels += " " + source_material.resource_name
+        var normalized_label := labels.to_lower()
+        if normalized_label.contains("water") or normalized_label.contains("ocean") or normalized_label.contains("sea"):
+            water_source = mesh_instance
+            break
+    if water_source == null:
+        var available_meshes: Array[String] = []
+        for candidate in mesh_nodes:
+            var mesh_instance := candidate as MeshInstance3D
+            if mesh_instance != null:
+                available_meshes.append(mesh_instance.name + " [" + mesh_instance.mesh.resource_name + "]")
+        push_error("Waterfront GLB has no identifiable authored water mesh. Imported meshes: " + ", ".join(available_meshes))
+        return false
+
+    var water_material := ShaderMaterial.new()
+    var water_shader := Shader.new()
+    water_shader.code = """
+shader_type spatial;
+render_mode cull_back, depth_draw_opaque;
+
+uniform vec4 deep_water : source_color = vec4(0.018, 0.19, 0.27, 1.0);
+uniform vec4 sunlit_water : source_color = vec4(0.12, 0.43, 0.51, 1.0);
+
+void vertex() {
+    float long_wave = sin(VERTEX.x * 0.17 + TIME * 0.72) * 0.035;
+    float cross_wave = cos(VERTEX.z * 0.13 - TIME * 0.57) * 0.025;
+    VERTEX.y += long_wave + cross_wave;
+}
+
+void fragment() {
+    float ripple_a = sin(UV.x * 52.0 + TIME * 0.82);
+    float ripple_b = cos(UV.y * 43.0 - TIME * 0.66);
+    float highlights = smoothstep(0.48, 0.94, ripple_a * ripple_b);
+    ALBEDO = mix(deep_water.rgb, sunlit_water.rgb, highlights * 0.42);
+    METALLIC = 0.34;
+    ROUGHNESS = 0.16;
+    SPECULAR = 0.92;
+}
+"""
+    water_material.shader = water_shader
+    var waterfront_sea := MeshInstance3D.new()
+    waterfront_sea.name = "WaterfrontSea"
+    waterfront_sea.mesh = water_source.mesh
+    waterfront_sea.material_override = water_material
+    waterfront_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    waterfront_sea.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+    waterfront_sea.add_to_group("animated_water")
+    add_child(waterfront_sea)
+    waterfront_sea.global_transform = water_source.global_transform
+    water_source.visible = false
+    return true
+
+
+func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> Node3D:
     if not ResourceLoader.exists(path):
         push_error("Mandatory authored site GLB is missing: " + path)
-        return
+        return null
     var packed := load(path) as PackedScene
     if packed == null:
         push_error("Mandatory authored site GLB failed to import: " + path)
-        return
+        return null
     var instance := packed.instantiate() as Node3D
     if instance == null:
         push_error("Mandatory authored site GLB root is not Node3D: " + path)
-        return
+        return null
     var bounds := _get_local_mesh_bounds(instance)
     if bounds.size.length() < 0.1:
         push_error("Mandatory authored site GLB has no measurable mesh bounds: " + path)
         instance.free()
-        return
+        return null
     instance.name = node_name
     instance.scale = Vector3.ONE * uniform_scale
     instance.rotation.y = yaw
@@ -1298,6 +1371,7 @@ func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector
     var horizontal_center := Basis(Vector3.UP, yaw) * Vector3(center.x, 0.0, center.z)
     instance.position = world_pos - horizontal_center - Vector3(0.0, center.y, 0.0)
     add_child(instance)
+    return instance
 
 
 func _place_urban_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> void:

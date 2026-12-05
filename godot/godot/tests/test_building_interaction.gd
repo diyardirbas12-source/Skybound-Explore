@@ -556,8 +556,12 @@ func _run_tests() -> void:
         return
 
     var waterfront := city_node.get_node_or_null("WaterfrontSea") as MeshInstance3D
-    if waterfront == null or not (waterfront.mesh is PlaneMesh) or not (waterfront.material_override is ShaderMaterial):
-        _fail("Animated reflective waterfront water is missing.")
+    var waterfront_material := waterfront.material_override as ShaderMaterial if waterfront != null else null
+    if waterfront == null or waterfront.mesh == null or waterfront_material == null or waterfront_material.shader == null:
+        _fail("Animated reflective water is not bound to the authored waterfront GLB mesh.")
+        return
+    if not waterfront_material.shader.code.contains("TIME") or not waterfront.is_in_group("animated_water"):
+        _fail("Authored waterfront water material does not animate its surface.")
         return
 
     var quality := world.get_node("AdaptiveQuality")
