@@ -92,7 +92,7 @@ func _run_tests() -> void:
     for building_node in city_node.find_children("*", "Node3D", true, false):
         if building_node.is_in_group("city_buildings"):
             city_building_count += 1
-    if city_building_count < 170:
+    if city_building_count < 190:
         _fail("Dense urban layout requires at least 170 authored city buildings; found %d." % city_building_count)
         return
 

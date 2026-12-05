@@ -365,9 +365,8 @@ func _build_outer_districts() -> void:
             var sector_angle := fposmod(angle, TAU / float(radial_roads))
             if sector_angle < 0.13 or sector_angle > TAU / float(radial_roads) - 0.13:
                 continue
-            # Keep the dedicated waterfront and derelict neighbourhoods unobstructed.
-            if cos(angle) > 0.68 or cos(angle) < -0.70:
-                continue
+            # The radial-road clearance above and explicit reserved-district
+            # bounds below are sufficient; do not discard whole east/west city sectors.
             var radius := base_radius + rng.randf_range(-1.2, 1.2)
             var position := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
             if _is_reserved_district_area(position):
@@ -377,7 +376,7 @@ func _build_outer_districts() -> void:
             var placed := false
             # A guaranteed signature tower anchors the business skyline and
             # ensures the newly downloaded Tokyo asset is visibly represented.
-            if ring_index == 2 and block_index == 11:
+            if ring_index == 2 and block_index == 23:
                 placed = _build_imported_city_building(
                     position, angle, "tokyo_highrise_grid_facade_tower", 76.0,
                     "TokyoHighriseGridFacadeTower"
@@ -533,6 +532,7 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
         return null
     var building := Node3D.new()
     building.name = node_name
+    building.add_to_group("city_buildings")
     building.add_child(instance)
     var uniform_scale := _building_lot_scale(local_bounds, target_height, 20.0, angle)
     building.scale = Vector3.ONE * uniform_scale
