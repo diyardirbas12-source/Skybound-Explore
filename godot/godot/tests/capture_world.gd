@@ -97,8 +97,8 @@ func _capture_world() -> void:
 
     # Dedicated close-up captures verify the actual imported human and vehicle
     # meshes instead of judging them only at distant gameplay-camera scale.
-    capture_camera.global_position = Vector3(2.4, 2.15, 35.6)
-    capture_camera.look_at(Vector3(0.0, 1.0, 30.0), Vector3.UP)
+    capture_camera.global_position = Vector3(2.4, 2.15, 93.6)
+    capture_camera.look_at(Vector3(0.0, 1.0, 88.0), Vector3.UP)
     for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Character.png"):

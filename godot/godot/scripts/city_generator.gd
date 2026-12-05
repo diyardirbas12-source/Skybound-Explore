@@ -375,7 +375,14 @@ func _build_outer_districts() -> void:
             var asset_name: String = asset_cycle[(block_index + ring_index) % asset_cycle.size()]
             var target_height: float = [24.0, 30.0, 38.0, 50.0, 64.0][ring_index] + rng.randf_range(-3.0, 7.0)
             var placed := false
-            if rng.randf() < residential_chances[ring_index]:
+            # A guaranteed signature tower anchors the business skyline and
+            # ensures the newly downloaded Tokyo asset is visibly represented.
+            if ring_index == 2 and block_index == 11:
+                placed = _build_imported_city_building(
+                    position, angle, "tokyo_highrise_grid_facade_tower", 76.0,
+                    "TokyoHighriseGridFacadeTower"
+                )
+            elif rng.randf() < residential_chances[ring_index]:
                 if ring_index <= 1:
                     var house_cycle: Array[String] = [
                         "houses/family-house", "houses/modern-house", "houses/stone-cottage",

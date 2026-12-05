@@ -99,6 +99,13 @@ func _run_tests() -> void:
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
         _fail("The central park is not backed by its required authored GLB.")
         return
+    var tokyo_tower_instances := city_node.find_children("ImportedCityBuilding_TokyoHighriseGridFacadeTower", "Node3D", true, false)
+    if tokyo_tower_instances.size() != 1:
+        _fail("The mandatory Tokyo Highrise Grid Facade Tower was not placed exactly once.")
+        return
+    if city_node.find_children("CameraOnlyFoliageOccluder", "StaticBody3D", true, false).is_empty():
+        _fail("Tree canopy camera-occlusion colliders are missing.")
+        return
     if city_node.find_children("AuthoredTerrainGround_*", "MultiMeshInstance3D", true, false).is_empty():
         _fail("The city terrain is missing its authored tiled GLB ground.")
         return

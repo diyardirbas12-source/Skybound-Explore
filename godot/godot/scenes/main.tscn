@@ -39,7 +39,7 @@ shader_parameter/vignette_outer_radius = 0.82
 script = ExtResource("1_city")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 0.725, 30)
+position = Vector3(0, 0.725, 88)
 script = ExtResource("2_player")
 character_model_scene = ExtResource("10_character")
 collision_mask = 3
