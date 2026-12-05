@@ -129,8 +129,8 @@ jobs:
           # Complete real-scale Vinish.Dev city districts (CC BY 4.0).
           CITY_SCENE_DIR="godot/godot/assets/city_scenes"
           mkdir -p "$CITY_SCENE_DIR"
-          curl --fail --location --retry 3 "https://models.vinish.dev/usa-cities/new-york-midtown-avenue.glb" -o "$CITY_SCENE_DIR/new_york_midtown_avenue.glb"
-          curl --fail --location --retry 3 "https://models.vinish.dev/usa-cities/new-york-brownstone-street.glb" -o "$CITY_SCENE_DIR/new_york_brownstone_street.glb"
+          curl --fail --location --retry 3 "https://models.vinish.dev/usa-cities/new-york-midtown.glb" -o "$CITY_SCENE_DIR/new_york_midtown_avenue.glb"
+          curl --fail --location --retry 3 "https://models.vinish.dev/usa-cities/new-york-brownstones.glb" -o "$CITY_SCENE_DIR/new_york_brownstone_street.glb"
           curl --fail --location --retry 3 "https://models.vinish.dev/middle-east-africa-cities/dubai-marina.glb" -o "$CITY_SCENE_DIR/dubai_marina.glb"
           curl --fail --location --retry 3 "https://models.vinish.dev/europe-cities/paris-boulevard-arch.glb" -o "$CITY_SCENE_DIR/paris_boulevard_and_arch.glb"
           test "$(stat -c%s "$CITY_SCENE_DIR/new_york_midtown_avenue.glb")" -gt 9000000
