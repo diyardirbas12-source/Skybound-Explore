@@ -99,6 +99,7 @@ func _build_ground() -> void:
     var ground_body := StaticBody3D.new()
     ground_body.name = "AuthoredTerrainGroundCollision"
     var ground_collision := CollisionShape3D.new()
+    ground_collision.name = "CollisionShape3D"
     var ground_shape := BoxShape3D.new()
     ground_shape.size = Vector3(city_radius * 2.0, 0.8, city_radius * 2.0)
     ground_collision.shape = ground_shape
