@@ -449,7 +449,7 @@ jobs:
           for script_file in "${SCRIPT_FILES[@]}"; do
             relative_script="${script_file#"$PROJECT_DIR"/}"
             echo "GDSCRIPT_PARSE_PREFLIGHT: $relative_script"
-            godot --headless --path "$PROJECT_DIR" --check-only --script "$script_file"
+            godot --headless --path "$PROJECT_DIR" --check-only --script "res://$relative_script"
           done
           echo "GDSCRIPT_PARSE_PREFLIGHT_OK: checked ${#SCRIPT_FILES[@]} scripts."
 
