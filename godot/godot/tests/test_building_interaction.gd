@@ -125,10 +125,14 @@ func _run_tests() -> void:
             _fail("Required Vinish city district is absent from both resident City nodes and packed streaming sectors: " + required_name)
             return
 
-        var source_nodes := district.find_children("*", "Node3D", true, false)
-        for source_node in source_nodes:
-            if _is_vinish_building_name(source_node.name):
-                vinish_building_count += 1
+        # Walk the packed hierarchy directly instead of relying on
+        # find_children(type="Node3D"). Imported GLBs can expose source
+        # instances through inherited/imported node classes; the generator's
+        # pre-pack inventory is authoritative, so inspect every serialized
+        # descendant by its original source name.
+        var district_count := _count_vinish_building_nodes(district)
+        print("VINISH_DISTRICT_TEST_COUNT: %s buildings=%d" % [required_name, district_count])
+        vinish_building_count += district_count
         if preview_to_free != null:
             preview_to_free.free()
 
@@ -818,6 +822,18 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _count_vinish_building_nodes(root_node: Node) -> int:
+    var count := 0
+    var pending: Array[Node] = [root_node]
+    while not pending.is_empty():
+        var current: Node = pending.pop_back()
+        if current != root_node and _is_vinish_building_name(str(current.name)):
+            count += 1
+        for child in current.get_children():
+            pending.append(child)
+    return count
+
 
 func _is_vinish_building_name(node_name: String) -> bool:
     var lower_name := node_name.to_lower()
