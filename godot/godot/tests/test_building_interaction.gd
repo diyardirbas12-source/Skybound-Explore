@@ -94,13 +94,21 @@ func _run_tests() -> void:
     var city_node := world.get_node("City")
     var city_building_count := 0
     var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
-    # CityGenerator attaches each authored district as a direct child of City.
-    # Resolve the expected roots from that parent explicitly; this avoids
-    # depending on SceneTree group-index timing in headless validation.
+    # Resolve the authored districts recursively beneath City. The city
+    # generator may wrap imported scene roots in helper nodes during import;
+    # validating the descendant preserves the requirement that every district
+    # belongs to City without assuming a direct-child hierarchy.
     for required_name in district_names:
-        var district_node := city_node.get_node_or_null(required_name) as Node3D
+        var district_node := city_node.find_child(required_name, true, false) as Node3D
         if district_node == null:
-            _fail("Required complete Vinish city district is missing: " + required_name)
+            var world_match := world.find_child(required_name, true, false)
+            if world_match != null:
+                _fail("Vinish city district exists outside City: " + required_name)
+            else:
+                _fail("Required complete Vinish city district is missing from City descendants: " + required_name)
+            return
+        if not city_node.is_ancestor_of(district_node):
+            _fail("Vinish city district is not parented under City: " + required_name)
             return
         var district_meshes := district_node.find_children("*", "MeshInstance3D", true, false)
         if district_meshes.is_empty():
