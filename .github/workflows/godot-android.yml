@@ -441,7 +441,17 @@ jobs:
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
       - name: Preflight every GDScript before functional tests
-        run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_script_parse_preflight.gd
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' SCRIPT_FILES < <(find "$PROJECT_DIR" -type f -name '*.gd' -not -path '*/.godot/*' -print0 | sort -z)
+          test "${#SCRIPT_FILES[@]}" -gt 0
+          for script_file in "${SCRIPT_FILES[@]}"; do
+            relative_script="${script_file#"$PROJECT_DIR"/}"
+            echo "GDSCRIPT_PARSE_PREFLIGHT: $relative_script"
+            godot --headless --path "$PROJECT_DIR" --check-only --script "$script_file"
+          done
+          echo "GDSCRIPT_PARSE_PREFLIGHT_OK: checked ${#SCRIPT_FILES[@]} scripts."
 
       - name: Verify every authored GLB loads and instantiates in Godot
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_road_glb_assets.gd
