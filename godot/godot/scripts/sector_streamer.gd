@@ -213,3 +213,11 @@ func get_inactive_packed_sectors() -> Array[PackedScene]:
         if packed != null:
             result.append(packed)
     return result
+
+func get_all_packed_sectors() -> Array[PackedScene]:
+    var result: Array[PackedScene] = []
+    for packed_variant in packed_sectors.values():
+        var packed := packed_variant as PackedScene
+        if packed != null:
+            result.append(packed)
+    return result
