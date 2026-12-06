@@ -352,6 +352,13 @@ func _build_vinish_city_districts() -> void:
                 imported_building_total += 1
                 if not signature_tower_marked and (lower_name.contains("tower") or lower_name.contains("skyscraper")):
                     node.add_to_group("city_signature_tower")
+                    # Runtime groups are not a durable identifier after a
+                    # hierarchy is packed into a streaming PackedScene. Keep a
+                    # lightweight named marker child so the landmark remains
+                    # discoverable without renaming or modifying the source GLB.
+                    var landmark_marker := Node.new()
+                    landmark_marker.name = "CitySignatureTowerLandmark"
+                    node.add_child(landmark_marker)
                     signature_tower_marked = true
 
         print("VINISH_DISTRICT_FITTED: %s source_bounds=%s scale=%.5f world_position=%s meshes=%d" % [
