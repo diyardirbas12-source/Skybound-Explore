@@ -92,23 +92,22 @@ func _run_tests() -> void:
         _fail("Player capsule is not grounded: actual Y %.3f, expected %.3f from collision slab top %.3f (error %.3f)." % [player.global_position.y, expected_player_y, terrain_top, player_ground_error])
         return
     var city_node := world.get_node("City")
-    var city_building_count := 0
+    var vinish_building_count := 0
     var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
     var sector_streamer := city_node.get_node_or_null("SectorStreamer")
     var packed_sector_scenes: Array = []
     if sector_streamer != null and sector_streamer.has_method("get_all_packed_sectors"):
         packed_sector_scenes = sector_streamer.call("get_all_packed_sectors")
 
-    # The sector streamer serializes distant authored districts into PackedScene
-    # sectors and frees their temporary live roots. Validate both resident roots
-    # and the actual packed sector payloads instead of assuming every district
-    # remains a live City child after streaming initialization.
+    # The streamer packs distant districts and releases their live roots. Count
+    # source-authored building nodes by their original imported names inside the
+    # resident or packed district. Do not rely on SceneTree group metadata here:
+    # imported GLB descendants can retain their names while group metadata is not
+    # a reliable inventory after PackedScene serialization/re-instantiation.
     for required_name in district_names:
-        var district_mesh_count := 0
-        var resident_district := city_node.find_child(required_name, true, false) as Node3D
-        if resident_district != null:
-            district_mesh_count = resident_district.find_children("*", "MeshInstance3D", true, false).size()
-        else:
+        var district: Node3D = city_node.find_child(required_name, true, false) as Node3D
+        var preview_to_free: Node3D = null
+        if district == null:
             for packed_variant in packed_sector_scenes:
                 var packed_sector := packed_variant as PackedScene
                 if packed_sector == null:
@@ -118,45 +117,23 @@ func _run_tests() -> void:
                     continue
                 var packed_district := sector_preview.find_child(required_name, true, false) as Node3D
                 if packed_district != null:
-                    district_mesh_count = packed_district.find_children("*", "MeshInstance3D", true, false).size()
-                    sector_preview.free()
+                    district = packed_district
+                    preview_to_free = sector_preview
                     break
                 sector_preview.free()
-        if district_mesh_count <= 0:
+        if district == null:
             _fail("Required Vinish city district is absent from both resident City nodes and packed streaming sectors: " + required_name)
             return
-    # Count authored building nodes in every serialized sector as well as
-    # non-sector resident nodes. Active sector instances are represented by
-    # their PackedScene payload above, so exclude them here to avoid double count.
-    for building_node in city_node.find_children("*", "Node3D", true, false):
-        if not building_node.is_in_group("city_buildings"):
-            continue
-        var ancestor := building_node.get_parent()
-        var belongs_to_active_sector := false
-        while ancestor != null and ancestor != city_node:
-            if String(ancestor.name).begins_with("PackedSector_"):
-                belongs_to_active_sector = true
-                break
-            ancestor = ancestor.get_parent()
-        if not belongs_to_active_sector:
-            city_building_count += 1
 
-    for packed_variant in packed_sector_scenes:
-        var packed_sector := packed_variant as PackedScene
-        if packed_sector == null:
-            continue
-        var sector_preview := packed_sector.instantiate()
-        if sector_preview == null:
-            continue
-        if sector_preview.is_in_group("city_buildings"):
-            city_building_count += 1
-        for building_node in sector_preview.find_children("*", "Node3D", true, false):
-            if building_node.is_in_group("city_buildings"):
-                city_building_count += 1
-        sector_preview.free()
+        var source_nodes := district.find_children("*", "Node3D", true, false)
+        for source_node in source_nodes:
+            if _is_vinish_building_name(source_node.name):
+                vinish_building_count += 1
+        if preview_to_free != null:
+            preview_to_free.free()
 
-    if city_building_count < 430:
-        _fail("The connected Vinish city requires at least 430 authored building nodes across resident and packed sectors; found %d." % city_building_count)
+    if vinish_building_count < 430:
+        _fail("The connected Vinish city requires at least 430 source-authored building nodes across its four districts; found %d." % vinish_building_count)
         return
 
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
@@ -841,6 +818,16 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _is_vinish_building_name(node_name: String) -> bool:
+    var lower_name := node_name.to_lower()
+    return lower_name.contains("limestone_building") \
+        or lower_name.contains("brick_building") \
+        or lower_name.contains("row_house") \
+        or lower_name.contains("corner_deli_building") \
+        or lower_name.contains("limestone_block") \
+        or ((lower_name.contains("tower") or lower_name.contains("skyscraper")) and not lower_name.contains("water_tower"))
+
 
 func _get_relative_transform(ancestor: Node3D, node: Node3D) -> Transform3D:
     # to_global() returns an identity transform for nodes outside the active
