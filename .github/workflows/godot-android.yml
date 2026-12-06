@@ -129,16 +129,17 @@ jobs:
           # Vinish serves these scene downloads through its own page-origin JavaScript.
           # Use a real headless browser to click each official Download GLB control;
           # direct curl requests to guessed storage paths returned HTTP 404.
-          npm install --no-save playwright @gltf-transform/cli @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions meshoptimizer
+          npm install --no-save playwright
           npx playwright install --with-deps chromium
           node .github/scripts/download_vinish_scenes.mjs "$CITY_SCENE_DIR"
           test "$(stat -c%s "$CITY_SCENE_DIR/new_york_midtown_avenue.glb")" -gt 9000000
           test "$(stat -c%s "$CITY_SCENE_DIR/new_york_brownstone_street.glb")" -gt 4500000
           test "$(stat -c%s "$CITY_SCENE_DIR/dubai_marina.glb")" -gt 2000000
           test "$(stat -c%s "$CITY_SCENE_DIR/paris_boulevard_and_arch.glb")" -gt 2800000
+          # Preserve the source GLB node hierarchy and authored building names.
+          # Mesh-optimization can merge repeated building objects and destroy the
+          # source-level density/landmark structure required by the city scene.
           for MODEL in new_york_midtown_avenue new_york_brownstone_street dubai_marina paris_boulevard_and_arch; do
-            npx gltf-transform optimize "$CITY_SCENE_DIR/$MODEL.glb" "$CITY_SCENE_DIR/$MODEL.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
-            npx gltf-transform dequantize "$CITY_SCENE_DIR/$MODEL.optimized.glb" "$CITY_SCENE_DIR/$MODEL.glb"
             test -s "$CITY_SCENE_DIR/$MODEL.glb"
           done
           # Additional realistic traffic silhouettes with authored interiors and separate wheels.
