@@ -440,6 +440,9 @@ jobs:
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
+      - name: Preflight every GDScript before functional tests
+        run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_script_parse_preflight.gd
+
       - name: Verify every authored GLB loads and instantiates in Godot
         run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_road_glb_assets.gd
 
