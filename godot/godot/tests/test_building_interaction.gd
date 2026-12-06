@@ -807,30 +807,18 @@ func _run_tests() -> void:
     await process_frame
     quit(0)
 
-func _count_nodes_with_prefix(root_node: Node, prefix: String) -> int:
-
 func _count_lod_meshes(root_node: Node, minimum_range: float) -> int:
-    var count := 0
-    var pending: Array[Node] = [root_node]
-    while not pending.is_empty():
-        var current: Node = pending.pop_back()
-        if current is MeshInstance3D:
-            var mesh_instance := current as MeshInstance3D
-            if mesh_instance.mesh != null and mesh_instance.visibility_range_end >= minimum_range:
-                count += 1
-        for child in current.get_children():
-            pending.append(child)
-    return count
-
-    var count := 0
-    var pending: Array[Node] = [root_node]
-    while not pending.is_empty():
-        var current: Node = pending.pop_back()
-        if str(current.name).begins_with(prefix):
-            count += 1
-        for child in current.get_children():
-            pending.append(child)
-    return count
+	var count := 0
+	var pending: Array[Node] = [root_node]
+	while not pending.is_empty():
+		var current: Node = pending.pop_back()
+		if current is MeshInstance3D:
+			var mesh_instance := current as MeshInstance3D
+			if mesh_instance.mesh != null and mesh_instance.visibility_range_end >= minimum_range:
+				count += 1
+		for child in current.get_children():
+			pending.append(child)
+	return count
 
 
 func _count_nodes_named(root_node: Node, target_name: String) -> int:
