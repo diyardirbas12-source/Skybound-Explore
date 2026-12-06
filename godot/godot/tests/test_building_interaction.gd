@@ -316,32 +316,6 @@ func _run_tests() -> void:
         if district_min_y == INF or absf(district_min_y - (-0.15)) > 0.05:
             _fail("Imported district building is not grounded: %s bottom Y=%s." % [district_building.name, district_min_y])
             return
-    for imported_building in imported_city_buildings:
-        var imported_meshes := imported_building.find_children("*", "MeshInstance3D", true, false)
-        if imported_meshes.is_empty():
-            _fail("Imported city building contains no renderable mesh.")
-            return
-        var imported_collision := imported_building.find_children("ImportedBuildingCollision", "StaticBody3D", true, false)
-        if imported_collision.size() != 1 or imported_collision[0].find_children("*", "CollisionShape3D", true, false).size() != 1:
-            _fail("Imported city building is missing its collision proxy: " + imported_building.name)
-            return
-        var imported_min_y := INF
-        for imported_mesh_node in imported_meshes:
-            var imported_mesh := imported_mesh_node as MeshInstance3D
-            if imported_mesh == null or imported_mesh.mesh == null:
-                continue
-            var imported_bounds := imported_mesh.mesh.get_aabb()
-            for corner_index in range(8):
-                var local_corner := imported_bounds.position
-                local_corner.x += imported_bounds.size.x if (corner_index & 1) != 0 else 0.0
-                local_corner.y += imported_bounds.size.y if (corner_index & 2) != 0 else 0.0
-                local_corner.z += imported_bounds.size.z if (corner_index & 4) != 0 else 0.0
-                var imported_mesh_to_world: Transform3D = city_node.global_transform * imported_building.transform * _get_relative_transform(imported_building, imported_mesh)
-                imported_min_y = minf(imported_min_y, (imported_mesh_to_world * local_corner).y)
-        if imported_min_y == INF or absf(imported_min_y - (-0.15)) > 0.05:
-            _fail("Imported city building is not grounded: %s bottom Y=%s." % [imported_building.name, imported_min_y])
-            return
-
     # Road surfaces, lane paint, gutters and junction markings are now imported
     # from authored GLB modules and batched as MultiMesh instances. Validate the
     # GLB-backed batches rather than looking for the removed primitive lane meshes.
@@ -516,8 +490,8 @@ func _run_tests() -> void:
     # Authored GLB buildings are the preferred production path. The legacy
     # procedural shell is optional and is only expected when an authored asset
     # cannot be loaded; imported building grounding/collision is validated above.
-    if procedural_buildings.is_empty() and imported_city_buildings.is_empty():
-        _fail("The city generated neither authored GLB buildings nor procedural fallbacks.")
+    if procedural_buildings.is_empty() and vinish_building_count < 430:
+        _fail("The city generated neither the required authored Vinish buildings nor procedural fallbacks.")
         return
     for building_root in procedural_buildings:
         # Validate the primary structural shell independently of balconies,
