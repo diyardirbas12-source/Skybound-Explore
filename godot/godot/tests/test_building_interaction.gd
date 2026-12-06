@@ -143,12 +143,22 @@ func _run_tests() -> void:
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
         _fail("The central park is not backed by its required authored GLB.")
         return
-    var skyline_tower_count := 0
-    for skyline_candidate in city_node.find_children("*", "Node3D", true, false):
-        if skyline_candidate.is_in_group("city_signature_tower"):
-            skyline_tower_count += 1
+    # Count the durable named marker in live sectors and inactive packed
+    # sectors. Runtime SceneTree groups are intentionally not used as serialized
+    # landmark identity.
+    var skyline_tower_count := _count_nodes_named(city_node, "CitySignatureTowerLandmark")
+    if sector_streamer != null and sector_streamer.has_method("get_inactive_packed_sectors"):
+        var inactive_skyline_sectors: Array = sector_streamer.call("get_inactive_packed_sectors")
+        for packed_variant in inactive_skyline_sectors:
+            var packed_skyline := packed_variant as PackedScene
+            if packed_skyline == null:
+                continue
+            var skyline_preview := packed_skyline.instantiate()
+            if skyline_preview != null:
+                skyline_tower_count += _count_nodes_named(skyline_preview, "CitySignatureTowerLandmark")
+                skyline_preview.free()
     if skyline_tower_count != 1:
-        _fail("The imported Vinish city districts must expose exactly one named skyline tower landmark.")
+        _fail("The imported Vinish city districts must expose exactly one serialized skyline landmark marker; found %d." % skyline_tower_count)
         return
     if city_node.find_children("CameraOnlyFoliageOccluder", "StaticBody3D", true, false).is_empty():
         _fail("Tree canopy camera-occlusion colliders are missing.")
@@ -822,6 +832,18 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _count_nodes_named(root_node: Node, target_name: String) -> int:
+    var count := 0
+    var pending: Array[Node] = [root_node]
+    while not pending.is_empty():
+        var current: Node = pending.pop_back()
+        if current.name == target_name:
+            count += 1
+        for child in current.get_children():
+            pending.append(child)
+    return count
+
 
 func _count_vinish_building_nodes(root_node: Node) -> int:
     var count := 0
