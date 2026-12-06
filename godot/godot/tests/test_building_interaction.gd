@@ -94,16 +94,17 @@ func _run_tests() -> void:
     var city_node := world.get_node("City")
     var city_building_count := 0
     var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
-    var loaded_district_names := PackedStringArray()
-    # District roots are explicitly grouped when attached by CityGenerator.
-    # Enumerate that authored group instead of relying on wildcard matching,
-    # which is not consistently supported by Node.find_children patterns.
-    for district_node in get_nodes_in_group("vinish_city_districts"):
-        if district_node is Node3D:
-            loaded_district_names.append(district_node.name)
+    # CityGenerator attaches each authored district as a direct child of City.
+    # Resolve the expected roots from that parent explicitly; this avoids
+    # depending on SceneTree group-index timing in headless validation.
     for required_name in district_names:
-        if not loaded_district_names.has(required_name):
+        var district_node := city_node.get_node_or_null(required_name) as Node3D
+        if district_node == null:
             _fail("Required complete Vinish city district is missing: " + required_name)
+            return
+        var district_meshes := district_node.find_children("*", "MeshInstance3D", true, false)
+        if district_meshes.is_empty():
+            _fail("Required Vinish city district contains no renderable meshes: " + required_name)
             return
     for building_node in city_node.find_children("*", "Node3D", true, false):
         if building_node.is_in_group("city_buildings"):
