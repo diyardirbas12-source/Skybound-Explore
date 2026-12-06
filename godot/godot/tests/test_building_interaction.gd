@@ -125,11 +125,38 @@ func _run_tests() -> void:
         if district_mesh_count <= 0:
             _fail("Required Vinish city district is absent from both resident City nodes and packed streaming sectors: " + required_name)
             return
+    # Count authored building nodes in every serialized sector as well as
+    # non-sector resident nodes. Active sector instances are represented by
+    # their PackedScene payload above, so exclude them here to avoid double count.
     for building_node in city_node.find_children("*", "Node3D", true, false):
-        if building_node.is_in_group("city_buildings"):
+        if not building_node.is_in_group("city_buildings"):
+            continue
+        var ancestor := building_node.get_parent()
+        var belongs_to_active_sector := false
+        while ancestor != null and ancestor != city_node:
+            if String(ancestor.name).begins_with("PackedSector_"):
+                belongs_to_active_sector = true
+                break
+            ancestor = ancestor.get_parent()
+        if not belongs_to_active_sector:
             city_building_count += 1
+
+    for packed_variant in packed_sector_scenes:
+        var packed_sector := packed_variant as PackedScene
+        if packed_sector == null:
+            continue
+        var sector_preview := packed_sector.instantiate()
+        if sector_preview == null:
+            continue
+        if sector_preview.is_in_group("city_buildings"):
+            city_building_count += 1
+        for building_node in sector_preview.find_children("*", "Node3D", true, false):
+            if building_node.is_in_group("city_buildings"):
+                city_building_count += 1
+        sector_preview.free()
+
     if city_building_count < 430:
-        _fail("The connected Vinish city requires at least 430 authored building nodes; found %d." % city_building_count)
+        _fail("The connected Vinish city requires at least 430 authored building nodes across resident and packed sectors; found %d." % city_building_count)
         return
 
     if city_node.get_node_or_null("AuthoredCentralPark") == null:
