@@ -94,25 +94,36 @@ func _run_tests() -> void:
     var city_node := world.get_node("City")
     var city_building_count := 0
     var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
-    # Resolve the authored districts recursively beneath City. The city
-    # generator may wrap imported scene roots in helper nodes during import;
-    # validating the descendant preserves the requirement that every district
-    # belongs to City without assuming a direct-child hierarchy.
+    var sector_streamer := city_node.get_node_or_null("SectorStreamer")
+    var packed_sector_scenes: Array = []
+    if sector_streamer != null and sector_streamer.has_method("get_all_packed_sectors"):
+        packed_sector_scenes = sector_streamer.call("get_all_packed_sectors")
+
+    # The sector streamer serializes distant authored districts into PackedScene
+    # sectors and frees their temporary live roots. Validate both resident roots
+    # and the actual packed sector payloads instead of assuming every district
+    # remains a live City child after streaming initialization.
     for required_name in district_names:
-        var district_node := city_node.find_child(required_name, true, false) as Node3D
-        if district_node == null:
-            var world_match := world.find_child(required_name, true, false)
-            if world_match != null:
-                _fail("Vinish city district exists outside City: " + required_name)
-            else:
-                _fail("Required complete Vinish city district is missing from City descendants: " + required_name)
-            return
-        if not city_node.is_ancestor_of(district_node):
-            _fail("Vinish city district is not parented under City: " + required_name)
-            return
-        var district_meshes := district_node.find_children("*", "MeshInstance3D", true, false)
-        if district_meshes.is_empty():
-            _fail("Required Vinish city district contains no renderable meshes: " + required_name)
+        var district_mesh_count := 0
+        var resident_district := city_node.find_child(required_name, true, false) as Node3D
+        if resident_district != null:
+            district_mesh_count = resident_district.find_children("*", "MeshInstance3D", true, false).size()
+        else:
+            for packed_variant in packed_sector_scenes:
+                var packed_sector := packed_variant as PackedScene
+                if packed_sector == null:
+                    continue
+                var sector_preview := packed_sector.instantiate() as Node3D
+                if sector_preview == null:
+                    continue
+                var packed_district := sector_preview.find_child(required_name, true, false) as Node3D
+                if packed_district != null:
+                    district_mesh_count = packed_district.find_children("*", "MeshInstance3D", true, false).size()
+                    sector_preview.free()
+                    break
+                sector_preview.free()
+        if district_mesh_count <= 0:
+            _fail("Required Vinish city district is absent from both resident City nodes and packed streaming sectors: " + required_name)
             return
     for building_node in city_node.find_children("*", "Node3D", true, false):
         if building_node.is_in_group("city_buildings"):
