@@ -98,7 +98,7 @@ func _run_tests() -> void:
     # District roots are explicitly grouped when attached by CityGenerator.
     # Enumerate that authored group instead of relying on wildcard matching,
     # which is not consistently supported by Node.find_children patterns.
-    for district_node in get_tree().get_nodes_in_group("vinish_city_districts"):
+    for district_node in get_nodes_in_group("vinish_city_districts"):
         if district_node is Node3D:
             loaded_district_names.append(district_node.name)
     for required_name in district_names:
