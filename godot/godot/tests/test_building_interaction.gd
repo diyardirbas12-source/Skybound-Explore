@@ -93,6 +93,7 @@ func _run_tests() -> void:
         return
     var city_node := world.get_node("City")
     var vinish_building_count := 0
+    var vinish_authored_tree_count := 0
     var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
     var sector_streamer := city_node.get_node_or_null("SectorStreamer")
     var packed_sector_scenes: Array = []
@@ -131,8 +132,10 @@ func _run_tests() -> void:
         # pre-pack inventory is authoritative, so inspect every serialized
         # descendant by its original source name.
         var district_count := _count_vinish_building_nodes(district)
-        print("VINISH_DISTRICT_TEST_COUNT: %s buildings=%d" % [required_name, district_count])
+        var district_tree_count := _count_authored_tree_nodes(district)
+        print("VINISH_DISTRICT_TEST_COUNT: %s buildings=%d trees=%d" % [required_name, district_count, district_tree_count])
         vinish_building_count += district_count
+        vinish_authored_tree_count += district_tree_count
         if preview_to_free != null:
             preview_to_free.free()
 
@@ -264,10 +267,18 @@ func _run_tests() -> void:
     if city_node.find_children("WaterfrontResidentialInfill_*", "Node3D", true, false).size() != 4:
         _fail("The waterfront skyline is missing four secondary residential buildings.")
         return
-    var authored_tree_count := get_nodes_in_group("city_trees").size()
-    print("Authored city tree count: ", authored_tree_count)
+    # Count both the park's generated, source-backed broadleaf GLBs and the
+    # original tree objects embedded in the four Vinish district GLBs. District
+    # roots may be resident or stored in PackedScenes, so count them while each
+    # district is inspected above rather than relying on live SceneTree groups.
+    var authored_tree_count := get_nodes_in_group("city_trees").size() + vinish_authored_tree_count
+    print("Authored city tree count: %d (park=%d, Vinish districts=%d)" % [
+        authored_tree_count,
+        get_nodes_in_group("city_trees").size(),
+        vinish_authored_tree_count
+    ])
     if authored_tree_count < 30:
-        _fail("The city must include at least 30 authored trees; found %d." % authored_tree_count)
+        _fail("The city must include at least 30 authored trees across park and original Vinish districts; found %d." % authored_tree_count)
         return
     if city_node.find_children("RuinsVine_*", "Node3D", true, false).size() != 12:
         _fail("The derelict district must place three hanging vine GLBs on each ruined landmark.")
@@ -780,6 +791,21 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _count_authored_tree_nodes(root_node: Node) -> int:
+    var count := 0
+    var pending: Array[Node] = [root_node]
+    while not pending.is_empty():
+        var current: Node = pending.pop_back()
+        var node_name := str(current.name).to_lower()
+        if node_name == "street_tree" or node_name.begins_with("street_tree_") \
+        or node_name == "plane_tree" or node_name.begins_with("plane_tree_") \
+        or node_name == "palm" or node_name.begins_with("palm_"):
+            count += 1
+        for child in current.get_children():
+            pending.append(child)
+    return count
+
 
 func _count_lod_meshes(root_node: Node, minimum_range: float) -> int:
     var count := 0
