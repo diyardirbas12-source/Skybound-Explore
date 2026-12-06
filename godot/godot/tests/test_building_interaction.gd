@@ -239,9 +239,23 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(house_path) or not (load(house_path) is PackedScene):
             _fail("A detailed residential house GLB failed to import: " + house_path)
             return
-    var placed_residential_houses := city_node.find_children("ImportedCityBuilding_houses_*", "Node3D", true, false)
-    if placed_residential_houses.size() < 8:
-        _fail("The residential street must place eight imported houses; found %d." % placed_residential_houses.size())
+    # Residential houses are deliberately packed by SectorStreamer because
+    # their ImportedCityBuilding_* roots are streamable. Validate the serialized
+    # sector resources, not only the currently active SceneTree.
+    var placed_residential_house_count := 0
+    if packed_sector_scenes.is_empty():
+        placed_residential_house_count = _count_nodes_with_prefix(city_node, "ImportedCityBuilding_houses_")
+    else:
+        for packed_variant in packed_sector_scenes:
+            var house_sector := packed_variant as PackedScene
+            if house_sector == null:
+                continue
+            var house_preview := house_sector.instantiate()
+            if house_preview != null:
+                placed_residential_house_count += _count_nodes_with_prefix(house_preview, "ImportedCityBuilding_houses_")
+                house_preview.free()
+    if placed_residential_house_count < 8:
+        _fail("The residential street must serialize eight imported houses across its streamed sectors; found %d." % placed_residential_house_count)
         return
     var parked_residential_cars := city_node.find_children("ResidentialParkedCar_*", "Node3D", true, false)
     if parked_residential_cars.size() < 4:
@@ -832,6 +846,18 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _count_nodes_with_prefix(root_node: Node, prefix: String) -> int:
+    var count := 0
+    var pending: Array[Node] = [root_node]
+    while not pending.is_empty():
+        var current: Node = pending.pop_back()
+        if str(current.name).begins_with(prefix):
+            count += 1
+        for child in current.get_children():
+            pending.append(child)
+    return count
+
 
 func _count_nodes_named(root_node: Node, target_name: String) -> int:
     var count := 0
