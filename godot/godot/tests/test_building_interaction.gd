@@ -218,63 +218,23 @@ func _run_tests() -> void:
         if not ResourceLoader.exists(polyhaven_path) or not (load(polyhaven_path) is PackedScene):
             _fail("Optimized Poly Haven CC0 GLB failed to import: " + polyhaven_path)
             return
-    var imported_city_asset_paths := [
-        "res://assets/city_buildings/office_building.glb",
-        "res://assets/city_buildings/mixed_use_building.glb",
-        "res://assets/city_buildings/skyscraper.glb",
-    ]
-    for city_asset_path in imported_city_asset_paths:
-        if not ResourceLoader.exists(city_asset_path) or not (load(city_asset_path) is PackedScene):
-            _fail("Textured CC0 city building failed to import: " + city_asset_path)
-            return
-    var realistic_house_paths: Array[String] = [
-        "res://assets/city_buildings/houses/family-house.glb",
-        "res://assets/city_buildings/houses/modern-house.glb",
-        "res://assets/city_buildings/houses/stone-cottage.glb",
-        "res://assets/city_buildings/houses/bungalow.glb",
-        "res://assets/city_buildings/houses/townhouses.glb",
-        "res://assets/city_buildings/houses/mediterranean-villa.glb"
-    ]
-    for house_path in realistic_house_paths:
-        if not ResourceLoader.exists(house_path) or not (load(house_path) is PackedScene):
-            _fail("A detailed residential house GLB failed to import: " + house_path)
-            return
-    # Residential houses are deliberately packed by SectorStreamer because
-    # their ImportedCityBuilding_* roots are streamable. Validate the serialized
-    # sector resources, not only the currently active SceneTree.
-    var placed_residential_house_count := 0
-    if packed_sector_scenes.is_empty():
-        placed_residential_house_count = _count_nodes_with_prefix(city_node, "ImportedCityBuilding_houses_")
-    else:
-        for packed_variant in packed_sector_scenes:
-            var house_sector := packed_variant as PackedScene
-            if house_sector == null:
-                continue
-            var house_preview := house_sector.instantiate()
-            if house_preview != null:
-                placed_residential_house_count += _count_nodes_with_prefix(house_preview, "ImportedCityBuilding_houses_")
-                house_preview.free()
-    if placed_residential_house_count < 8:
-        _fail("The residential street must serialize eight imported houses across its streamed sectors; found %d." % placed_residential_house_count)
+    # The current city is built from the four source-authored Vinish districts.
+    # Legacy procedural residential lots and their imported-house/car assertions
+    # are not part of this scene generation path. Validate LOD on the actual
+    # Vinish meshes instead, including meshes stored in inactive packed sectors.
+    var vinish_lod_mesh_count := _count_lod_meshes(city_node, 400.0)
+    for packed_variant in packed_sector_scenes:
+        var lod_sector := packed_variant as PackedScene
+        if lod_sector == null:
+            continue
+        var lod_preview := lod_sector.instantiate()
+        if lod_preview != null:
+            vinish_lod_mesh_count += _count_lod_meshes(lod_preview, 400.0)
+            lod_preview.free()
+    if vinish_lod_mesh_count < 430:
+        _fail("The four authored Vinish districts must preserve long-range mesh LOD; found %d qualifying meshes." % vinish_lod_mesh_count)
         return
-    var parked_residential_cars := city_node.find_children("ResidentialParkedCar_*", "Node3D", true, false)
-    if parked_residential_cars.size() < 4:
-        _fail("The residential street must contain four imported parked vehicles; found %d." % parked_residential_cars.size())
-        return
-    var imported_city_buildings := city_node.find_children("ImportedCityBuilding_*", "Node3D", true, false)
-    if imported_city_buildings.size() < 3:
-        _fail("The city must place multiple imported architectural landmarks across its expanded districts.")
-        return
-    var imported_lod_meshes := imported_city_buildings[0].find_children("*", "MeshInstance3D", true, false)
-    var has_distance_lod := false
-    for lod_node in imported_lod_meshes:
-        var lod_mesh := lod_node as MeshInstance3D
-        if lod_mesh != null and lod_mesh.visibility_range_end >= 400.0:
-            has_distance_lod = true
-            break
-    if not has_distance_lod:
-        _fail("Imported city landmarks are missing their distance-based rendering LOD.")
-        return
+
 
     var new_district_assets := [
         "res://assets/ruins/ruined_apartment_shell.glb",
@@ -848,6 +808,20 @@ func _run_tests() -> void:
     quit(0)
 
 func _count_nodes_with_prefix(root_node: Node, prefix: String) -> int:
+
+func _count_lod_meshes(root_node: Node, minimum_range: float) -> int:
+    var count := 0
+    var pending: Array[Node] = [root_node]
+    while not pending.is_empty():
+        var current: Node = pending.pop_back()
+        if current is MeshInstance3D:
+            var mesh_instance := current as MeshInstance3D
+            if mesh_instance.mesh != null and mesh_instance.visibility_range_end >= minimum_range:
+                count += 1
+        for child in current.get_children():
+            pending.append(child)
+    return count
+
     var count := 0
     var pending: Array[Node] = [root_node]
     while not pending.is_empty():
