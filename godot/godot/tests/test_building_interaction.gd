@@ -592,7 +592,7 @@ func _run_tests() -> void:
         _fail("City environment updates are not throttled for mobile performance.")
         return
 
-    var sector_streamer := city_node.get_node_or_null("SectorStreamer")
+    sector_streamer = city_node.get_node_or_null("SectorStreamer")
     if sector_streamer == null or not sector_streamer.has_method("get_active_sector_count") or int(sector_streamer.call("get_indexed_sector_count")) < 1 or int(sector_streamer.call("get_active_sector_count")) < 1:
         _fail("City sector streaming did not index and activate nearby sectors.")
         return
