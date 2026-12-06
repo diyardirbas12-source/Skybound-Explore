@@ -5,7 +5,7 @@ extends Node3D
 @export_range(4, 24, 1) var pedestrian_count: int = 16
 @export var walk_speed_min: float = 1.0
 @export var walk_speed_max: float = 1.7
-@export var sidewalk_radii: Array[float] = [35.0, 81.0, 138.0, 198.0]
+@export var sidewalk_radii: Array[float] = [35.0, 81.0, 138.0, 198.0, 293.0, 383.0, 438.0]
 @export var random_seed: int = 19027
 @export var player_notice_distance: float = 5.5
 @export var vehicle_notice_distance: float = 10.0
