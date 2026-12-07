@@ -313,7 +313,7 @@ jobs:
           # Jacaranda adds a broad flowering-canopy silhouette; Island Tree 01
           # adds a coastal, wind-shaped canopy for waterfront planting.
           python .github/scripts/download_polyhaven_model.py jacaranda_tree "$POLYHAVEN_DIR/jacaranda_tree.source.glb" 2k
-          npx gltf-transform optimize "$POLYHAVEN_DIR/jacaranda_tree.source.glb" "$POLYHAVEN_DIR/jacaranda_tree.glb" --simplify-ratio 0.35 --simplify-error 0.008 --texture-size 1024 --texture-compress webp --compress quantize
+          npx gltf-transform optimize "$POLYHAVEN_DIR/jacaranda_tree.source.glb" "$POLYHAVEN_DIR/jacaranda_tree.glb" --simplify-ratio 0.35 --simplify-error 0.008 --texture-size 512 --texture-compress webp --compress quantize
           rm "$POLYHAVEN_DIR/jacaranda_tree.source.glb"
           python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/jacaranda_tree.glb"
           test -s "$POLYHAVEN_DIR/jacaranda_tree.glb"
