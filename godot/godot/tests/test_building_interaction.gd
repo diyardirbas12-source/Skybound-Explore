@@ -11,7 +11,12 @@ func _run_tests() -> void:
     var world := MAIN_SCENE.instantiate()
     _test_world = world
     root.add_child(world)
-    await process_frame
+    # City generation is intentionally spread across frames on Android.
+    # Wait for the real completion signal before asserting district inventory;
+    # a fixed two-frame delay races the asynchronous GLB district loader.
+    var city_initialization := world.get_node("City")
+    await city_initialization.world_ready
+    await process_frame # allow deferred sector-streamer indexing to finish
     await physics_frame
     await physics_frame
 
