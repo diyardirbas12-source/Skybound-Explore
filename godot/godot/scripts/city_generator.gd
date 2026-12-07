@@ -267,10 +267,10 @@ func _build_vinish_city_districts() -> void:
     # building belts. Each imported scene is centered, grounded and uniformly
     # fitted to its own city block without changing project or mobile settings.
     var districts: Array[Dictionary] = [
-        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-210.0, 0.0, -210.0), "yaw": 0.0, "footprint": 220.0, "height": 180.0},
-        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-210.0, 0.0, 210.0), "yaw": PI * 0.5, "footprint": 210.0, "height": 65.0},
-        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(210.0, 0.0, -210.0), "yaw": 0.0, "footprint": 220.0, "height": 65.0},
-        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(210.0, 0.0, 210.0), "yaw": 0.0, "footprint": 210.0, "height": 180.0}
+        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-220.0, 0.0, -220.0), "yaw": 0.0, "footprint": 400.0, "height": 268.64},
+        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-220.0, 0.0, 220.0), "yaw": PI * 0.5, "footprint": 320.0, "height": 31.76},
+        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(220.0, 0.0, -220.0), "yaw": 0.0, "footprint": 400.0, "height": 54.60},
+        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(220.0, 0.0, 220.0), "yaw": 0.0, "footprint": 360.0, "height": 252.0}
     ]
     var imported_building_total := 0
     var imported_mesh_total := 0
