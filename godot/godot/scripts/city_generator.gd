@@ -24,18 +24,40 @@ var street_lights: Array[OmniLight3D] = []
 func _ready() -> void:
     rng.seed = seed_value
     day_phase = starting_day_phase
-    _build_ground()
+
+    # Stage expensive world construction across rendered frames. Building the
+    # whole 920 m city in one _ready() call can starve Android's UI thread and
+    # trigger the OS watchdog before the first frame is presented.
+    print("WORLD_INIT_STAGE: terrain")
+    await _build_ground()
+    await get_tree().process_frame
+
+    print("WORLD_INIT_STAGE: ring_roads")
     _build_ring_roads()
-    _build_ring_sidewalks()
+    await get_tree().process_frame
+
+    print("WORLD_INIT_STAGE: radial_roads")
     _build_radial_roads()
+    await get_tree().process_frame
+
+    _build_ring_sidewalks()
     _build_road_surface_details()
-    _build_vinish_city_districts()
+
+    print("WORLD_INIT_STAGE: authored_districts")
+    await _build_vinish_city_districts()
+    await get_tree().process_frame
+
+    print("WORLD_INIT_STAGE: landmarks")
     _build_enterable_building()
     _build_central_plaza()
+    await get_tree().process_frame
+
+    print("WORLD_INIT_STAGE: lighting_and_props")
     _build_lighting()
     _build_street_lighting()
     _build_modular_urban_props()
     _install_runtime_world_systems()
+    print("WORLD_INIT_COMPLETE")
 
 func _install_runtime_world_systems() -> void:
     var player_node := get_parent().get_node_or_null("Player") as Node3D
@@ -94,6 +116,9 @@ func _build_ground() -> void:
                     )
                     _append_glb_mesh_parts(terrain_parts, Transform3D(Basis.IDENTITY, translation), batches)
             _flush_glb_mesh_batches(batches, "AuthoredTerrainGround_%02d_%02d" % [chunk_x, chunk_z])
+            # Yield after each 100 m terrain chunk so Android can render and
+            # process input instead of monopolising the main thread.
+            await get_tree().process_frame
 
     # The terrain mesh is visual-only; one collision slab supports the whole playable city.
     var ground_body := StaticBody3D.new()
@@ -364,6 +389,10 @@ func _build_vinish_city_districts() -> void:
         print("VINISH_DISTRICT_FITTED: %s source_bounds=%s scale=%.5f world_position=%s meshes=%d" % [
             district.name, local_bounds, uniform_scale, district.position, mesh_nodes.size()
         ])
+        # Load one authored district per frame. The four source GLBs remain
+        # unchanged; only their instantiation is staggered to reduce startup
+        # spikes on memory-constrained Android devices.
+        await get_tree().process_frame
 
     if imported_building_total < 430:
         push_error("Vinish city districts are not sufficiently dense: expected at least 430 authored building nodes, found %d." % imported_building_total)
