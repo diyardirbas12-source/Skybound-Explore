@@ -2,6 +2,13 @@ name: Godot Android Build
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "godot/godot/**"
+      - ".github/workflows/godot-android.yml"
+      - ".github/scripts/**"
+# CI also validates the current PR head after authored-asset test updates.
   push:
     branches: [main]
     paths:
@@ -32,6 +39,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Print each exact asset URL in CI logs so unavailable upstream files can be fixed precisely.
+          set -x
           ASSET_BASE="https://raw.githubusercontent.com/petroulacl/fps-buildings-env-kit/1dd8e932402deb82422920df2e7fd079391e55d3/buildings/kenney-city-kit-suburban/Models/GLB%20format"
           TARGET="godot/godot/assets/kenney_city_kit"
           mkdir -p "$TARGET"
@@ -39,6 +48,16 @@ jobs:
             curl --fail --location --retry 3 "$ASSET_BASE/building-type-$MODEL.glb" -o "$TARGET/building-type-$MODEL.glb"
             test "$(stat -c%s "$TARGET/building-type-$MODEL.glb")" -gt 10000
           done
+
+          # Pinned CC0 city-road modules: four-lane worn asphalt with authored
+          # concrete gutters, plus the matching scramble-crossing junction tile.
+          ROAD_DIR="godot/godot/assets/roads"
+          mkdir -p "$ROAD_DIR"
+          curl --fail --location --retry 3 "https://tevy.dev/models/four-lane-city-road-12-m/v1/lod0.glb" -o "$ROAD_DIR/four_lane_city_road.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/scramble-crossing-junction-box/v1/lod0.glb" -o "$ROAD_DIR/scramble_crossing_junction.glb"
+          test "$(stat -c%s "$ROAD_DIR/four_lane_city_road.glb")" -gt 500000
+          test "$(stat -c%s "$ROAD_DIR/scramble_crossing_junction.glb")" -gt 500000
+
           # Kenney Car Kit 3.1 CC0 vehicles (pinned source revision and SHA-256).
           VEHICLE_DIR="godot/godot/assets/vehicles"
           mkdir -p "$VEHICLE_DIR"
@@ -58,10 +77,9 @@ jobs:
           curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/town-midrise-office-external-stair-building/7a5a89e592d4/glb.glb?dl=1" -o "godot/godot/assets/town_midrise_office.glb"
           test "$(stat -c%s godot/godot/assets/town_midrise_office.glb)" -gt 1000000
 
-          # Optional third-party architecture downloads. These hosts can be
-          # intermittently unavailable in CI; pinned CC0 building assets and
-          # procedural fallbacks remain available, so mirror outages must not
-          # abort Android builds.
+          # Supplemental architecture downloads are optional only when the
+          # corresponding authored GLB is not part of the active scene. Required
+          # scene assets are downloaded and validated separately with fail-closed checks.
           CITY_DIR="godot/godot/assets/city_buildings"
           mkdir -p "$CITY_DIR"
           download_optional() {
@@ -86,6 +104,12 @@ jobs:
           curl --fail --location --retry 3 "https://grab3d.com/dl/office-building/office-building.glb" -o "$CITY_DIR/office_building.glb"
           curl --fail --location --retry 3 "https://grab3d.com/dl/mixed-use-building/mixed-use-building.glb" -o "$CITY_DIR/mixed_use_building.glb"
           curl --fail --location --retry 3 "https://grab3d.com/dl/skyscraper/skyscraper.glb" -o "$CITY_DIR/skyscraper.glb"
+          # This CC0 tower's direct file endpoint currently returns HTTP 404.
+          # Keep the optional asset when the provider restores it; otherwise use the
+          # already-pinned authored skyscraper GLB for the signature skyline lot.
+          download_optional "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" "$CITY_DIR/tokyo_highrise_grid_facade_tower.glb" 500000
+          # The Tokyo tower is optional while its upstream endpoint returns 404.
+          # The city generator uses the required authored skyscraper GLB for that lot.
           test "$(stat -c%s "$CITY_DIR/office_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/mixed_use_building.glb")" -gt 500000
           test "$(stat -c%s "$CITY_DIR/skyscraper.glb")" -gt 500000
@@ -98,6 +122,25 @@ jobs:
           for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
             curl --fail --location --retry 3 "https://models.vinish.dev/houses/$MODEL.glb" -o "$HOUSE_DIR/$MODEL.glb"
             test "$(stat -c%s "$HOUSE_DIR/$MODEL.glb")" -gt 250000
+          done
+          # Complete real-scale Vinish.Dev city districts (CC BY 4.0).
+          CITY_SCENE_DIR="godot/godot/assets/city_scenes"
+          mkdir -p "$CITY_SCENE_DIR"
+          # Vinish serves these scene downloads through its own page-origin JavaScript.
+          # Use a real headless browser to click each official Download GLB control;
+          # direct curl requests to guessed storage paths returned HTTP 404.
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          node .github/scripts/download_vinish_scenes.mjs "$CITY_SCENE_DIR"
+          test "$(stat -c%s "$CITY_SCENE_DIR/new_york_midtown_avenue.glb")" -gt 9000000
+          test "$(stat -c%s "$CITY_SCENE_DIR/new_york_brownstone_street.glb")" -gt 4500000
+          test "$(stat -c%s "$CITY_SCENE_DIR/dubai_marina.glb")" -gt 2000000
+          test "$(stat -c%s "$CITY_SCENE_DIR/paris_boulevard_and_arch.glb")" -gt 2800000
+          # Preserve the source GLB node hierarchy and authored building names.
+          # Mesh-optimization can merge repeated building objects and destroy the
+          # source-level density/landmark structure required by the city scene.
+          for MODEL in new_york_midtown_avenue new_york_brownstone_street dubai_marina paris_boulevard_and_arch; do
+            test -s "$CITY_SCENE_DIR/$MODEL.glb"
           done
           # Additional realistic traffic silhouettes with authored interiors and separate wheels.
           for MODEL in sport-sedan boxy-off-roader rear-engine-sports-coupe hot-hatchback; do
@@ -112,14 +155,6 @@ jobs:
             test "$(stat -c%s "$PEOPLE_DIR/$MODEL.glb")" -gt 650000
           done
 
-          # Realistic CC0 downtown landmarks: textured Japanese-style office,
-          # rounded retail tower and mixed-use podium high-rise.
-          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-highrise-grid-facade-tower-kit/a97416ba3297/glb.glb?dl=1" -o "$CITY_DIR/tokyo_grid_tower.glb"
-          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-fashion-building-rounded-corner-kit/0ee2d9f1833b/glb.glb?dl=1" -o "$CITY_DIR/tokyo_rounded_corner.glb"
-          curl --fail --location --retry 3 "https://3d-api.freegameui.net/files/models/tokyo-highrise-mixeduse-podium-tower-kit/1abe34980ece/glb.glb?dl=1" -o "$CITY_DIR/tokyo_mixeduse_tower.glb"
-          test "$(stat -c%s "$CITY_DIR/tokyo_grid_tower.glb")" -gt 1000000
-          test "$(stat -c%s "$CITY_DIR/tokyo_rounded_corner.glb")" -gt 1000000
-          test "$(stat -c%s "$CITY_DIR/tokyo_mixeduse_tower.glb")" -gt 1000000
 
           # Authored CC0 derelict buildings, hanging vines, ground ivy and rubble.
           RUINS_DIR="godot/godot/assets/ruins"
@@ -177,7 +212,7 @@ jobs:
           test "$(stat -c%s "$CHARACTER_DIR/clothing_jeans.glb")" -gt 100000
           test "$(stat -c%s "$CHARACTER_DIR/clothing_shoes.glb")" -gt 100000
 
-      - name: Generate modular urban GLB prop pack
+      - name: Download authored urban GLB assemblies
         shell: bash
         run: |
           set -euo pipefail
@@ -185,17 +220,29 @@ jobs:
           # directories here rather than relying on variables from download step.
           CITY_DIR="godot/godot/assets/city_buildings"
           VEHICLE_DIR="godot/godot/assets/vehicles"
-          python -m pip install --user --quiet trimesh numpy
           npm install --no-save @gltf-transform/core @gltf-transform/extensions @gltf-transform/functions @gltf-transform/cli meshoptimizer
-          python .github/scripts/generate_urban_assets.py
-          test -s godot/godot/assets/urban_modular/street_bench.glb
-          test -s godot/godot/assets/urban_modular/street_bin.glb
-          test -s godot/godot/assets/urban_modular/street_lamp_modular.glb
-          test -s godot/godot/assets/urban_modular/bus_shelter.glb
-          test -s godot/godot/assets/urban_modular/street_bollard.glb
-          test -s godot/godot/assets/urban_modular/utility_cabinet.glb
-          test -s godot/godot/assets/urban_modular/street_planter.glb
-          test -s godot/godot/assets/urban_modular/street_hydrant.glb
+          # The pinned Tevy road GLBs use EXT_meshopt_compression and
+          # KHR_mesh_quantization, which the project's Godot importer does not
+          # support. Decode/repack them to standard GLB before Godot import.
+          ROAD_DIR="godot/godot/assets/roads"
+          for MODEL in four_lane_city_road scramble_crossing_junction; do
+            npx gltf-transform optimize "$ROAD_DIR/$MODEL.glb" "$ROAD_DIR/$MODEL.meshopt-decoded.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            # optimize() decodes EXT_meshopt_compression but preserves the
+            # quantized integer vertex attributes. Godot 4.7.2 rejects the
+            # required KHR_mesh_quantization extension, so explicitly restore
+            # float attributes and remove that extension before import.
+            npx gltf-transform dequantize "$ROAD_DIR/$MODEL.meshopt-decoded.glb" "$ROAD_DIR/$MODEL.godot.glb"
+            mv "$ROAD_DIR/$MODEL.godot.glb" "$ROAD_DIR/$MODEL.glb"
+            rm "$ROAD_DIR/$MODEL.meshopt-decoded.glb"
+          done
+          # Authored CC0 GLB assemblies; no procedural urban asset exporter.
+          WATERFRONT_DIR="godot/godot/assets/waterfront"
+          URBAN_DIR="godot/godot/assets/urban_modular"
+          mkdir -p "$WATERFRONT_DIR" "$URBAN_DIR"
+          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/waterfront-tile-with-promenade-be79c922/download" -o "$WATERFRONT_DIR/waterfront_tile_with_promenade.glb"
+          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/sidewalk-and-street-furniture-kit-1d4f6cc5/download" -o "$URBAN_DIR/sidewalk_and_street_furniture_kit.glb"
+          test "$(stat -c%s "$WATERFRONT_DIR/waterfront_tile_with_promenade.glb")" -gt 500000
+          test "$(stat -c%s "$URBAN_DIR/sidewalk_and_street_furniture_kit.glb")" -gt 1500000
           # Bake source node offsets into mesh geometry and normalize the realistic
           # CC0 office model to a centered, ground-level Y-up pivot before import.
           python .github/scripts/normalize_office_glb.py godot/godot/assets/town_midrise_office.glb
@@ -212,7 +259,7 @@ jobs:
             mv "$VEHICLE_DIR/$MODEL.optimized.glb" "$VEHICLE_DIR/$MODEL.glb"
           done
 
-          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_mixeduse_tower; do
+          for MODEL in office_building mixed_use_building skyscraper tokyo_highrise_grid_facade_tower; do
             MODEL_PATH="godot/godot/assets/city_buildings/$MODEL.glb"
             # The first three models are optional downloads. Never fail the
             # entire Android pipeline when their third-party host is unavailable;
@@ -248,26 +295,90 @@ jobs:
             python .github/scripts/normalize_grounded_glb.py "godot/godot/assets/waterfront/$MODEL.glb"
           done
 
-          # Human-authored Poly Haven CC0 assets: detailed cast-iron street lamp
-          # and a scanned broadleaf hero tree. Download glTF at 2K, bundle to GLB,
-          # then optimize geometry/textures for the Android runtime.
+          # Poly Haven CC0 broadleaf tree used by the park species rotation.
+          # The visible street-light poles are already supplied by the required
+          # authored sidewalk/street-furniture GLB, so do not download an unused
+          # second lamp asset into every Android build.
           POLYHAVEN_DIR="godot/godot/assets/polyhaven"
           mkdir -p "$POLYHAVEN_DIR"
-          python .github/scripts/download_polyhaven_model.py street_lamp_01 "$POLYHAVEN_DIR/street_lamp_01.glb" 2k
           python .github/scripts/download_polyhaven_model.py tree_small_02 "$POLYHAVEN_DIR/tree_small_02.source.glb" 2k
-          # Source glTF folders are temporary build inputs and must never be imported by Godot.
-          test ! -d "$POLYHAVEN_DIR/street_lamp_01_source"
           test ! -d "$POLYHAVEN_DIR/tree_small_02_source"
-          npx gltf-transform optimize "$POLYHAVEN_DIR/street_lamp_01.glb" "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress quantize
-          mv "$POLYHAVEN_DIR/street_lamp_01.optimized.glb" "$POLYHAVEN_DIR/street_lamp_01.glb"
           npx gltf-transform optimize "$POLYHAVEN_DIR/tree_small_02.source.glb" "$POLYHAVEN_DIR/tree_small_02.glb" --simplify-ratio 0.02 --simplify-error 0.01 --texture-size 1024 --texture-compress webp --compress quantize
           rm "$POLYHAVEN_DIR/tree_small_02.source.glb"
-          python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/street_lamp_01.glb"
           python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/tree_small_02.glb"
-          test -s "$POLYHAVEN_DIR/street_lamp_01.glb"
           test -s "$POLYHAVEN_DIR/tree_small_02.glb"
-          test "$(stat -c%s "$POLYHAVEN_DIR/street_lamp_01.glb")" -lt 20000000
           test "$(stat -c%s "$POLYHAVEN_DIR/tree_small_02.glb")" -lt 30000000
+
+          # Two additional high-detail CC0 tree species from Poly Haven.
+          # Jacaranda adds a broad flowering-canopy silhouette; Island Tree 01
+          # adds a coastal, wind-shaped canopy for waterfront planting.
+          python .github/scripts/download_polyhaven_model.py jacaranda_tree "$POLYHAVEN_DIR/jacaranda_tree.source.glb" 2k
+          npx gltf-transform optimize "$POLYHAVEN_DIR/jacaranda_tree.source.glb" "$POLYHAVEN_DIR/jacaranda_tree.glb" --simplify-ratio 0.08 --simplify-error 0.015 --texture-size 128 --texture-compress webp --compress quantize
+          rm "$POLYHAVEN_DIR/jacaranda_tree.source.glb"
+          python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/jacaranda_tree.glb"
+          test -s "$POLYHAVEN_DIR/jacaranda_tree.glb"
+          test "$(stat -c%s "$POLYHAVEN_DIR/jacaranda_tree.glb")" -lt 30000000
+
+          python .github/scripts/download_polyhaven_model.py island_tree_01 "$POLYHAVEN_DIR/island_tree_01.source.glb" 2k
+          npx gltf-transform optimize "$POLYHAVEN_DIR/island_tree_01.source.glb" "$POLYHAVEN_DIR/island_tree_01.glb" --simplify-ratio 0.025 --simplify-error 0.008 --texture-size 1024 --texture-compress webp --compress quantize
+          rm "$POLYHAVEN_DIR/island_tree_01.source.glb"
+          python .github/scripts/normalize_grounded_glb.py "$POLYHAVEN_DIR/island_tree_01.glb"
+          test -s "$POLYHAVEN_DIR/island_tree_01.glb"
+          test "$(stat -c%s "$POLYHAVEN_DIR/island_tree_01.glb")" -lt 30000000
+
+          # Five authored CC0 interiors replace the former box-built room shells and furniture.
+          INTERIOR_DIR="godot/godot/assets/interiors"
+          mkdir -p "$INTERIOR_DIR"
+          curl --fail --location --retry 3 "https://tevy.dev/models/apartment-room/v2/lod0.glb" -o "$INTERIOR_DIR/civic_house.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/village-shop/v2/lod0.glb" -o "$INTERIOR_DIR/market_hall.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/meeting-room/v2/lod0.glb" -o "$INTERIOR_DIR/community_house.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/hospital-ward/v2/lod0.glb" -o "$INTERIOR_DIR/clinic.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/workshop-building/v2/lod0.glb" -o "$INTERIOR_DIR/auto_workshop.glb"
+          test "$(stat -c%s "$INTERIOR_DIR/civic_house.glb")" -gt 700000
+          test "$(stat -c%s "$INTERIOR_DIR/market_hall.glb")" -gt 250000
+          test "$(stat -c%s "$INTERIOR_DIR/community_house.glb")" -gt 500000
+          test "$(stat -c%s "$INTERIOR_DIR/clinic.glb")" -gt 1000000
+          test "$(stat -c%s "$INTERIOR_DIR/auto_workshop.glb")" -gt 1000000
+          for MODEL in civic_house market_hall community_house clinic auto_workshop; do
+            npx gltf-transform optimize "$INTERIOR_DIR/$MODEL.glb" "$INTERIOR_DIR/$MODEL.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            npx gltf-transform dequantize "$INTERIOR_DIR/$MODEL.optimized.glb" "$INTERIOR_DIR/$MODEL.dequantized.glb"
+            mv "$INTERIOR_DIR/$MODEL.dequantized.glb" "$INTERIOR_DIR/$MODEL.glb"
+            rm "$INTERIOR_DIR/$MODEL.optimized.glb"
+            test -s "$INTERIOR_DIR/$MODEL.glb"
+            if grep -a -q 'KHR_mesh_quantization' "$INTERIOR_DIR/$MODEL.glb"; then echo "Unsupported quantization remains in $MODEL"; exit 1; fi
+          done
+
+      - name: Download authored terrain, central park and clinic GLBs
+        shell: bash
+        run: |
+          set -euo pipefail
+          TERRAIN_DIR="godot/godot/assets/terrain"
+          CITY_DIR="godot/godot/assets/city_buildings"
+          mkdir -p "$TERRAIN_DIR" "$CITY_DIR"
+          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/10-m-square-flat-terrain-tile-f418f856/download" -o "$TERRAIN_DIR/flat_terrain_tile.glb"
+          curl --fail --location --retry 3 "https://www.innerscene.com/api/library/city-park-block-tile-120-x-120-m-dfd46071/download" -o "$TERRAIN_DIR/city_park_block_tile.glb"
+          curl --fail --location --retry 3 "https://tevy.dev/models/hospital-building/v2/lod0.glb" -o "$CITY_DIR/hospital_building.glb"
+          test "$(stat -c%s "$TERRAIN_DIR/flat_terrain_tile.glb")" -gt 6000000
+          test "$(stat -c%s "$TERRAIN_DIR/city_park_block_tile.glb")" -gt 500000
+          test "$(stat -c%s "$CITY_DIR/hospital_building.glb")" -gt 2000000
+          for MODEL_PATH in "$TERRAIN_DIR/flat_terrain_tile" "$TERRAIN_DIR/city_park_block_tile" "$CITY_DIR/hospital_building"; do
+            npx gltf-transform optimize "$MODEL_PATH.glb" "$MODEL_PATH.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+            npx gltf-transform dequantize "$MODEL_PATH.optimized.glb" "$MODEL_PATH.dequantized.glb"
+            mv "$MODEL_PATH.dequantized.glb" "$MODEL_PATH.glb"
+            rm "$MODEL_PATH.optimized.glb"
+            test -s "$MODEL_PATH.glb"
+            if grep -a -q 'KHR_mesh_quantization' "$MODEL_PATH.glb"; then echo "Unsupported quantization remains in $MODEL_PATH"; exit 1; fi
+          done
+
+          # A dedicated CC0 9 m city lamp replaces the floating light-only poles.
+          URBAN_DIR="godot/godot/assets/urban_modular"
+          curl --fail --location --retry 3 "https://tevy.dev/models/city-street-lamp/v1/lod0.glb" -o "$URBAN_DIR/city_street_lamp.source.glb"
+          test "$(stat -c%s "$URBAN_DIR/city_street_lamp.source.glb")" -gt 700000
+          npx gltf-transform optimize "$URBAN_DIR/city_street_lamp.source.glb" "$URBAN_DIR/city_street_lamp.optimized.glb" --simplify false --texture-size 1024 --texture-compress webp --compress false
+          npx gltf-transform dequantize "$URBAN_DIR/city_street_lamp.optimized.glb" "$URBAN_DIR/city_street_lamp.glb"
+          rm "$URBAN_DIR/city_street_lamp.source.glb" "$URBAN_DIR/city_street_lamp.optimized.glb"
+          test -s "$URBAN_DIR/city_street_lamp.glb"
+          if grep -a -q 'KHR_mesh_quantization' "$URBAN_DIR/city_street_lamp.glb"; then echo "Unsupported quantization remains in city street lamp"; exit 1; fi
 
       - name: Convert character GLBs for Godot compatibility
         shell: bash
@@ -321,7 +432,13 @@ jobs:
           curl -L --fail "$BASE/Godot_v$GODOT_VERSION-stable_linux.x86_64.zip" -o "$RUNNER_TEMP/godot/editor.zip"
           unzip -q "$RUNNER_TEMP/godot/editor.zip" -d "$RUNNER_TEMP/godot/editor"
           install -m 0755 "$RUNNER_TEMP/godot/editor/Godot_v$GODOT_VERSION-stable_linux.x86_64" "$RUNNER_TEMP/godot/godot"
-          curl -L --fail "$BASE/Godot_v$GODOT_VERSION-stable_export_templates.tpz" -o "$RUNNER_TEMP/godot/templates.tpz"
+          # Export templates are a large (~1.2 GB) archive. Resume partial
+          # downloads and retry transient GitHub/CDN connection resets instead
+          # of failing the entire Android build after a successful partial transfer.
+          curl --location --fail --retry 10 --retry-all-errors --retry-delay 5 --connect-timeout 30 --continue-at - \
+            "$BASE/Godot_v$GODOT_VERSION-stable_export_templates.tpz" \
+            -o "$RUNNER_TEMP/godot/templates.tpz"
+          test "$(stat -c%s "$RUNNER_TEMP/godot/templates.tpz")" -gt 1000000000
           unzip -q "$RUNNER_TEMP/godot/templates.tpz" -d "$RUNNER_TEMP/godot/templates"
           cp -a "$RUNNER_TEMP/godot/templates/templates/." "$HOME/.local/share/godot/export_templates/$GODOT_VERSION.stable/"
           echo "$RUNNER_TEMP/godot" >> "$GITHUB_PATH"
@@ -340,6 +457,25 @@ jobs:
       - name: Validate project import
         run: godot --headless --editor --path "$PROJECT_DIR" --import --quit
 
+      - name: Preflight every GDScript before functional tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -d '' SCRIPT_FILES < <(find "$PROJECT_DIR" -type f -name '*.gd' -not -path '*/.godot/*' -print0 | sort -z)
+          test "${#SCRIPT_FILES[@]}" -gt 0
+          for script_file in "${SCRIPT_FILES[@]}"; do
+            relative_script="${script_file#"$PROJECT_DIR"/}"
+            echo "GDSCRIPT_PARSE_PREFLIGHT: $relative_script"
+            godot --headless --path "$PROJECT_DIR" --check-only --script "res://$relative_script"
+          done
+          echo "GDSCRIPT_PARSE_PREFLIGHT_OK: checked ${#SCRIPT_FILES[@]} scripts."
+
+      - name: Verify every authored GLB loads and instantiates in Godot
+        run: godot --headless --path "$PROJECT_DIR" --script res://tests/test_road_glb_assets.gd
+
+      - name: Enforce mandatory GLB asset integrity
+        run: python3 "$PROJECT_DIR/tests/verify_glb_assets.py" --project "$PROJECT_DIR"
+
       - name: Verify realism pass assets and scene wiring
         shell: bash
         run: |
@@ -347,6 +483,7 @@ jobs:
           test -s "$PROJECT_DIR/assets/people/casual-man.glb"
           grep -q 'res://assets/people/casual-man.glb' "$PROJECT_DIR/scenes/main.tscn"
           grep -q '_refine_imported_building_materials(instance)' "$PROJECT_DIR/scripts/city_generator.gd"
+          grep -q 'tokyo_highrise_grid_facade_tower' "$PROJECT_DIR/scripts/city_generator.gd"
           grep -q 'env.ambient_light_energy = 0.76' "$PROJECT_DIR/scripts/city_generator.gd"
           # Fail closed if any core GLB asset is absent from the packaged build.
           for MODEL in casual-man casual-woman business-man business-woman construction-worker soldier doctor runner-woman; do
@@ -358,13 +495,15 @@ jobs:
           for MODEL in beech_tree sugar_maple plane_tree; do
             test -s "$PROJECT_DIR/assets/trees/$MODEL.glb"
           done
-          for MODEL in office_building mixed_use_building skyscraper tokyo_grid_tower tokyo_rounded_corner tokyo_mixeduse_tower residential_house; do
+          for MODEL in office_building mixed_use_building skyscraper residential_house; do
             test -s "$PROJECT_DIR/assets/city_buildings/$MODEL.glb"
           done
           for MODEL in family-house modern-house stone-cottage bungalow townhouses mediterranean-villa; do
             test -s "$PROJECT_DIR/assets/city_buildings/houses/$MODEL.glb"
           done
-          test -s "$PROJECT_DIR/assets/polyhaven/tree_small_02.glb"
+          for MODEL in tree_small_02 jacaranda_tree island_tree_01; do
+            test -s "$PROJECT_DIR/assets/polyhaven/$MODEL.glb"
+          done
           ! grep -R -n '_build_fallback_vehicle\|_build_fallback_humanoid' "$PROJECT_DIR/scripts"
           echo "Required player, pedestrian, vehicle, tree and architecture GLBs are present; primitive vehicle/human fallbacks are disabled."
       - name: Verify hero rig and alternating locomotion animation tracks
@@ -395,13 +534,15 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet Pillow
-          python3 "$PROJECT_DIR/tests/verify_visual_quality.py" --project "$PROJECT_DIR" --screenshots build
+          python3 "$PROJECT_DIR/tests/verify_visual_quality.py" --project "$PROJECT_DIR" --screenshots build --report build/visual_acceptance.json
 
       - name: Upload real gameplay screenshot
         uses: actions/upload-artifact@v4
         with:
           name: SkyboundExplorer-World-Screenshot
-          path: build/SkyboundExplorer-*.png
+          path: |
+            build/SkyboundExplorer-*.png
+            build/visual_acceptance.json
           if-no-files-found: error
           retention-days: 14
 
@@ -409,6 +550,14 @@ jobs:
         run: |
           mkdir -p build
           godot --headless --path "$PROJECT_DIR" --export-debug "Android" "$GITHUB_WORKSPACE/build/SkyboundExplorer-Android.apk"
+
+      - name: Final visual plus software release acceptance (mandatory)
+        run: |
+          set -euo pipefail
+          python3 "$PROJECT_DIR/tests/verify_release_acceptance.py" \
+            --report build/visual_acceptance.json \
+            --screenshots build \
+            --apk build/SkyboundExplorer-Android.apk
 
       - name: Upload APK
         uses: actions/upload-artifact@v4

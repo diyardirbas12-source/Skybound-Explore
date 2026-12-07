@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""Fail CI when the rendered world is absent or core road visuals remain primitive geometry.
+"""Fail CI when captures are absent or any non-sky visual asset is procedurally meshed.
 
-This is a conservative acceptance gate: passing proves that real screenshots were
-rendered and that the core road network no longer uses primitive BoxMesh/MultiMesh
-placeholders. It does not claim subjective photorealism; that still requires review
-of the uploaded screenshots on target hardware.
+Passing proves the required GLB-backed scene checks and screenshot capture ran. It is
+not a subjective photorealism certificate; target-device visual review remains mandatory.
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -41,30 +41,63 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", required=True, type=Path)
     parser.add_argument("--screenshots", required=True, type=Path)
+    parser.add_argument("--report", required=True, type=Path)
     args = parser.parse_args()
     errors: list[str] = []
-    city_path = args.project / "scripts" / "city_generator.gd"
-    if not city_path.is_file():
-        errors.append("city_generator.gd is missing")
-    else:
-        source = city_path.read_text(encoding="utf-8")
-        # These functions create visible world surfaces and must be authored GLB instances.
-        # Return-typed GDScript signatures are supported by function_body().
-        forbidden_geometry = {
-            "_build_ring_roads": ("BoxMesh.new()", "MultiMesh.new()"),
-            "_build_ring_sidewalks": ("BoxMesh.new()", "MultiMesh.new()"),
-            "_build_radial_roads": ("BoxMesh.new()", "MultiMesh.new()"),
-            "_build_road_surface_details": ("BoxMesh.new()", "CylinderMesh.new()", "MultiMesh.new()"),
-            "_build_residential_street": ("BoxMesh.new()", "CylinderMesh.new()"),
-            "_build_ground": ("BoxMesh.new()",),
-        }
-        for fn, forbidden in forbidden_geometry.items():
-            try:
-                body = function_body(source, fn)
-                if any(token in body for token in forbidden):
-                    errors.append(f"{fn} still creates procedural visible geometry {forbidden}; authored GLB assets are required")
-            except ValueError as exc:
-                errors.append(str(exc))
+    # Scan every authored Godot script and scene, not just the city generator.
+    # A non-sky visual primitive anywhere in the project violates the GLB-only rule.
+    forbidden_mesh_constructors = (
+        "BoxMesh.new()", "CylinderMesh.new()", "SphereMesh.new()",
+        "PlaneMesh.new()", "CapsuleMesh.new()", "PrismMesh.new()",
+        "QuadMesh.new()", "TorusMesh.new()", "TextMesh.new()",
+        "RibbonTrailMesh.new()", "TubeTrailMesh.new()", "ImmediateMesh.new()",
+        "ArrayMesh.new()", "SurfaceTool.new()",
+    )
+    source_files = sorted(
+        path for suffix in ("*.gd", "*.tscn")
+        for path in args.project.rglob(suffix)
+        if ".godot" not in path.parts and ".import" not in path.name
+    )
+    if not source_files:
+        errors.append("no authored Godot source/scene files found for the GLB-only scan")
+    city_source_path = args.project / "scripts" / "city_generator.gd"
+    main_scene_path = args.project / "scenes" / "main.tscn"
+    project_config_path = args.project / "project.godot"
+    try:
+        city_source = city_source_path.read_text(encoding="utf-8")
+        main_scene = main_scene_path.read_text(encoding="utf-8")
+        project_config = project_config_path.read_text(encoding="utf-8")
+        if "PhysicalSkyMaterial.new()" not in city_source or "ProceduralSkyMaterial" in city_source:
+            errors.append("the environment must use physical atmospheric sky scattering, not a procedural sky")
+        if "Environment.TONE_MAPPER_ACES" not in city_source:
+            errors.append("ACES tone mapping is not configured")
+        if "env.glow_enabled = true" not in city_source:
+            errors.append("HDR bloom/glow is not enabled")
+        if "CameraAttributesPractical" not in main_scene or "dof_blur_far_enabled = true" not in main_scene:
+            errors.append("camera depth-of-field is not configured")
+        if "CinematicVignette" not in main_scene or "ShaderMaterial_cinematic_vignette" not in main_scene:
+            errors.append("cinematic vignette post-processing is missing")
+        if 'renderer/rendering_method.mobile="mobile"' not in project_config:
+            errors.append("Android must use the Godot Mobile renderer for the configured post-processing path")
+    except (OSError, UnicodeDecodeError) as exc:
+        errors.append(f"cannot inspect required lighting/post-processing configuration: {exc}")
+    for source_path in source_files:
+        try:
+            source = source_path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError) as exc:
+            errors.append(f"cannot inspect authored scene source {source_path}: {exc}")
+            continue
+        relative = source_path.relative_to(args.project)
+        for token in forbidden_mesh_constructors:
+            if token in source:
+                errors.append(f"{relative}: procedural visual geometry remains: {token}; use authored GLB assets")
+        # Godot text scenes may embed primitive Mesh resources without GDScript constructors.
+        for resource_type in (
+            "BoxMesh", "CylinderMesh", "SphereMesh", "PlaneMesh", "CapsuleMesh",
+            "PrismMesh", "QuadMesh", "TorusMesh", "TextMesh", "ImmediateMesh", "ArrayMesh",
+        ):
+            if re.search(r'\[sub_resource\s+type="' + re.escape(resource_type) + r'"', source):
+                errors.append(f"{relative}: embedded procedural visual resource remains: {resource_type}")
 
     for filename in REQUIRED_SHOTS:
         path = args.screenshots / filename
@@ -93,8 +126,38 @@ def main() -> int:
         for error in errors:
             print(" - " + error)
         return 1
-    print("VISUAL_QUALITY_GATE_PASSED: seven rendered captures and GLB road geometry checks verified.")
-    print("NOTE: visual pass is a technical gate, not a claim of photorealism on target hardware.")
+
+    # Write a machine-readable pass token only after every source and screenshot
+    # check succeeds. The downstream release gate requires this exact report.
+    captures = []
+    for filename in REQUIRED_SHOTS:
+        path = args.screenshots / filename
+        with Image.open(path) as image:
+            captures.append({
+                "file": filename,
+                "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+                "width": image.width,
+                "height": image.height,
+                "bytes": path.stat().st_size,
+            })
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps({
+        "schema": "skybound-visual-acceptance/v1",
+        "status": "passed",
+        "checks": {
+            "no_procedural_visual_mesh_constructors_in_city_generator": True,
+            "required_rendered_captures_present_and_decodable": True,
+            "capture_resolution_and_detail_thresholds_passed": True,
+            "physical_atmospheric_sky_and_aces": True,
+            "bloom_depth_of_field_and_vignette_wired": True,
+            "android_mobile_renderer_configured": True,
+        },
+        "captures": captures,
+        "note": "Automated technical acceptance only; it does not certify subjective photorealism or target-device performance."
+    }, indent=2) + "\n", encoding="utf-8")
+    print("VISUAL_QUALITY_GATE_PASSED: seven rendered captures and procedural-geometry scan verified.")
+    print("VISUAL_ACCEPTANCE_REPORT_WRITTEN: " + str(args.report))
+    print("NOTE: technical acceptance is not a subjective photorealism certificate.")
     return 0
 
 if __name__ == "__main__":
