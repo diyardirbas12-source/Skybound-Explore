@@ -94,6 +94,19 @@ func _build_ground() -> void:
     if terrain_bounds.size.x < 9.9 or terrain_bounds.size.z < 9.9 or terrain_bounds.size.y < 0.1:
         push_error("Authored terrain GLB bounds do not match its declared 10 m tile: " + str(terrain_bounds))
         return
+    # Create the collision floor before yielding while visual terrain is
+    # generated. Otherwise the player falls through the world during startup.
+    var ground_body := StaticBody3D.new()
+    ground_body.name = "AuthoredTerrainGroundCollision"
+    var ground_collision := CollisionShape3D.new()
+    ground_collision.name = "CollisionShape3D"
+    var ground_shape := BoxShape3D.new()
+    ground_shape.size = Vector3(city_radius * 2.0, 0.8, city_radius * 2.0)
+    ground_collision.shape = ground_shape
+    ground_body.position = Vector3(0.0, TERRAIN_TOP_Y - 0.4, 0.0)
+    ground_body.add_child(ground_collision)
+    add_child(ground_body)
+
     var tiles_per_side := int(ceil(city_radius * 2.0 / TILE_SIZE))
     var chunks_per_side := int(ceil(float(tiles_per_side) / float(CHUNK_TILES)))
     for chunk_x in range(chunks_per_side):
@@ -120,17 +133,7 @@ func _build_ground() -> void:
             # process input instead of monopolising the main thread.
             await get_tree().process_frame
 
-    # The terrain mesh is visual-only; one collision slab supports the whole playable city.
-    var ground_body := StaticBody3D.new()
-    ground_body.name = "AuthoredTerrainGroundCollision"
-    var ground_collision := CollisionShape3D.new()
-    ground_collision.name = "CollisionShape3D"
-    var ground_shape := BoxShape3D.new()
-    ground_shape.size = Vector3(city_radius * 2.0, 0.8, city_radius * 2.0)
-    ground_collision.shape = ground_shape
-    ground_body.position = Vector3(0.0, TERRAIN_TOP_Y - 0.4, 0.0)
-    ground_body.add_child(ground_collision)
-    add_child(ground_body)
+    # Collision was installed before terrain generation to keep the player grounded.
 
 
 func _get_glb_parts_bounds(parts: Array[Dictionary]) -> AABB:
