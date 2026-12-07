@@ -983,7 +983,9 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
         "res://assets/trees/beech_tree.glb",
         "res://assets/trees/sugar_maple.glb",
         "res://assets/trees/plane_tree.glb",
-        "res://assets/polyhaven/tree_small_02.glb"
+        "res://assets/polyhaven/tree_small_02.glb",
+        "res://assets/polyhaven/jacaranda_tree.glb",
+        "res://assets/polyhaven/island_tree_01.glb"
     ]
     var selected_tree_path := tree_model_paths[posmod(variant, tree_model_paths.size())]
     var packed := load(selected_tree_path) as PackedScene
@@ -994,7 +996,16 @@ func _build_tree(tree_pos: Vector3, tree_scale: float, variant: int) -> void:
     imported_root.name = "NaturalBroadleafTree"
     imported_root.add_to_group("city_trees")
     imported_root.position = tree_pos + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
-    var model_scale := 1.0 if selected_tree_path.contains("polyhaven/tree_small_02") else 0.92
+    var model_scale := 0.92
+    if selected_tree_path.contains("polyhaven/tree_small_02"):
+        model_scale = 1.0
+    elif selected_tree_path.contains("polyhaven/jacaranda_tree"):
+        # The source Jacaranda is a wide mature canopy; fit it to an urban
+        # street-tree envelope while preserving its authored proportions.
+        model_scale = 0.34
+    elif selected_tree_path.contains("polyhaven/island_tree_01"):
+        # Coastal specimen is authored substantially larger than a street tree.
+        model_scale = 0.55
     imported_root.scale = Vector3.ONE * tree_scale * model_scale
     var imported_tree := packed.instantiate() as Node3D
     if imported_tree == null:
