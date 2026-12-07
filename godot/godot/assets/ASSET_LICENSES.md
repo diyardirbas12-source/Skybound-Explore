@@ -102,3 +102,9 @@ The upstream collection README identifies Quaternius vegetation, Poly Haven HDRI
 - `assets/waterfront/waterfront_tile_with_promenade.glb`: Innerscene original, 120 × 120 m waterfront assembly with sea, stone quay, promenade, boardwalk, trees and mid-rise buildings. Pinned library item `waterfront-tile-with-promenade-be79c922`. CC0 1.0.
 - `assets/urban_modular/sidewalk_and_street_furniture_kit.glb`: Innerscene original, 42.1 m paved sidewalk assembly with kerbs, lights, signals, bench, bin, bollards, shelter, kiosk, hydrant and tree pit. Pinned library item `sidewalk-and-street-furniture-kit-1d4f6cc5`. CC0 1.0.
 - These original GLBs replace the former Python/trimesh procedural urban-prop exporter.
+
+
+## Additional Poly Haven CC0 tree species
+- `assets/polyhaven/jacaranda_tree.glb`: Jacaranda Tree by Rico Cilliers (model) and Rob Tuytel (guidance), https://polyhaven.com/a/jacaranda_tree. License: CC0 1.0 Universal. Source page documents a broad, dense canopy and 312K source triangles.
+- `assets/polyhaven/island_tree_01.glb`: Island Tree 01 by Rico Cilliers and Rob Tuytel, https://polyhaven.com/a/island_tree_01. License: CC0 1.0 Universal. Source page documents a coastal tree with twisted trunk, exposed roots and dense wind-shaped canopy; 4M source triangles.
+- CI downloads the official Poly Haven glTF files at 2K, bundles dependencies into GLB, caps textures at 1K, reduces geometry for the Mali-G52 mobile target, and normalizes grounded pivots. These processed runtime files retain the source CC0 license; attribution is optional.
