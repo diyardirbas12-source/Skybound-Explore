@@ -1,4 +1,6 @@
 extends Node3D
+
+signal world_ready
 ## Deterministic city generator with grounded GLB architecture, layered streets and mobile-friendly scenery.
 
 # Expanded radial city footprint: 920 m across, with authored outer districts.
@@ -58,6 +60,7 @@ func _ready() -> void:
     _build_modular_urban_props()
     _install_runtime_world_systems()
     print("WORLD_INIT_COMPLETE")
+    world_ready.emit()
 
 func _install_runtime_world_systems() -> void:
     var player_node := get_parent().get_node_or_null("Player") as Node3D
