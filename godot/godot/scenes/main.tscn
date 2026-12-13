@@ -39,7 +39,7 @@ shader_parameter/vignette_outer_radius = 0.82
 script = ExtResource("1_city")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 0.725, 88)
+position = Vector3(0, 0.725, 90)
 script = ExtResource("2_player")
 character_model_scene = ExtResource("10_character")
 collision_mask = 3
@@ -62,7 +62,7 @@ current = true
 fov = 62.0
 
 [node name="Vehicle" type="CharacterBody3D" parent="."]
-position = Vector3(4, 0.15, -20)
+position = Vector3(4, 0.15, -112)
 script = ExtResource("5_vehicle")
 
 [node name="PedestrianManager" type="Node3D" parent="."]
