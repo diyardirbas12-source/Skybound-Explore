@@ -1297,16 +1297,18 @@ func _build_street_lighting() -> void:
     var unique_axes := maxi(1, int(floor(float(radial_roads) * 0.5)))
     for spoke in range(unique_axes):
         var angle := TAU * float(spoke) / float(radial_roads)
-        var radial := Vector3(sin(angle), 0.0, cos(angle))
+        var base_radial := Vector3(sin(angle), 0.0, cos(angle))
         var tangent := Vector3(cos(angle), 0.0, -sin(angle))
-        for distance in [120.0, 250.0, 380.0]:
-            for side in [-1.0, 1.0]:
-                var position := radial * float(distance) + tangent * float(side) * 7.5
-                position.y = TERRAIN_TOP_Y
-                var yaw: float = angle - PI * 0.5 if side > 0.0 else angle + PI * 0.5
-                if is_city_position_clear(position, 9.0):
-                    _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
-                    lamp_index += 1
+        for direction_sign in [-1.0, 1.0]:
+            var radial := base_radial * float(direction_sign)
+            for distance in [120.0, 250.0, 380.0]:
+                for side in [-1.0, 1.0]:
+                    var position := radial * float(distance) + tangent * float(side) * 7.5
+                    position.y = TERRAIN_TOP_Y
+                    var yaw: float = angle - PI * 0.5 if side > 0.0 else angle + PI * 0.5
+                    if is_city_position_clear(position, 9.0):
+                        _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
+                        lamp_index += 1
     _flush_glb_mesh_batches(batches, "AuthoredStreetLamp")
     for lamp_node in find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false):
         (lamp_node as MultiMeshInstance3D).visibility_range_end = 430.0
