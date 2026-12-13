@@ -25,6 +25,9 @@ var street_lights: Array[OmniLight3D] = []
 # World-space bounds of authored districts, landmarks and standalone buildings.
 # Every generated road/lamp placement is checked against these parcels first.
 var registered_structure_bounds: Array[Dictionary] = []
+# Non-building assemblies (waterfront/promenade and sidewalk kits) are road
+# exclusions, but they must not block a building intentionally placed on them.
+var registered_road_only_bounds: Array[Dictionary] = []
 var authored_road_layout: Array[Dictionary] = []
 var authored_street_lamp_positions: Array[Vector3] = []
 
@@ -1388,19 +1391,30 @@ func _register_structure_bounds(root_node: Node3D, validate_overlap: bool = true
             if _horizontal_bounds_overlap(bounds, existing_bounds, required_gap):
                 push_error("CITY_LAYOUT_BUILDING_OVERLAP: %s overlaps %s" % [root_node.name, str(entry["name"])])
                 return false
-    registered_structure_bounds.append({"name": root_node.name, "bounds": bounds})
+    var entry := {"name": root_node.name, "bounds": bounds}
+    if validate_overlap:
+        registered_structure_bounds.append(entry)
+    else:
+        registered_road_only_bounds.append(entry)
     return true
+
+
+func _position_hits_bounds(world_position: Vector3, entry: Dictionary, clearance: float) -> bool:
+    var bounds: AABB = entry["bounds"]
+    return (
+        world_position.x >= bounds.position.x - clearance
+        and world_position.x <= bounds.position.x + bounds.size.x + clearance
+        and world_position.z >= bounds.position.z - clearance
+        and world_position.z <= bounds.position.z + bounds.size.z + clearance
+    )
 
 
 func is_city_position_clear(world_position: Vector3, clearance: float = 0.0) -> bool:
     for entry in registered_structure_bounds:
-        var bounds: AABB = entry["bounds"]
-        if (
-            world_position.x >= bounds.position.x - clearance
-            and world_position.x <= bounds.position.x + bounds.size.x + clearance
-            and world_position.z >= bounds.position.z - clearance
-            and world_position.z <= bounds.position.z + bounds.size.z + clearance
-        ):
+        if _position_hits_bounds(world_position, entry, clearance):
+            return false
+    for entry in registered_road_only_bounds:
+        if _position_hits_bounds(world_position, entry, clearance):
             return false
     return true
 
@@ -1408,6 +1422,8 @@ func is_city_position_clear(world_position: Vector3, clearance: float = 0.0) -> 
 func get_registered_structure_bounds() -> Array[AABB]:
     var result: Array[AABB] = []
     for entry in registered_structure_bounds:
+        result.append(entry["bounds"])
+    for entry in registered_road_only_bounds:
         result.append(entry["bounds"])
     return result
 
