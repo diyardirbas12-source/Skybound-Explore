@@ -6,8 +6,8 @@ signal world_ready
 # Expanded radial city footprint: 920 m across, with authored outer districts.
 # Current generation instantiates the city at startup; sector streaming remains future work.
 @export var city_radius: float = 460.0
-@export var ring_radii: Array[float] = [88.0, 145.0, 205.0, 300.0, 390.0, 445.0]
-@export_range(4, 16, 1) var radial_roads: int = 12
+@export var ring_radii: Array[float] = [90.0]
+@export_range(4, 16, 1) var radial_roads: int = 4
 @export var seed_value: int = 73421
 @export_range(120.0, 3600.0, 30.0) var full_day_seconds: float = 900.0
 @export_range(0.0, 1.0, 0.01) var starting_day_phase: float = 0.32
@@ -284,8 +284,12 @@ func _build_radial_roads() -> void:
     var junction_batches: Dictionary = {}
     var tile_count := maxi(1, int(ceil(city_radius * 2.0 / 8.0)))
     var tile_length := city_radius * 2.0 / float(tile_count)
-    for ray in range(radial_roads):
-        var angle := TAU * float(ray) / float(radial_roads)
+    # Each axis is emitted once as a full diameter. Iterating all four compass
+    # directions here would stamp the same GLB road over itself twice, causing
+    # z-fighting and visibly doubled lane markings.
+    var unique_axes := maxi(1, int(floor(float(radial_roads) * 0.5)))
+    for axis_index in range(unique_axes):
+        var angle := TAU * float(axis_index) / float(radial_roads)
         var yaw := angle - PI * 0.5
         var park_exit_distance: float = 42.0 / maxf(absf(sin(angle)), absf(cos(angle)))
         for tile_index in range(tile_count):
@@ -299,13 +303,19 @@ func _build_radial_roads() -> void:
             authored_road_layout.append({"kind": "radial", "position": position, "clearance": clearance})
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, tile_length, 1.0), road_batches)
         for radius in ring_radii:
-            var junction_position := Vector3(sin(angle) * radius, TERRAIN_TOP_Y + 0.028, cos(angle) * radius)
-            var junction_clearance := 12.0
-            if not is_city_position_clear(junction_position, junction_clearance):
-                continue
-            authored_road_layout.append({"kind": "junction", "position": junction_position, "clearance": junction_clearance})
-            var junction_transform := Transform3D(Basis(Vector3.UP, yaw), junction_position)
-            _append_glb_mesh_parts(junction_parts, junction_transform, junction_batches)
+            for direction_sign in [-1.0, 1.0]:
+                var junction_position := Vector3(
+                    sin(angle) * radius * float(direction_sign),
+                    TERRAIN_TOP_Y + 0.028,
+                    cos(angle) * radius * float(direction_sign)
+                )
+                var junction_clearance := 12.0
+                if not is_city_position_clear(junction_position, junction_clearance):
+                    continue
+                authored_road_layout.append({"kind": "junction", "position": junction_position, "clearance": junction_clearance})
+                var junction_yaw := yaw if direction_sign > 0.0 else yaw + PI
+                var junction_transform := Transform3D(Basis(Vector3.UP, junction_yaw), junction_position)
+                _append_glb_mesh_parts(junction_parts, junction_transform, junction_batches)
     _flush_glb_mesh_batches(road_batches, "AuthoredGLBRadialRoad")
     _flush_glb_mesh_batches(junction_batches, "AuthoredGLBRoadJunction")
 
@@ -320,10 +330,10 @@ func _build_vinish_city_districts() -> void:
     # building belts. Each imported scene is centered, grounded and uniformly
     # fitted to its own city block without changing project or mobile settings.
     var districts: Array[Dictionary] = [
-        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-220.0, 0.0, -220.0), "yaw": 0.0, "footprint": 400.0, "height": 268.64},
-        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-220.0, 0.0, 220.0), "yaw": PI * 0.5, "footprint": 320.0, "height": 31.76},
-        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(220.0, 0.0, -220.0), "yaw": 0.0, "footprint": 400.0, "height": 54.60},
-        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(220.0, 0.0, 220.0), "yaw": 0.0, "footprint": 360.0, "height": 252.0}
+        {"name": "NewYorkMidtown", "path": "res://assets/city_scenes/new_york_midtown_avenue.glb", "position": Vector3(-230.0, 0.0, -230.0), "yaw": 0.0, "footprint": 300.0, "height": 268.64},
+        {"name": "NewYorkBrownstones", "path": "res://assets/city_scenes/new_york_brownstone_street.glb", "position": Vector3(-230.0, 0.0, 230.0), "yaw": PI * 0.5, "footprint": 300.0, "height": 31.76},
+        {"name": "ParisBoulevard", "path": "res://assets/city_scenes/paris_boulevard_and_arch.glb", "position": Vector3(230.0, 0.0, -230.0), "yaw": 0.0, "footprint": 300.0, "height": 54.60},
+        {"name": "DubaiMarina", "path": "res://assets/city_scenes/dubai_marina.glb", "position": Vector3(230.0, 0.0, 230.0), "yaw": 0.0, "footprint": 300.0, "height": 252.0}
     ]
     var imported_building_total := 0
     var imported_mesh_total := 0
@@ -746,13 +756,13 @@ func _build_ruined_district() -> void:
         ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 13.5],
         ["res://assets/ruins/abandoned_fuel_station.glb", "RuinedDistrictBuilding_FuelStation", 8.5]
     ]
-    # Keep the derelict block outside Midtown's western parcel instead of
-    # layering it over the source-authored New York buildings.
+    # Place the derelict block on a reserved northern edge parcel, outside all
+    # four source-city footprints and clear of the north-south arterial.
     var positions := [
-        Vector3(-410.0, 0.0, -84.0),
-        Vector3(-410.0, 0.0, -28.0),
-        Vector3(-410.0, 0.0, 28.0),
-        Vector3(-410.0, 0.0, 84.0)
+        Vector3(-100.0, 0.0, -445.0),
+        Vector3(-33.0, 0.0, -445.0),
+        Vector3(33.0, 0.0, -445.0),
+        Vector3(100.0, 0.0, -445.0)
     ]
     var placed: Array[Node3D] = []
     var hanging_vine_scene := load("res://assets/ruins/long_hanging_vine.glb") as PackedScene
@@ -794,10 +804,10 @@ func _build_ruined_district() -> void:
     var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
     if rubble_scene != null:
         var rubble_positions := [
-            Vector3(-385.0, 0.0, -112.0),
-            Vector3(-385.0, 0.0, -52.0),
-            Vector3(-385.0, 0.0, 8.0),
-            Vector3(-385.0, 0.0, 68.0)
+            Vector3(-150.0, 0.0, -420.0),
+            Vector3(-75.0, 0.0, -420.0),
+            Vector3(75.0, 0.0, -420.0),
+            Vector3(150.0, 0.0, -420.0)
         ]
         for index in range(rubble_positions.size()):
             var rubble := rubble_scene.instantiate() as Node3D
@@ -979,28 +989,33 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
 func _is_reserved_district_area(position: Vector3) -> bool:
     # Keep authored neighbourhoods and landmarks on their own parcels. These
     # exclusion envelopes prevent generic radial lots from intruding into them.
-    var residential_delta := Vector2(position.x - 165.0, position.z - 220.0)
-    if absf(residential_delta.x) < 52.0 and absf(residential_delta.y) < 112.0:
-        return true
+    # Dedicated waterfront and civic parcels are kept clear of any legacy lot pass.
+    for landmark_origin in [
+        Vector3(-60.0, 0.0, -260.0), Vector3(-60.0, 0.0, -185.0),
+        Vector3(-60.0, 0.0, -110.0), Vector3(-60.0, 0.0, 110.0),
+        Vector3(-60.0, 0.0, 185.0)
+    ]:
+        if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < 34.0:
+            return true
     var industrial_centres := [Vector2(-70.0, 358.0), Vector2(-100.0, 360.0), Vector2(-130.0, 350.0)]
     for centre in industrial_centres:
         if Vector2(position.x, position.z).distance_to(centre) < 28.0:
             return true
-    # The western ruin strip and eastern waterfront have dedicated layouts.
-    if position.x < -138.0 and absf(position.z) < 112.0:
+    # Reserved northern ruin strip and eastern waterfront service parcel.
+    if position.z < -400.0 and absf(position.x) < 180.0:
         return true
-    if position.x > 190.0 and absf(position.z) < 160.0:
+    if position.x > 390.0 and absf(position.z) < 180.0:
         return true
     return false
 
 
 func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     var landmark_origins := [
-        Vector3(-60.0, 0.0, -150.0),
-        Vector3(-60.0, 0.0, -85.0),
-        Vector3(-60.0, 0.0, -20.0),
-        Vector3(-60.0, 0.0, 45.0),
-        Vector3(-60.0, 0.0, 110.0)
+        Vector3(-60.0, 0.0, -260.0),
+        Vector3(-60.0, 0.0, -185.0),
+        Vector3(-60.0, 0.0, -110.0),
+        Vector3(-60.0, 0.0, 110.0),
+        Vector3(-60.0, 0.0, 185.0)
     ]
     for landmark_origin in landmark_origins:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
@@ -1277,9 +1292,11 @@ func _build_street_lighting() -> void:
             if is_city_position_clear(position, 9.0):
                 _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
                 lamp_index += 1
-    # Four-lane radial streets receive lamps on both sidewalk edges.
-    for spoke in range(12):
-        var angle := TAU * float(spoke) / 12.0
+    # The two unique diameters receive lamps on both sidewalk edges.
+    # Do not place duplicate poles on opposite ray iterations.
+    var unique_axes := maxi(1, int(floor(float(radial_roads) * 0.5)))
+    for spoke in range(unique_axes):
+        var angle := TAU * float(spoke) / float(radial_roads)
         var radial := Vector3(sin(angle), 0.0, cos(angle))
         var tangent := Vector3(cos(angle), 0.0, -sin(angle))
         for distance in [120.0, 250.0, 380.0]:
@@ -1470,13 +1487,13 @@ func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform:
     return combined
 
 func _build_enterable_building() -> void:
-    # All five landmarks occupy the clear western civic corridor. Their footprints
-    # are checked against the park and imported districts before they are accepted.
-    _build_landmark(Vector3(-60.0, 0.0, -150.0), "CIVIC HOUSE")
-    _build_landmark(Vector3(-60.0, 0.0, -85.0), "MARKET HALL")
-    _build_landmark(Vector3(-60.0, 0.0, -20.0), "COMMUNITY HOUSE")
-    _build_landmark(Vector3(-60.0, 0.0, 45.0), "CLINIC")
-    _build_landmark(Vector3(-60.0, 0.0, 110.0), "AUTO WORKSHOP")
+    # Five landmarks form a single civic row inside the central north-south
+    # development corridor, offset from both arterial axes and the park.
+    _build_landmark(Vector3(-60.0, 0.0, -260.0), "CIVIC HOUSE")
+    _build_landmark(Vector3(-60.0, 0.0, -185.0), "MARKET HALL")
+    _build_landmark(Vector3(-60.0, 0.0, -110.0), "COMMUNITY HOUSE")
+    _build_landmark(Vector3(-60.0, 0.0, 110.0), "CLINIC")
+    _build_landmark(Vector3(-60.0, 0.0, 185.0), "AUTO WORKSHOP")
 
 func _build_landmark(origin: Vector3, label_text: String) -> void:
     var asset_path := ""
