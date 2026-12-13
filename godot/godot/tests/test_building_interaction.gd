@@ -67,7 +67,15 @@ func _run_tests() -> void:
         return
     var pedestrian_destinations: Array = crowd_manager.get("destinations")
     var sidewalk_radii: Array = crowd_manager.get("sidewalk_radii")
+    var pedestrian_nodes: Array = crowd_manager.get("pedestrians")
+    for pedestrian in pedestrian_nodes:
+        if not city_node.call("is_city_position_clear", (pedestrian as Node3D).global_position, 3.0):
+            _fail("A pedestrian spawned inside an occupied building or roadway parcel.")
+            return
     for destination in pedestrian_destinations:
+        if not city_node.call("is_city_position_clear", destination, 3.0):
+            _fail("A pedestrian destination crosses an occupied building or reserved parcel.")
+            return
         var destination_radius := Vector2(destination.x, destination.z).length()
         var nearest_sidewalk_error := INF
         for sidewalk_radius in sidewalk_radii:
@@ -97,6 +105,31 @@ func _run_tests() -> void:
         _fail("Player capsule is not grounded: actual Y %.3f, expected %.3f from collision slab top %.3f (error %.3f)." % [player.global_position.y, expected_player_y, terrain_top, player_ground_error])
         return
     var city_node := world.get_node("City")
+    # Verify the authored road tiles do not overlap any district, building,
+    # landmark, park or reserved sidewalk assembly in the final world-space plan.
+    var authored_road_layout: Array = city_node.call("get_authored_road_layout")
+    var registered_bounds: Array = city_node.call("get_registered_structure_bounds")
+    if authored_road_layout.size() < 100:
+        _fail("The connected arterial grid is incomplete: only %d checked road segments were placed." % authored_road_layout.size())
+        return
+    for road_record in authored_road_layout:
+        var road_position: Vector3 = road_record["position"]
+        var road_clearance: float = float(road_record["clearance"])
+        for bounds_variant in registered_bounds:
+            var occupied: AABB = bounds_variant
+            var overlaps_x := road_position.x >= occupied.position.x - road_clearance and road_position.x <= occupied.position.x + occupied.size.x + road_clearance
+            var overlaps_z := road_position.z >= occupied.position.z - road_clearance and road_position.z <= occupied.position.z + occupied.size.z + road_clearance
+            if overlaps_x and overlaps_z:
+                _fail("An authored road tile overlaps an occupied city parcel at %s." % str(road_position))
+                return
+
+    var lamp_positions: Array = city_node.call("get_authored_street_lamp_positions")
+    for lamp_position_variant in lamp_positions:
+        var lamp_position: Vector3 = lamp_position_variant
+        if not city_node.call("is_city_position_clear", lamp_position, 9.0):
+            _fail("An authored street lamp was placed inside a building or reserved parcel at %s." % str(lamp_position))
+            return
+
     var vinish_building_count := 0
     var vinish_authored_tree_count := 0
     var district_names := ["VinishDistrict_NewYorkMidtown", "VinishDistrict_NewYorkBrownstones", "VinishDistrict_ParisBoulevard", "VinishDistrict_DubaiMarina"]
@@ -183,10 +216,10 @@ func _run_tests() -> void:
         var lamp_batch := lamp_batch_node as MultiMeshInstance3D
         if lamp_batch != null and lamp_batch.multimesh != null:
             street_lamp_instance_count = maxi(street_lamp_instance_count, lamp_batch.multimesh.instance_count)
-    if street_lamp_instance_count < 144:
-        _fail("The six ring roads and twelve radial roads must place 144 authored street lamps; found %d." % street_lamp_instance_count)
+    if street_lamp_instance_count < 18:
+        _fail("The four-axis central ring grid must place at least 18 authored street-lamp instances; found %d." % street_lamp_instance_count)
         return
-    if city_node.find_children("StreetLampEmitter_*", "OmniLight3D", true, false).size() < 36:
+    if city_node.find_children("StreetLampEmitter_*", "OmniLight3D", true, false).size() < 6:
         _fail("The street-lamp night-light emitters are incomplete.")
         return
     if city_node.find_children("AuthoredLandmarkGLB", "Node3D", true, false).size() != 5:
@@ -752,7 +785,7 @@ func _run_tests() -> void:
         return
     var police_radius := Vector2(police_unit.global_position.x, police_unit.global_position.z).length()
     var nearest_road_error := INF
-    for road_radius in [42.0, 88.0, 145.0, 205.0, 300.0, 390.0, 445.0]:
+    for road_radius in [90.0]:
         nearest_road_error = minf(nearest_road_error, absf(police_radius - float(road_radius)))
     if nearest_road_error > 2.2:
         _fail("Police response unit did not spawn on an authored ring-road lane; measured radius %.2fm (nearest road error %.2fm)." % [police_radius, nearest_road_error])
