@@ -5,7 +5,7 @@ extends Node3D
 @export_range(4, 24, 1) var pedestrian_count: int = 6
 @export var walk_speed_min: float = 1.0
 @export var walk_speed_max: float = 1.7
-@export var sidewalk_radii: Array[float] = [35.0, 81.0, 138.0, 198.0, 293.0, 383.0, 438.0]
+@export var sidewalk_radii: Array[float] = [81.0, 99.0]
 @export var random_seed: int = 19027
 @export var player_notice_distance: float = 5.5
 @export var vehicle_notice_distance: float = 10.0
@@ -29,6 +29,12 @@ var ai_tick_accumulator: float = 0.0
 func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
+    # Wait until the city has registered every occupied parcel. Spawning the
+    # crowd earlier could place people inside imported buildings before their
+    # transformed bounds are available.
+    var city := get_parent().get_node_or_null("City")
+    if city != null and city.has_signal("world_ready"):
+        await city.world_ready
     # Keep only the initial mobile crowd's models resident at launch. The
     # adaptive-quality governor asks for additional models only when it raises
     # the crowd tier; this avoids loading all eight character texture sets on
@@ -113,12 +119,13 @@ func _process(delta: float) -> void:
 
         var desired_direction := Vector3.ZERO
         if fleeing and flee_vector.length_squared() > 0.01:
-            desired_direction = flee_vector.normalized()
-            var escape_target := position_now + desired_direction * 8.0
-            # Fleeing must not create a destination across a road or outside
-            # the sidewalk network. Project the escape point back to its
-            # nearest authored sidewalk ring while preserving its direction.
+            var escape_target := position_now + flee_vector.normalized() * 8.0
+            # Fleeing must not create a destination across a road or inside a
+            # building parcel. Project it to a verified point on the sidewalk ring.
             destinations[index] = _project_to_sidewalk_ring(escape_target)
+            var safe_escape_offset: Vector3 = destinations[index] - position_now
+            safe_escape_offset.y = 0.0
+            desired_direction = safe_escape_offset.normalized() if safe_escape_offset.length_squared() > 0.01 else Vector3.ZERO
         else:
             var target := destinations[index]
             var offset_to_target: Vector3 = target - position_now
@@ -134,7 +141,10 @@ func _process(delta: float) -> void:
         if desired_direction.length_squared() > 0.001:
             desired_direction = _avoid_obstacles(position_now, desired_direction)
             var pace := speeds[index] * (flee_speed_multiplier if fleeing else 1.0)
-            person.global_position += desired_direction * pace * ai_delta
+            var proposed_position := person.global_position + desired_direction * pace * ai_delta
+            var constrained_position := _project_to_sidewalk_ring(proposed_position)
+            if is_finite(constrained_position.x) and is_finite(constrained_position.z):
+                person.global_position = constrained_position
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
             person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, ai_delta * 5.0))
             _play_npc_animation(person, true, fleeing, pace)
@@ -157,12 +167,12 @@ func _spawn_pedestrian(index: int) -> void:
     person.add_child(rigged_marker)
     var radius: float = sidewalk_radii[rng.randi_range(0, sidewalk_radii.size() - 1)]
     var angle := rng.randf_range(0.0, TAU)
-    if index < 8:
-        var street_side := -1.0 if index % 2 == 0 else 1.0
-        var street_z := 154.0 + float(index / 2) * 34.0 + rng.randf_range(-4.0, 4.0)
-        person.position = Vector3(165.0 + street_side * 6.0, 0.0, street_z)
-    else:
-        person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+    var safe_spawn := _find_safe_sidewalk_position(angle, radius, 3.0)
+    if not is_finite(safe_spawn.x) or not is_finite(safe_spawn.z):
+        push_error("No collision-free authored sidewalk spawn was found for pedestrian %d." % index)
+        person.free()
+        return
+    person.position = safe_spawn
     person.scale = Vector3.ONE * 0.98
     var npc_anim := CharacterAssembler.find_animation_player(person)
     if npc_anim == null:
@@ -270,20 +280,45 @@ func _customize_pedestrian(character_root: Node3D, index: int) -> void:
     var body_scale := rng.randf_range(0.97, 1.03)
     character_root.scale = Vector3.ONE * body_scale
 
+func _find_safe_sidewalk_position(origin_angle: float, preferred_radius: float, clearance: float = 3.0) -> Vector3:
+    if sidewalk_radii.is_empty():
+        return Vector3(INF, 0.0, INF)
+    var ordered_radii: Array[float] = sidewalk_radii.duplicate()
+    ordered_radii.sort_custom(func(a: float, b: float) -> bool:
+        return absf(a - preferred_radius) < absf(b - preferred_radius)
+    )
+    var city := get_parent().get_node_or_null("City")
+    for radius in ordered_radii:
+        # Probe both sides of the intended angle in small increments. This
+        # keeps pedestrians on the same street ring while avoiding blocked lots.
+        for step in range(25):
+            var signed_step := 0.0
+            if step > 0:
+                var magnitude := float(ceil(float(step) * 0.5)) * 0.055
+                signed_step = magnitude if step % 2 == 1 else -magnitude
+            var angle := origin_angle + signed_step
+            var candidate := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+            var clear := true
+            if city != null and city.has_method("is_city_position_clear"):
+                clear = bool(city.call("is_city_position_clear", candidate, clearance))
+            if clear:
+                return candidate
+    return Vector3(INF, 0.0, INF)
+
+
 func _project_to_sidewalk_ring(point: Vector3) -> Vector3:
     if sidewalk_radii.is_empty():
-        return Vector3(point.x, 0.0, point.z)
+        return Vector3(INF, 0.0, INF)
     var radial := Vector2(point.x, point.z)
     var angle := atan2(radial.y, radial.x) if radial.length_squared() > 0.0001 else 0.0
     var radius := float(sidewalk_radii[0])
     var nearest_error := INF
     for candidate_radius in sidewalk_radii:
-        var candidate := float(candidate_radius)
-        var error := absf(radial.length() - candidate)
+        var error := absf(radial.length() - float(candidate_radius))
         if error < nearest_error:
             nearest_error = error
-            radius = candidate
-    return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+            radius = float(candidate_radius)
+    return _find_safe_sidewalk_position(angle, radius, 3.0)
 
 
 func _choose_next_destination(index: int) -> void:
@@ -291,8 +326,6 @@ func _choose_next_destination(index: int) -> void:
     var current_radius := Vector2(person.position.x, person.position.z).length()
     var angle := atan2(person.position.z, person.position.x)
     var direction := -1.0 if rng.randf() < 0.5 else 1.0
-    # Keep pedestrians on the authored sidewalk rings. Earlier random radial
-    # drift sent walkers diagonally across carriageways and building plots.
     var sidewalk_radius := sidewalk_radii[0]
     var nearest_error := INF
     for candidate_radius in sidewalk_radii:
@@ -300,12 +333,20 @@ func _choose_next_destination(index: int) -> void:
         if error < nearest_error:
             nearest_error = error
             sidewalk_radius = float(candidate_radius)
-    var angular_step := rng.randf_range(0.12, 0.26)
-    var next_angle := angle + direction * angular_step
-    # Small deterministic lane variation keeps walkers from occupying the
-    # exact same line while keeping them within the sidewalk's safe band.
-    var radius := sidewalk_radius + rng.randf_range(-0.45, 0.45)
-    destinations[index] = Vector3(cos(next_angle) * radius, 0.0, sin(next_angle) * radius)
+
+    # Choose the next point on the same sidewalk loop. Every candidate is
+    # checked against all registered city parcels before it becomes a target.
+    for attempt in range(20):
+        var angular_step := rng.randf_range(0.12, 0.26) + float(attempt) * 0.025
+        var next_angle := angle + direction * angular_step
+        var candidate := _find_safe_sidewalk_position(next_angle, sidewalk_radius, 3.0)
+        if is_finite(candidate.x) and is_finite(candidate.z):
+            destinations[index] = candidate
+            return
+        direction *= -1.0
+    # If both adjacent arcs are blocked, hold position rather than walking
+    # through a building or across a carriageway.
+    destinations[index] = person.position
 
 func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
     var flat_direction := direction
