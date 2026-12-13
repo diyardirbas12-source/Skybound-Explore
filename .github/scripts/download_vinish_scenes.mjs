@@ -58,14 +58,20 @@ try {
     }));
     console.log(`Full-scene preview DOM for ${scene.title}: ${JSON.stringify(previewInfo)}`);
 
-    // On the Vinish model pages the dedicated "View and download" action
-    // opens the viewer modal; clicking the preview alone may only select it.
-    const viewAction = page.getByText("View and download", { exact: true }).first();
-    await viewAction.scrollIntoViewIfNeeded();
-    await viewAction.click({ timeout: 30_000 });
+    // The current Vinish page opens its model viewer from the explicit
+    // button inside the preview figure. The "View and download" text is a
+    // section label, not the viewer trigger; clicking it leaves the page
+    // unchanged and causes the download wait to time out.
+    const viewerButton = sceneImage.locator(
+      "xpath=ancestor::figure[contains(@class,'fm-view')]//button[contains(@class,'fm-open')]"
+    );
+    await viewerButton.waitFor({ state: "visible", timeout: 30_000 });
+    await viewerButton.scrollIntoViewIfNeeded();
+    await viewerButton.click({ timeout: 30_000 });
 
-    // The viewer's download anchor includes the generated file size.
-    const downloadControl = page.getByRole("link", { name: /Download GLB/ }).last();
+    // The viewer injects its download link only after the actual model modal
+    // has opened. Match the label case-insensitively across provider wording.
+    const downloadControl = page.getByRole("link", { name: /download glb/i }).last();
     try {
       await downloadControl.waitFor({ state: "visible", timeout: 90_000 });
     } catch (error) {
