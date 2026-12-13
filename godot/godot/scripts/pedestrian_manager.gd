@@ -2,7 +2,7 @@ extends Node3D
 ## Lightweight pedestrian crowd with proximity reactions and simple separation.
 ## Distinct licensed rigged human GLBs provide textured pedestrian visuals and baked locomotion clips.
 
-@export_range(4, 24, 1) var pedestrian_count: int = 16
+@export_range(4, 24, 1) var pedestrian_count: int = 6
 @export var walk_speed_min: float = 1.0
 @export var walk_speed_max: float = 1.7
 @export var sidewalk_radii: Array[float] = [35.0, 81.0, 138.0, 198.0, 293.0, 383.0, 438.0]
@@ -20,7 +20,7 @@ var pedestrians: Array[Node3D] = []
 var destinations: Array[Vector3] = []
 var speeds: Array[float] = []
 var player: Node3D
-var character_scene: PackedScene
+var npc_character_paths: Array[String] = []
 var npc_character_scenes: Array[PackedScene] = []
 var npc_animations: Dictionary = {}
 var ai_tick_accumulator: float = 0.0
@@ -29,10 +29,11 @@ var ai_tick_accumulator: float = 0.0
 func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
-    character_scene = load("res://assets/character/human_base_anim.glb") as PackedScene if ResourceLoader.exists("res://assets/character/human_base_anim.glb") else null
-    # Every pedestrian is an authored, rigged GLB. Missing models are fatal to
-    # validation; runtime primitive mannequins are deliberately not generated.
-    var people_paths: Array[String] = [
+    # Keep only the initial mobile crowd's models resident at launch. The
+    # adaptive-quality governor asks for additional models only when it raises
+    # the crowd tier; this avoids loading all eight character texture sets on
+    # low-memory Android devices before the first playable frame.
+    npc_character_paths = [
         "res://assets/people/casual-man.glb",
         "res://assets/people/casual-woman.glb",
         "res://assets/people/business-man.glb",
@@ -42,13 +43,8 @@ func _ready() -> void:
         "res://assets/people/doctor.glb",
         "res://assets/people/runner-woman.glb"
     ]
-    for people_path in people_paths:
-        if ResourceLoader.exists(people_path):
-            var people_scene := load(people_path) as PackedScene
-            if people_scene != null:
-                npc_character_scenes.append(people_scene)
-    if npc_character_scenes.size() != people_paths.size():
-        push_error("Pedestrian GLB pack incomplete: expected %d models, loaded %d." % [people_paths.size(), npc_character_scenes.size()])
+    var initial_models := mini(pedestrian_count, npc_character_paths.size())
+    if not _ensure_npc_character_scenes(initial_models):
         set_process(false)
         return
     for index in range(pedestrian_count):
@@ -348,8 +344,25 @@ func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
 
     return wall_normal if wall_normal.length_squared() > 0.01 else -flat_direction
 
+func _ensure_npc_character_scenes(required_count: int) -> bool:
+    var target_count := clampi(required_count, 0, npc_character_paths.size())
+    while npc_character_scenes.size() < target_count:
+        var model_path: String = npc_character_paths[npc_character_scenes.size()]
+        if not ResourceLoader.exists(model_path):
+            push_error("Required pedestrian GLB is missing: " + model_path)
+            return false
+        var model_scene := load(model_path) as PackedScene
+        if model_scene == null:
+            push_error("Required pedestrian GLB failed to import: " + model_path)
+            return false
+        npc_character_scenes.append(model_scene)
+    return true
+
+
 func set_crowd_limit(target_count: int) -> void:
     var safe_count := clampi(target_count, 4, 24)
+    if not _ensure_npc_character_scenes(mini(safe_count, npc_character_paths.size())):
+        return
     while pedestrians.size() > safe_count:
         var person: Node3D = pedestrians.pop_back()
         if is_instance_valid(person):
