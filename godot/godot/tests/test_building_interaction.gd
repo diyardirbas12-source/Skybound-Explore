@@ -216,10 +216,10 @@ func _run_tests() -> void:
         var lamp_batch := lamp_batch_node as MultiMeshInstance3D
         if lamp_batch != null and lamp_batch.multimesh != null:
             street_lamp_instance_count = maxi(street_lamp_instance_count, lamp_batch.multimesh.instance_count)
-    if street_lamp_instance_count < 18:
+    if street_lamp_instance_count < 24:
         _fail("The four-axis central ring grid must place at least 18 authored street-lamp instances; found %d." % street_lamp_instance_count)
         return
-    if city_node.find_children("StreetLampEmitter_*", "OmniLight3D", true, false).size() < 6:
+    if city_node.find_children("StreetLampEmitter_*", "OmniLight3D", true, false).size() < 8:
         _fail("The street-lamp night-light emitters are incomplete.")
         return
     if city_node.find_children("AuthoredLandmarkGLB", "Node3D", true, false).size() != 5:
