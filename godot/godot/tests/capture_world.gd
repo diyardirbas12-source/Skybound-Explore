@@ -89,21 +89,20 @@ func _capture_world() -> void:
     capture_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
     capture_camera.fov = 64.0
 
-    # Look across the entire derelict block from outside its western edge.
-    capture_camera.global_position = Vector3(-220.0, 27.0, -82.0)
-    capture_camera.look_at(Vector3(-158.0, 9.0, 0.0), Vector3.UP)
+    # Capture the reorganized derelict block on the northern reserved parcel.
+    capture_camera.global_position = Vector3(0.0, 68.0, -310.0)
+    capture_camera.look_at(Vector3(0.0, 9.0, -445.0), Vector3.UP)
     for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
         quit(4)
         return
 
-    # Frame the imported residential buildings, promenade, seawall and sea.
-    # The waterfront GLB tile and its authored apartments occupy the east
-    # shore around X=252..350, not the previous empty intermediate camera target.
+    # Frame the coastal tile and the ordered row of waterfront apartments
+    # along the eastern edge of the city.
     capture_camera.fov = 56.0
-    capture_camera.global_position = Vector3(132.0, 38.0, -132.0)
-    capture_camera.look_at(Vector3(292.0, 10.0, 0.0), Vector3.UP)
+    capture_camera.global_position = Vector3(320.0, 48.0, -10.0)
+    capture_camera.look_at(Vector3(435.0, 10.0, 20.0), Vector3.UP)
     for frame_index in range(7):
         await process_frame
     await RenderingServer.frame_post_draw
@@ -119,7 +118,7 @@ func _capture_world() -> void:
     # model and could show empty ground when the optional infill street was absent.
     capture_camera.fov = 58.0
     capture_camera.global_position = Vector3(-382.0, 42.0, 328.0)
-    capture_camera.look_at(Vector3(-220.0, 12.0, 220.0), Vector3.UP)
+    capture_camera.look_at(Vector3(-230.0, 12.0, 230.0), Vector3.UP)
     for frame_index in range(7):
         await process_frame
     await RenderingServer.frame_post_draw
