@@ -49,6 +49,7 @@ func _ready() -> void:
     print("WORLD_INIT_STAGE: landmarks")
     _build_enterable_building()
     _build_central_plaza()
+    _build_modular_urban_props()
     await get_tree().process_frame
 
     # Build roads only after every authored district and building has registered
@@ -67,7 +68,6 @@ func _ready() -> void:
     print("WORLD_INIT_STAGE: lighting_and_props")
     _build_lighting()
     _build_street_lighting()
-    _build_modular_urban_props()
     _install_runtime_world_systems()
     print("WORLD_INIT_COMPLETE")
     world_ready.emit()
@@ -1588,12 +1588,19 @@ func _add_landmark_collision_box(parent: Node3D, node_name: String, dimensions: 
 
 
 func _build_modular_urban_props() -> void:
-    # Four reviewed, authored sidewalk assemblies replace the generated prop pack.
-    for index in range(4):
-        var angle := TAU * float(index) / 4.0
-        var position := Vector3(cos(angle) * 94.0, TERRAIN_TOP_Y, sin(angle) * 94.0)
+    # These four authored sidewalk kits sit beside the north/south avenue.
+    # Register them before road placement so a road segment cannot pass through
+    # their furniture, kerbs or pedestrian assembly.
+    var positions: Array[Vector3] = [
+        Vector3(-22.0, TERRAIN_TOP_Y, -180.0),
+        Vector3(22.0, TERRAIN_TOP_Y, -180.0),
+        Vector3(-22.0, TERRAIN_TOP_Y, 180.0),
+        Vector3(22.0, TERRAIN_TOP_Y, 180.0)
+    ]
+    for index in range(positions.size()):
+        var yaw := 0.0 if index % 2 == 0 else PI
         _place_authored_site_glb("res://assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
-            "AuthoredStreetFurniture_%02d" % index, position, angle + PI * 0.5, 1.0, false)
+            "AuthoredStreetFurniture_%02d" % index, positions[index], yaw, 1.0, false)
 
 func _place_residential_vehicle(path: String, node_name: String, world_pos: Vector3, yaw: float) -> void:
     if not ResourceLoader.exists(path):
