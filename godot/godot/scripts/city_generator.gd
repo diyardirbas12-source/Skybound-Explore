@@ -22,6 +22,11 @@ var sky_material: PhysicalSkyMaterial
 var rng := RandomNumberGenerator.new()
 const TERRAIN_TOP_Y := -0.15
 var street_lights: Array[OmniLight3D] = []
+# World-space bounds of authored districts, landmarks and standalone buildings.
+# Every generated road/lamp placement is checked against these parcels first.
+var registered_structure_bounds: Array[Dictionary] = []
+var authored_road_layout: Array[Dictionary] = []
+var authored_street_lamp_positions: Array[Vector3] = []
 
 func _ready() -> void:
     rng.seed = seed_value
@@ -34,6 +39,17 @@ func _ready() -> void:
     await _build_ground()
     await get_tree().process_frame
 
+    print("WORLD_INIT_STAGE: authored_districts")
+    await _build_vinish_city_districts()
+    await get_tree().process_frame
+
+    print("WORLD_INIT_STAGE: landmarks")
+    _build_enterable_building()
+    _build_central_plaza()
+    await get_tree().process_frame
+
+    # Build roads only after every authored district and building has registered
+    # its real transformed bounds. Road tiles that touch occupied parcels are skipped.
     print("WORLD_INIT_STAGE: ring_roads")
     _build_ring_roads()
     await get_tree().process_frame
@@ -44,15 +60,6 @@ func _ready() -> void:
 
     _build_ring_sidewalks()
     _build_road_surface_details()
-
-    print("WORLD_INIT_STAGE: authored_districts")
-    await _build_vinish_city_districts()
-    await get_tree().process_frame
-
-    print("WORLD_INIT_STAGE: landmarks")
-    _build_enterable_building()
-    _build_central_plaza()
-    await get_tree().process_frame
 
     print("WORLD_INIT_STAGE: lighting_and_props")
     _build_lighting()
@@ -249,6 +256,10 @@ func _build_ring_roads() -> void:
             var angle := TAU * (float(segment_index) + 0.5) / float(segment_count)
             var position := Vector3(cos(angle) * radius, TERRAIN_TOP_Y + 0.018, sin(angle) * radius)
             var yaw := angle - PI * 0.5
+            var clearance := segment_length * 0.5 + 7.5
+            if not is_city_position_clear(position, clearance):
+                continue
+            authored_road_layout.append({"kind": "ring", "position": position, "clearance": clearance})
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, segment_length, 1.0), batches)
     _flush_glb_mesh_batches(batches, "AuthoredGLBRingRoad")
 
@@ -279,9 +290,17 @@ func _build_radial_roads() -> void:
             if absf(distance) < park_exit_distance:
                 continue
             var position := Vector3(sin(angle) * distance, TERRAIN_TOP_Y + 0.018, cos(angle) * distance)
+            var clearance := tile_length * 0.5 + 7.5
+            if not is_city_position_clear(position, clearance):
+                continue
+            authored_road_layout.append({"kind": "radial", "position": position, "clearance": clearance})
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, tile_length, 1.0), road_batches)
         for radius in ring_radii:
             var junction_position := Vector3(sin(angle) * radius, TERRAIN_TOP_Y + 0.028, cos(angle) * radius)
+            var junction_clearance := 12.0
+            if not is_city_position_clear(junction_position, junction_clearance):
+                continue
+            authored_road_layout.append({"kind": "junction", "position": junction_position, "clearance": junction_clearance})
             var junction_transform := Transform3D(Basis(Vector3.UP, yaw), junction_position)
             _append_glb_mesh_parts(junction_parts, junction_transform, junction_batches)
     _flush_glb_mesh_batches(road_batches, "AuthoredGLBRadialRoad")
@@ -348,6 +367,9 @@ func _build_vinish_city_districts() -> void:
         )
         district.add_to_group("vinish_city_districts")
         add_child(district)
+        if not _register_structure_bounds(district, true, 2.0):
+            district.queue_free()
+            return
 
         var mesh_nodes := district.find_children("*", "MeshInstance3D", true, false)
         if district is MeshInstance3D:
@@ -703,6 +725,9 @@ func _build_imported_district_building(pos: Vector3, angle: float, asset_path: S
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
+    if not _register_structure_bounds(building, true, 2.0):
+        building.queue_free()
+        return null
     # local_bounds already includes every imported GLB node transform. The
     # placement above therefore puts its lowest mesh vertex exactly on the
     # terrain plane; do not apply a second world-space correction here.
@@ -718,11 +743,13 @@ func _build_ruined_district() -> void:
         ["res://assets/ruins/abandoned_warehouse.glb", "RuinedDistrictBuilding_Warehouse", 13.5],
         ["res://assets/ruins/abandoned_fuel_station.glb", "RuinedDistrictBuilding_FuelStation", 8.5]
     ]
+    # Keep the derelict block outside Midtown's western parcel instead of
+    # layering it over the source-authored New York buildings.
     var positions := [
-        Vector3(-158.0, 0.0, -82.0),
-        Vector3(-158.0, 0.0, -28.0),
-        Vector3(-158.0, 0.0, 28.0),
-        Vector3(-158.0, 0.0, 84.0)
+        Vector3(-410.0, 0.0, -84.0),
+        Vector3(-410.0, 0.0, -28.0),
+        Vector3(-410.0, 0.0, 28.0),
+        Vector3(-410.0, 0.0, 84.0)
     ]
     var placed: Array[Node3D] = []
     var hanging_vine_scene := load("res://assets/ruins/long_hanging_vine.glb") as PackedScene
@@ -764,10 +791,10 @@ func _build_ruined_district() -> void:
     var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
     if rubble_scene != null:
         var rubble_positions := [
-            Vector3(-145.0, 0.0, -112.0),
-            Vector3(-145.0, 0.0, -52.0),
-            Vector3(-145.0, 0.0, 8.0),
-            Vector3(-145.0, 0.0, 68.0)
+            Vector3(-385.0, 0.0, -112.0),
+            Vector3(-385.0, 0.0, -52.0),
+            Vector3(-385.0, 0.0, 8.0),
+            Vector3(-385.0, 0.0, 68.0)
         ]
         for index in range(rubble_positions.size()):
             var rubble := rubble_scene.instantiate() as Node3D
@@ -781,16 +808,16 @@ func _build_ruined_district() -> void:
 
     # A denser tree belt grows through the ruined street edges and rubble field.
     var ruin_tree_positions := [
-        Vector3(-190.0, 0.0, -118.0), Vector3(-190.0, 0.0, -78.0),
-        Vector3(-190.0, 0.0, -38.0), Vector3(-190.0, 0.0, 2.0),
-        Vector3(-190.0, 0.0, 42.0), Vector3(-190.0, 0.0, 82.0),
-        Vector3(-190.0, 0.0, 122.0),
-        Vector3(-130.0, 0.0, -118.0), Vector3(-130.0, 0.0, -78.0),
-        Vector3(-130.0, 0.0, -38.0), Vector3(-130.0, 0.0, 42.0),
-        Vector3(-130.0, 0.0, 82.0), Vector3(-130.0, 0.0, 122.0),
-        Vector3(-160.0, 0.0, -100.0), Vector3(-160.0, 0.0, -64.0),
-        Vector3(-160.0, 0.0, -28.0), Vector3(-160.0, 0.0, 8.0),
-        Vector3(-160.0, 0.0, 44.0), Vector3(-160.0, 0.0, 80.0)
+        Vector3(-445.0, 0.0, -118.0), Vector3(-445.0, 0.0, -78.0),
+        Vector3(-445.0, 0.0, -38.0), Vector3(-445.0, 0.0, 2.0),
+        Vector3(-445.0, 0.0, 42.0), Vector3(-445.0, 0.0, 82.0),
+        Vector3(-445.0, 0.0, 122.0),
+        Vector3(-375.0, 0.0, -118.0), Vector3(-375.0, 0.0, -78.0),
+        Vector3(-375.0, 0.0, -38.0), Vector3(-375.0, 0.0, 42.0),
+        Vector3(-375.0, 0.0, 82.0), Vector3(-375.0, 0.0, 122.0),
+        Vector3(-410.0, 0.0, -100.0), Vector3(-410.0, 0.0, -64.0),
+        Vector3(-410.0, 0.0, -28.0), Vector3(-410.0, 0.0, 8.0),
+        Vector3(-410.0, 0.0, 44.0), Vector3(-410.0, 0.0, 80.0)
     ]
     for index in range(ruin_tree_positions.size()):
         _build_tree(ruin_tree_positions[index], 1.75, index + 2)
@@ -800,18 +827,34 @@ func _build_waterfront_district() -> void:
     # The waterfront environment is assembled exclusively from reviewed GLB
     # scenes. Keep the three primary residential landmarks as individually
     # addressable nodes so collision, grounding and visual tests can inspect them.
+    # Place the waterfront assembly in the eastern gap between Paris and Dubai.
+    # Fit the original GLB to a 70 m coastal parcel without altering its source mesh.
+    var waterfront_packed := load("res://assets/waterfront/waterfront_tile_with_promenade.glb") as PackedScene
+    if waterfront_packed == null:
+        push_error("Mandatory waterfront GLB failed to import.")
+        return
+    var waterfront_probe := waterfront_packed.instantiate() as Node3D
+    if waterfront_probe == null:
+        push_error("Mandatory waterfront GLB root is not Node3D.")
+        return
+    var waterfront_source_bounds := _get_local_mesh_bounds(waterfront_probe)
+    waterfront_probe.free()
+    var waterfront_horizontal_extent := maxf(waterfront_source_bounds.size.x, waterfront_source_bounds.size.z)
+    var waterfront_scale := minf(1.0, 70.0 / maxf(waterfront_horizontal_extent, 0.1))
     var waterfront_tile := _place_authored_site_glb(
         "res://assets/waterfront/waterfront_tile_with_promenade.glb",
-        "AuthoredWaterfrontDistrict", Vector3(350.0, TERRAIN_TOP_Y, 0.0), 0.0, 1.0
+        "AuthoredWaterfrontDistrict", Vector3(420.0, TERRAIN_TOP_Y, 20.0), 0.0, waterfront_scale, false
     )
     if waterfront_tile == null or not _configure_waterfront_water(waterfront_tile):
         push_error("Mandatory waterfront GLB does not expose a usable authored water surface.")
         return
 
+    # The seven supplementary residential buildings form one ordered coastal
+    # frontage beyond the four original districts, not scattered infill on their roads.
     var primary_sites: Array[Dictionary] = [
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(252.0, 0.0, -58.0), "height": 20.0},
-        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(252.0, 0.0, 0.0), "height": 28.0},
-        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(252.0, 0.0, 58.0), "height": 17.0}
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(435.0, 0.0, -150.0), "height": 20.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(435.0, 0.0, -50.0), "height": 28.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(435.0, 0.0, 50.0), "height": 17.0}
     ]
     for site in primary_sites:
         var placed := _build_imported_district_building(
@@ -823,10 +866,10 @@ func _build_waterfront_district() -> void:
             return
 
     var infill_sites: Array[Dictionary] = [
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(280.0, 0.0, -82.0), "height": 13.0},
-        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontResidentialInfill_B", "position": Vector3(280.0, 0.0, -28.0), "height": 15.0},
-        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(280.0, 0.0, 28.0), "height": 12.0},
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(280.0, 0.0, 82.0), "height": 13.0}
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(435.0, 0.0, -100.0), "height": 13.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontResidentialInfill_B", "position": Vector3(435.0, 0.0, 0.0), "height": 15.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(435.0, 0.0, 100.0), "height": 12.0},
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(435.0, 0.0, 150.0), "height": 13.0}
     ]
     for site in infill_sites:
         var placed := _build_imported_district_building(
@@ -873,6 +916,9 @@ func _build_imported_office_building(pos: Vector3, angle: float, target_height: 
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
+    if not _register_structure_bounds(building, true, 2.0):
+        building.queue_free()
+        return false
     # local_bounds already includes the imported root and nested mesh offsets.
     # Positioning from that AABB is the authoritative grounding operation; a
     # second global-space correction is unsafe while the parent is being built.
@@ -921,6 +967,9 @@ func _build_imported_city_building(pos: Vector3, angle: float, asset_name: Strin
     building.add_child(collision_body)
     _apply_building_visibility_lod(building)
     add_child(building)
+    if not _register_structure_bounds(building, true, 2.0):
+        building.queue_free()
+        return false
     return true
 
 
@@ -944,11 +993,11 @@ func _is_reserved_district_area(position: Vector3) -> bool:
 
 func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     var landmark_origins := [
-        Vector3(64.7, 0.0, -26.8),
-        Vector3(-55.45, 0.0, 42.84),
-        Vector3(-9.14, 0.0, -69.4),
-        Vector3(122.0, 0.0, 122.0),
-        Vector3(-122.0, 0.0, -122.0)
+        Vector3(-60.0, 0.0, -150.0),
+        Vector3(-60.0, 0.0, -85.0),
+        Vector3(-60.0, 0.0, -20.0),
+        Vector3(-60.0, 0.0, 45.0),
+        Vector3(-60.0, 0.0, 110.0)
     ]
     for landmark_origin in landmark_origins:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
@@ -1142,7 +1191,8 @@ func _build_central_plaza() -> void:
         "AuthoredCentralPark",
         Vector3(0.0, TERRAIN_TOP_Y + 0.015, 0.0),
         0.0,
-        0.70
+        0.70,
+        true
     )
 
 # Restored runtime and bounds helpers removed from the city generator during earlier edits.
@@ -1221,8 +1271,9 @@ func _build_street_lighting() -> void:
             var radius := ring_radius + 7.5
             var position := Vector3(cos(angle) * radius, TERRAIN_TOP_Y, sin(angle) * radius)
             var yaw := -PI * 0.5 - angle
-            _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
-            lamp_index += 1
+            if is_city_position_clear(position, 9.0):
+                _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
+                lamp_index += 1
     # Four-lane radial streets receive lamps on both sidewalk edges.
     for spoke in range(12):
         var angle := TAU * float(spoke) / 12.0
@@ -1233,14 +1284,16 @@ func _build_street_lighting() -> void:
                 var position := radial * float(distance) + tangent * float(side) * 7.5
                 position.y = TERRAIN_TOP_Y
                 var yaw: float = angle - PI * 0.5 if side > 0.0 else angle + PI * 0.5
-                _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
-                lamp_index += 1
+                if is_city_position_clear(position, 9.0):
+                    _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
+                    lamp_index += 1
     _flush_glb_mesh_batches(batches, "AuthoredStreetLamp")
     for lamp_node in find_children("AuthoredStreetLamp_*", "MultiMeshInstance3D", true, false):
         (lamp_node as MultiMeshInstance3D).visibility_range_end = 430.0
 
 
 func _append_street_lamp(parts: Array[Dictionary], bounds: AABB, world_position: Vector3, yaw: float, batches: Dictionary, lamp_index: int) -> void:
+    authored_street_lamp_positions.append(world_position)
     var basis := Basis(Vector3.UP, yaw)
     var center := Vector3(bounds.get_center().x, bounds.position.y, bounds.get_center().z)
     var horizontal_center := basis * Vector3(center.x, 0.0, center.z)
@@ -1309,6 +1362,63 @@ func _get_world_mesh_bounds(root_node: Node3D) -> AABB:
         has_bounds = true
     return combined
 
+
+func _horizontal_bounds_overlap(a: AABB, b: AABB, clearance: float = 0.0) -> bool:
+    # Y is intentionally ignored: street and building contact is a plan-view
+    # problem, and a tall tower must reserve its full ground footprint.
+    var a_min_x := a.position.x - clearance
+    var a_max_x := a.position.x + a.size.x + clearance
+    var a_min_z := a.position.z - clearance
+    var a_max_z := a.position.z + a.size.z + clearance
+    var b_min_x := b.position.x
+    var b_max_x := b.position.x + b.size.x
+    var b_min_z := b.position.z
+    var b_max_z := b.position.z + b.size.z
+    return a_min_x < b_max_x and a_max_x > b_min_x and a_min_z < b_max_z and a_max_z > b_min_z
+
+
+func _register_structure_bounds(root_node: Node3D, validate_overlap: bool = true, required_gap: float = 2.0) -> bool:
+    var bounds := _get_world_mesh_bounds(root_node)
+    if bounds.size.x < 0.1 or bounds.size.z < 0.1:
+        push_error("CITY_LAYOUT_INVALID_BOUNDS: " + root_node.name)
+        return false
+    if validate_overlap:
+        for entry in registered_structure_bounds:
+            var existing_bounds: AABB = entry["bounds"]
+            if _horizontal_bounds_overlap(bounds, existing_bounds, required_gap):
+                push_error("CITY_LAYOUT_BUILDING_OVERLAP: %s overlaps %s" % [root_node.name, str(entry["name"])])
+                return false
+    registered_structure_bounds.append({"name": root_node.name, "bounds": bounds})
+    return true
+
+
+func is_city_position_clear(world_position: Vector3, clearance: float = 0.0) -> bool:
+    for entry in registered_structure_bounds:
+        var bounds: AABB = entry["bounds"]
+        if (
+            world_position.x >= bounds.position.x - clearance
+            and world_position.x <= bounds.position.x + bounds.size.x + clearance
+            and world_position.z >= bounds.position.z - clearance
+            and world_position.z <= bounds.position.z + bounds.size.z + clearance
+        ):
+            return false
+    return true
+
+
+func get_registered_structure_bounds() -> Array[AABB]:
+    var result: Array[AABB] = []
+    for entry in registered_structure_bounds:
+        result.append(entry["bounds"])
+    return result
+
+
+func get_authored_road_layout() -> Array[Dictionary]:
+    return authored_road_layout.duplicate(true)
+
+
+func get_authored_street_lamp_positions() -> Array[Vector3]:
+    return authored_street_lamp_positions.duplicate()
+
 func _get_local_mesh_bounds(root_node: Node3D) -> AABB:
     # Include the imported root transform: glTF-Transform's center operation stores
     # the grounded pivot as a root translation, and placement must compensate for it.
@@ -1344,11 +1454,13 @@ func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform:
     return combined
 
 func _build_enterable_building() -> void:
-    _build_landmark(Vector3(64.7, 0.0, -26.8), "CIVIC HOUSE")
-    _build_landmark(Vector3(-55.45, 0.0, 42.84), "MARKET HALL")
-    _build_landmark(Vector3(-9.14, 0.0, -69.4), "COMMUNITY HOUSE")
-    _build_landmark(Vector3(122.0, 0.0, 122.0), "CLINIC")
-    _build_landmark(Vector3(-122.0, 0.0, -122.0), "AUTO WORKSHOP")
+    # All five landmarks occupy the clear western civic corridor. Their footprints
+    # are checked against the park and imported districts before they are accepted.
+    _build_landmark(Vector3(-60.0, 0.0, -150.0), "CIVIC HOUSE")
+    _build_landmark(Vector3(-60.0, 0.0, -85.0), "MARKET HALL")
+    _build_landmark(Vector3(-60.0, 0.0, -20.0), "COMMUNITY HOUSE")
+    _build_landmark(Vector3(-60.0, 0.0, 45.0), "CLINIC")
+    _build_landmark(Vector3(-60.0, 0.0, 110.0), "AUTO WORKSHOP")
 
 func _build_landmark(origin: Vector3, label_text: String) -> void:
     var asset_path := ""
@@ -1408,6 +1520,8 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
     _add_landmark_collision_shell(building, bounds)
     _apply_building_visibility_lod(building)
     add_child(building)
+    if not _register_structure_bounds(building, true, 2.0):
+        building.queue_free()
 
 
 func _add_landmark_collision_shell(building: Node3D, bounds: AABB) -> void:
@@ -1446,7 +1560,7 @@ func _build_modular_urban_props() -> void:
         var angle := TAU * float(index) / 4.0
         var position := Vector3(cos(angle) * 94.0, TERRAIN_TOP_Y, sin(angle) * 94.0)
         _place_authored_site_glb("res://assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
-            "AuthoredStreetFurniture_%02d" % index, position, angle + PI * 0.5, 1.0)
+            "AuthoredStreetFurniture_%02d" % index, position, angle + PI * 0.5, 1.0, false)
 
 func _place_residential_vehicle(path: String, node_name: String, world_pos: Vector3, yaw: float) -> void:
     if not ResourceLoader.exists(path):
@@ -1549,7 +1663,7 @@ void fragment() {
     return true
 
 
-func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float) -> Node3D:
+func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector3, yaw: float, uniform_scale: float, validate_overlap: bool = true) -> Node3D:
     if not ResourceLoader.exists(path):
         push_error("Mandatory authored site GLB is missing: " + path)
         return null
@@ -1573,6 +1687,9 @@ func _place_authored_site_glb(path: String, node_name: String, world_pos: Vector
     var horizontal_center := Basis(Vector3.UP, yaw) * Vector3(center.x, 0.0, center.z)
     instance.position = world_pos - horizontal_center - Vector3(0.0, center.y, 0.0)
     add_child(instance)
+    if not _register_structure_bounds(instance, validate_overlap, 2.0):
+        instance.queue_free()
+        return null
     return instance
 
 
