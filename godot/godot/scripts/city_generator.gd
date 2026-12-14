@@ -7,7 +7,7 @@ signal world_ready
 # Current generation instantiates the city at startup; sector streaming remains future work.
 @export var city_radius: float = 460.0
 @export var ring_radii: Array[float] = [90.0]
-@export_range(4, 16, 1) var radial_roads: int = 4
+@export_range(4, 16, 1) var radial_roads: int = 8
 @export var seed_value: int = 73421
 @export_range(120.0, 3600.0, 30.0) var full_day_seconds: float = 900.0
 @export_range(0.0, 1.0, 0.01) var starting_day_phase: float = 0.32
@@ -259,7 +259,7 @@ func _build_ring_roads() -> void:
             var angle := TAU * (float(segment_index) + 0.5) / float(segment_count)
             var position := Vector3(cos(angle) * radius, TERRAIN_TOP_Y + 0.018, sin(angle) * radius)
             var yaw := angle - PI * 0.5
-            var clearance := segment_length * 0.5 + 7.5
+            var clearance := 8.0
             if not is_city_position_clear(position, clearance):
                 continue
             authored_road_layout.append({"kind": "ring", "position": position, "clearance": clearance})
@@ -297,7 +297,7 @@ func _build_radial_roads() -> void:
             if absf(distance) < park_exit_distance:
                 continue
             var position := Vector3(sin(angle) * distance, TERRAIN_TOP_Y + 0.018, cos(angle) * distance)
-            var clearance := tile_length * 0.5 + 7.5
+            var clearance := 8.0
             if not is_city_position_clear(position, clearance):
                 continue
             authored_road_layout.append({"kind": "radial", "position": position, "clearance": clearance})
@@ -759,10 +759,10 @@ func _build_ruined_district() -> void:
     # Place the derelict block on a reserved northern edge parcel, outside all
     # four source-city footprints and clear of the north-south arterial.
     var positions := [
-        Vector3(-100.0, 0.0, -445.0),
-        Vector3(-33.0, 0.0, -445.0),
-        Vector3(33.0, 0.0, -445.0),
-        Vector3(100.0, 0.0, -445.0)
+        Vector3(-42.0, 0.0, -445.0),
+        Vector3(-14.0, 0.0, -445.0),
+        Vector3(14.0, 0.0, -445.0),
+        Vector3(42.0, 0.0, -445.0)
     ]
     var placed: Array[Node3D] = []
     var hanging_vine_scene := load("res://assets/ruins/long_hanging_vine.glb") as PackedScene
@@ -804,10 +804,10 @@ func _build_ruined_district() -> void:
     var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
     if rubble_scene != null:
         var rubble_positions := [
-            Vector3(-150.0, 0.0, -420.0),
-            Vector3(-75.0, 0.0, -420.0),
-            Vector3(75.0, 0.0, -420.0),
-            Vector3(150.0, 0.0, -420.0)
+            Vector3(-50.0, 0.0, -420.0),
+            Vector3(-16.0, 0.0, -420.0),
+            Vector3(16.0, 0.0, -420.0),
+            Vector3(50.0, 0.0, -420.0)
         ]
         for index in range(rubble_positions.size()):
             var rubble := rubble_scene.instantiate() as Node3D
@@ -853,7 +853,7 @@ func _build_waterfront_district() -> void:
     var waterfront_source_bounds := _get_local_mesh_bounds(waterfront_probe)
     waterfront_probe.free()
     var waterfront_horizontal_extent := maxf(waterfront_source_bounds.size.x, waterfront_source_bounds.size.z)
-    var waterfront_scale := minf(1.0, 70.0 / maxf(waterfront_horizontal_extent, 0.1))
+    var waterfront_scale := minf(1.0, 98.0 / maxf(waterfront_horizontal_extent, 0.1))
     var waterfront_tile := _place_authored_site_glb(
         "res://assets/waterfront/waterfront_tile_with_promenade.glb",
         "AuthoredWaterfrontDistrict", Vector3(420.0, TERRAIN_TOP_Y, 20.0), 0.0, waterfront_scale, false
@@ -865,9 +865,9 @@ func _build_waterfront_district() -> void:
     # The seven supplementary residential buildings form one ordered coastal
     # frontage beyond the four original districts, not scattered infill on their roads.
     var primary_sites: Array[Dictionary] = [
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(435.0, 0.0, -150.0), "height": 20.0},
-        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(435.0, 0.0, -50.0), "height": 28.0},
-        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(435.0, 0.0, 50.0), "height": 17.0}
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(435.0, 0.0, -84.0), "height": 20.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(435.0, 0.0, -28.0), "height": 28.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(435.0, 0.0, 28.0), "height": 17.0}
     ]
     for site in primary_sites:
         var placed := _build_imported_district_building(
@@ -879,10 +879,10 @@ func _build_waterfront_district() -> void:
             return
 
     var infill_sites: Array[Dictionary] = [
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(435.0, 0.0, -100.0), "height": 13.0},
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(435.0, 0.0, -56.0), "height": 13.0},
         {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontResidentialInfill_B", "position": Vector3(435.0, 0.0, 0.0), "height": 15.0},
-        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(435.0, 0.0, 100.0), "height": 12.0},
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(435.0, 0.0, 150.0), "height": 13.0}
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(435.0, 0.0, 56.0), "height": 12.0},
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(435.0, 0.0, 84.0), "height": 13.0}
     ]
     for site in infill_sites:
         var placed := _build_imported_district_building(
@@ -991,9 +991,9 @@ func _is_reserved_district_area(position: Vector3) -> bool:
     # exclusion envelopes prevent generic radial lots from intruding into them.
     # Dedicated waterfront and civic parcels are kept clear of any legacy lot pass.
     for landmark_origin in [
-        Vector3(-60.0, 0.0, -260.0), Vector3(-60.0, 0.0, -185.0),
-        Vector3(-60.0, 0.0, -110.0), Vector3(-60.0, 0.0, 110.0),
-        Vector3(-60.0, 0.0, 185.0)
+        Vector3(-60.0, 0.0, -220.0), Vector3(-60.0, 0.0, -180.0),
+        Vector3(-60.0, 0.0, -140.0), Vector3(-60.0, 0.0, 140.0),
+        Vector3(-60.0, 0.0, 180.0)
     ]:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < 34.0:
             return true
@@ -1011,11 +1011,11 @@ func _is_reserved_district_area(position: Vector3) -> bool:
 
 func _is_near_enterable_landmark(position: Vector3, clearance: float) -> bool:
     var landmark_origins := [
-        Vector3(-60.0, 0.0, -260.0),
-        Vector3(-60.0, 0.0, -185.0),
-        Vector3(-60.0, 0.0, -110.0),
-        Vector3(-60.0, 0.0, 110.0),
-        Vector3(-60.0, 0.0, 185.0)
+        Vector3(-60.0, 0.0, -220.0),
+        Vector3(-60.0, 0.0, -180.0),
+        Vector3(-60.0, 0.0, -140.0),
+        Vector3(-60.0, 0.0, 140.0),
+        Vector3(-60.0, 0.0, 180.0)
     ]
     for landmark_origin in landmark_origins:
         if Vector2(position.x - landmark_origin.x, position.z - landmark_origin.z).length() < clearance:
@@ -1292,8 +1292,8 @@ func _build_street_lighting() -> void:
             if is_city_position_clear(position, 9.0):
                 _append_street_lamp(lamp_parts, lamp_bounds, position, yaw, batches, lamp_index)
                 lamp_index += 1
-    # The two unique diameters receive lamps on both sidewalk edges.
-    # Do not place duplicate poles on opposite ray iterations.
+    # Every unique arterial diameter receives lamps on both sidewalk edges.
+    # Opposite directions are emitted explicitly, without duplicate ray passes.
     var unique_axes := maxi(1, int(floor(float(radial_roads) * 0.5)))
     for spoke in range(unique_axes):
         var angle := TAU * float(spoke) / float(radial_roads)
@@ -1491,11 +1491,11 @@ func _collect_local_mesh_bounds(node: Node, root_node: Node3D, parent_transform:
 func _build_enterable_building() -> void:
     # Five landmarks form a single civic row inside the central north-south
     # development corridor, offset from both arterial axes and the park.
-    _build_landmark(Vector3(-60.0, 0.0, -260.0), "CIVIC HOUSE")
-    _build_landmark(Vector3(-60.0, 0.0, -185.0), "MARKET HALL")
-    _build_landmark(Vector3(-60.0, 0.0, -110.0), "COMMUNITY HOUSE")
-    _build_landmark(Vector3(-60.0, 0.0, 110.0), "CLINIC")
-    _build_landmark(Vector3(-60.0, 0.0, 185.0), "AUTO WORKSHOP")
+    _build_landmark(Vector3(-60.0, 0.0, -220.0), "CIVIC HOUSE")
+    _build_landmark(Vector3(-60.0, 0.0, -180.0), "MARKET HALL")
+    _build_landmark(Vector3(-60.0, 0.0, -140.0), "COMMUNITY HOUSE")
+    _build_landmark(Vector3(-60.0, 0.0, 140.0), "CLINIC")
+    _build_landmark(Vector3(-60.0, 0.0, 180.0), "AUTO WORKSHOP")
 
 func _build_landmark(origin: Vector3, label_text: String) -> void:
     var asset_path := ""
@@ -1555,6 +1555,10 @@ func _build_landmark(origin: Vector3, label_text: String) -> void:
     _add_landmark_collision_shell(building, bounds)
     _apply_building_visibility_lod(building)
     add_child(building)
+    var door_marker := Marker3D.new()
+    door_marker.name = "LandmarkDoor"
+    door_marker.position = Vector3(0.0, 0.0, -bounds.size.z * 0.5)
+    building.add_child(door_marker)
     if not _register_structure_bounds(building, true, 2.0):
         building.queue_free()
 

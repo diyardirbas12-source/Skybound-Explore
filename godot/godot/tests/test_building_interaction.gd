@@ -113,6 +113,17 @@ func _run_tests() -> void:
     if authored_road_layout.size() < 100:
         _fail("The connected arterial grid is incomplete: only %d checked road segments were placed." % authored_road_layout.size())
         return
+    var radial_spokes: Dictionary = {}
+    for road_record in authored_road_layout:
+        if str(road_record.get("kind", "")) != "radial":
+            continue
+        var spoke_position: Vector3 = road_record["position"]
+        var spoke_angle := fposmod(atan2(spoke_position.x, spoke_position.z), TAU)
+        var spoke_index := posmod(int(round(spoke_angle / (TAU / 8.0))), 8)
+        radial_spokes[spoke_index] = true
+    if radial_spokes.size() < 8:
+        _fail("The city must connect all eight radial directions; only %d were built." % radial_spokes.size())
+        return
     for road_record in authored_road_layout:
         var road_position: Vector3 = road_record["position"]
         var road_clearance: float = float(road_record["clearance"])

@@ -1,12 +1,12 @@
 extends Node3D
 ## Five traversable interiors assembled from authored CC0 GLB scenes.
 
-const EXTERIOR_DOORS: Array[Vector3] = [
-    Vector3(64.7, 0.0, -32.8),
-    Vector3(-55.45, 0.0, 36.84),
-    Vector3(-9.14, 0.0, -75.4),
-    Vector3(122.0, 0.0, 116.0),
-    Vector3(-122.0, 0.0, -128.0)
+const EXTERIOR_LANDMARKS: Array[String] = [
+    "CIVICHOUSE_Enterable",
+    "MARKETHALL_Enterable",
+    "COMMUNITYHOUSE_Enterable",
+    "CLINIC_Enterable",
+    "AUTOWORKSHOP_Enterable"
 ]
 const INTERIOR_ORIGINS: Array[Vector3] = [
     Vector3(500.0, 0.0, 500.0),
@@ -42,7 +42,18 @@ func _ready() -> void:
         _build_room(index)
 
 func get_door_position(index: int) -> Vector3:
-    return EXTERIOR_DOORS[index]
+    if index < 0 or index >= EXTERIOR_LANDMARKS.size():
+        return Vector3(INF, 0.0, INF)
+    var city := get_parent().get_node_or_null("City") as Node3D
+    if city == null:
+        return Vector3(INF, 0.0, INF)
+    var landmark := city.get_node_or_null(EXTERIOR_LANDMARKS[index]) as Node3D
+    if landmark == null:
+        return Vector3(INF, 0.0, INF)
+    var door_marker := landmark.get_node_or_null("LandmarkDoor") as Marker3D
+    if door_marker == null:
+        return Vector3(INF, 0.0, INF)
+    return door_marker.global_position
 
 func get_exit_position(index: int) -> Vector3:
     return INTERIOR_ORIGINS[index] + Vector3(0.0, 1.05, -4.6)
@@ -61,8 +72,11 @@ func try_interact(player: CharacterBody3D) -> bool:
             _leave(player)
             return true
         return false
-    for index in range(EXTERIOR_DOORS.size()):
-        if player.global_position.distance_to(EXTERIOR_DOORS[index]) <= INTERACTION_DISTANCE:
+    for index in range(EXTERIOR_LANDMARKS.size()):
+        var door_position := get_door_position(index)
+        if not is_finite(door_position.x) or not is_finite(door_position.z):
+            continue
+        if player.global_position.distance_to(door_position) <= INTERACTION_DISTANCE:
             _enter(player, index)
             return true
     return false

@@ -225,7 +225,7 @@ func _nearest_road_radius(radius: float) -> float:
 
 
 func _nearest_radial_road_angle(angle: float) -> float:
-    var road_step := TAU / 4.0
+    var road_step := TAU / 8.0
     return wrapf(roundf(angle / road_step) * road_step, 0.0, TAU)
 
 
@@ -324,7 +324,7 @@ func _get_obstacle_aware_direction(unit: Node3D, desired_direction: Vector3) -> 
         for road_radius in [90.0]:
             ring_error = minf(ring_error, absf(radius - float(road_radius)))
         var angle := atan2(probe.z, probe.x)
-        var radial_step := TAU / 4.0
+        var radial_step := TAU / 8.0
         var nearest_avenue := roundf(angle / radial_step) * radial_step
         var avenue_error := absf(sin(wrapf(angle - nearest_avenue, -PI, PI))) * radius
         var road_error := minf(ring_error, avenue_error)
