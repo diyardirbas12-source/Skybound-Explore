@@ -65,24 +65,6 @@ func _run_tests() -> void:
     if crowd_manager.get("pedestrians").size() < 4:
         _fail("The city must retain a minimum active pedestrian population.")
         return
-    var pedestrian_destinations: Array = crowd_manager.get("destinations")
-    var sidewalk_radii: Array = crowd_manager.get("sidewalk_radii")
-    var pedestrian_nodes: Array = crowd_manager.get("pedestrians")
-    for pedestrian in pedestrian_nodes:
-        if not city_node.call("is_city_position_clear", (pedestrian as Node3D).global_position, 3.0):
-            _fail("A pedestrian spawned inside an occupied building or roadway parcel.")
-            return
-    for destination in pedestrian_destinations:
-        if not city_node.call("is_city_position_clear", destination, 3.0):
-            _fail("A pedestrian destination crosses an occupied building or reserved parcel.")
-            return
-        var destination_radius := Vector2(destination.x, destination.z).length()
-        var nearest_sidewalk_error := INF
-        for sidewalk_radius in sidewalk_radii:
-            nearest_sidewalk_error = minf(nearest_sidewalk_error, absf(destination_radius - float(sidewalk_radius)))
-        if nearest_sidewalk_error > 0.6:
-            _fail("Pedestrian route destination left its authored sidewalk ring.")
-            return
     var office_model := load("res://assets/town_midrise_office.glb") as PackedScene
     if office_model == null:
         _fail("Realistic CC0 office GLB did not import as a PackedScene.")
@@ -105,6 +87,25 @@ func _run_tests() -> void:
         _fail("Player capsule is not grounded: actual Y %.3f, expected %.3f from collision slab top %.3f (error %.3f)." % [player.global_position.y, expected_player_y, terrain_top, player_ground_error])
         return
     var city_node := world.get_node("City")
+    var pedestrian_destinations: Array = crowd_manager.get("destinations")
+    var sidewalk_radii: Array = crowd_manager.get("sidewalk_radii")
+    var pedestrian_nodes: Array = crowd_manager.get("pedestrians")
+    for pedestrian in pedestrian_nodes:
+        if not city_node.call("is_city_position_clear", (pedestrian as Node3D).global_position, 3.0):
+            _fail("A pedestrian spawned inside an occupied building or roadway parcel.")
+            return
+    for destination in pedestrian_destinations:
+        if not city_node.call("is_city_position_clear", destination, 3.0):
+            _fail("A pedestrian destination crosses an occupied building or reserved parcel.")
+            return
+        var destination_radius := Vector2(destination.x, destination.z).length()
+        var nearest_sidewalk_error := INF
+        for sidewalk_radius in sidewalk_radii:
+            nearest_sidewalk_error = minf(nearest_sidewalk_error, absf(destination_radius - float(sidewalk_radius)))
+        if nearest_sidewalk_error > 0.6:
+            _fail("Pedestrian route destination left its authored sidewalk ring.")
+            return
+
     # Verify the authored road tiles do not overlap any district, building,
     # landmark, park or reserved sidewalk assembly in the final world-space plan.
     var authored_road_layout: Array = city_node.call("get_authored_road_layout")
