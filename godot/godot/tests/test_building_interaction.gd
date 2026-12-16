@@ -27,8 +27,15 @@ func _run_tests() -> void:
     var manager := world.get_node("BuildingInterior")
     var crowd_manager := world.get_node("PedestrianManager")
     var traffic_manager := world.get_node("TrafficManager")
-    if traffic_manager == null or not traffic_manager.has_method("set_traffic_limit") or traffic_manager.get_traffic_count() != 6:
-        _fail("Traffic manager did not create its six ring-road vehicles.")
+    if traffic_manager == null or not traffic_manager.has_method("set_traffic_limit"):
+        _fail("Traffic manager did not initialize its population API.")
+        return
+    var initial_traffic_target := 3 if OS.has_feature("mobile") else 6
+    if not await _wait_for_traffic_count(traffic_manager, initial_traffic_target):
+        _fail("Traffic manager did not finish loading the initial authored vehicles.")
+        return
+    if traffic_manager.get_traffic_count() != initial_traffic_target:
+        _fail("Traffic manager created an incorrect number of initial ring-road vehicles.")
         return
     var traffic_car := traffic_manager.get_child(0) as CharacterBody3D
     var traffic_visual := traffic_car.get_node_or_null("TrafficVehicleGLB") as Node3D
@@ -649,6 +656,9 @@ func _run_tests() -> void:
     var quality := world.get_node("AdaptiveQuality")
     quality.set("quality_tier", 0)
     quality.call("_apply_quality")
+    if not await _wait_for_traffic_count(traffic_manager, 3):
+        _fail("Adaptive low-quality traffic did not settle to three vehicles.")
+        return
     if not await _wait_for_crowd_size(crowd_manager, 6):
         _fail("Adaptive low-quality crowd did not settle to six pedestrians.")
         return
@@ -658,6 +668,9 @@ func _run_tests() -> void:
         return
     quality.set("quality_tier", 1)
     quality.call("_apply_quality")
+    if not await _wait_for_traffic_count(traffic_manager, 6):
+        _fail("Adaptive medium-quality traffic did not restore six vehicles.")
+        return
     if not await _wait_for_crowd_size(crowd_manager, 12):
         _fail("Adaptive medium-quality crowd did not restore twelve pedestrians.")
         return
@@ -832,6 +845,14 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _wait_for_traffic_count(manager: Node, target_count: int, maximum_frames: int = 1200) -> bool:
+    for frame_index in range(maximum_frames):
+        if int(manager.call("get_traffic_count")) == target_count:
+            return true
+        await process_frame
+    return false
+
 
 func _wait_for_crowd_size(manager: Node, target_count: int, maximum_frames: int = 1200) -> bool:
     for frame_index in range(maximum_frames):

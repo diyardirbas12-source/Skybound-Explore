@@ -395,7 +395,7 @@ func _load_npc_scene_threaded(model_path: String) -> PackedScene:
             push_error("Could not begin threaded pedestrian GLB load: " + model_path + " error=" + str(request_error))
             return null
 
-    while true:
+    for waited_frames in range(1800):
         var status := ResourceLoader.load_threaded_get_status(model_path)
         if status == ResourceLoader.THREAD_LOAD_LOADED:
             var loaded_resource := ResourceLoader.load_threaded_get(model_path)
@@ -407,6 +407,7 @@ func _load_npc_scene_threaded(model_path: String) -> PackedScene:
             push_error("Threaded pedestrian GLB load failed: " + model_path + " status=" + str(status))
             return null
         await get_tree().process_frame
+    push_error("Threaded pedestrian GLB load timed out after 1800 frames: " + model_path)
     return null
 
 

@@ -194,7 +194,7 @@ func _load_packed_scene_threaded(asset_path: String) -> PackedScene:
             push_error("Threaded GLB load could not be started: " + asset_path + " error=" + str(request_error))
             return null
 
-    while true:
+    for waited_frames in range(1800):
         var status := ResourceLoader.load_threaded_get_status(asset_path)
         if status == ResourceLoader.THREAD_LOAD_LOADED:
             var loaded_resource := ResourceLoader.load_threaded_get(asset_path)
@@ -206,6 +206,7 @@ func _load_packed_scene_threaded(asset_path: String) -> PackedScene:
             push_error("Threaded GLB load failed: " + asset_path + " status=" + str(status))
             return null
         await get_tree().process_frame
+    push_error("Threaded GLB load timed out after 1800 frames: " + asset_path)
     return null
 
 
