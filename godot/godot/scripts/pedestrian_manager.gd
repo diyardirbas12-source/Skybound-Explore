@@ -179,7 +179,7 @@ func _spawn_pedestrian(index: int) -> bool:
     if npc_anim == null:
         push_error("Pedestrian GLB has no AnimationPlayer: " + selected_scene.resource_path)
         person.free()
-        return
+        return false
     var has_locomotion := false
     for clip_name in npc_anim.get_animation_list():
         var lowered_clip := clip_name.to_lower()
@@ -191,7 +191,7 @@ func _spawn_pedestrian(index: int) -> bool:
     if not has_locomotion:
         push_error("Pedestrian GLB has no locomotion clips: " + selected_scene.resource_path)
         person.free()
-        return
+        return false
     npc_anim.speed_scale = rng.randf_range(0.94, 1.06)
     add_child(person)
     pedestrians.append(person)
@@ -445,7 +445,8 @@ func _refresh_population() -> void:
     while true:
         var target_count := desired_crowd_count
         var required_models := mini(target_count, npc_character_paths.size())
-        if not await _ensure_npc_character_scenes(required_models):
+        var character_models_ready := await _ensure_npc_character_scenes(required_models)
+        if not character_models_ready:
             set_process(false)
             break
 
@@ -473,5 +474,9 @@ func _refresh_population() -> void:
             break
 
     population_worker_active = false
+    # A quality target can change while threaded GLB loading is suspended.
+    # Re-check after releasing the worker lock so the newest request is never lost.
+    if population_ready and pedestrians.size() != desired_crowd_count:
+        call_deferred("_refresh_population")
 
 
