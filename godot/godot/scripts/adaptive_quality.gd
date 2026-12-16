@@ -97,8 +97,17 @@ func _apply_quality() -> void:
     if is_instance_valid(traffic) and traffic.has_method("set_traffic_limit"):
         traffic.call("set_traffic_limit", traffic_target)
 
+    var camera := get_viewport().get_camera_3d()
+    if camera != null:
+        var camera_attributes := camera.attributes as CameraAttributesPractical
+        if camera_attributes != null:
+            camera_attributes.dof_blur_far_enabled = quality_tier >= 2 and not OS.has_feature("mobile")
+
     if is_instance_valid(city):
         var sun := city.get("sun_light") as DirectionalLight3D
         if sun != null:
             sun.shadow_enabled = shadows_enabled
             sun.directional_shadow_max_distance = shadow_distance
+        var world_environment := city.get("world_environment") as WorldEnvironment
+        if world_environment != null and world_environment.environment != null:
+            world_environment.environment.glow_enabled = quality_tier >= 1 and not OS.has_feature("mobile")

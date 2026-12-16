@@ -1,4 +1,5 @@
 extends Node3D
+signal indexing_completed
 ## Distance-based sector streaming. Packed sectors are removed from the live
 ## scene tree outside the unload radius and reinstantiated when approached.
 ## If a generated sector cannot be packed safely, it falls back to visibility
@@ -18,16 +19,29 @@ var packed_sectors: Dictionary = {}
 var active_instances: Dictionary = {}
 var fallback_nodes: Dictionary = {}
 var node_original_visibility: Dictionary = {}
+var visibility_only_nodes: Dictionary = {}
+var visibility_only_collision_nodes: Dictionary = {}
 var body_collision_state: Dictionary = {}
 var active_sectors: Dictionary = {}
+var indexing_started: bool = false
+var indexing: bool = false
+var indexing_finished: bool = false
 
 func configure(city_root: Node3D, player_node: Node3D) -> void:
+    if indexing_started:
+        return
     city = city_root
     player = player_node
-    _index_city_props()
-    _update_active_sectors()
+    indexing_started = true
+    indexing = true
+    call_deferred("_index_city_props")
+
+func is_indexing_complete() -> bool:
+    return indexing_finished
 
 func _process(delta: float) -> void:
+    if indexing or not indexing_finished:
+        return
     if not is_instance_valid(city) or not is_instance_valid(player):
         return
     accumulator += delta
@@ -37,9 +51,13 @@ func _process(delta: float) -> void:
     _update_active_sectors()
 
 func _index_city_props() -> void:
-    if not is_instance_valid(city):
+    if not is_instance_valid(city) or not is_instance_valid(player):
+        indexing = false
+        indexing_finished = true
+        indexing_completed.emit()
         return
     var grouped: Dictionary = {}
+    var inspected_nodes := 0
     for child in city.get_children():
         if not (child is Node3D):
             continue
@@ -51,10 +69,58 @@ func _index_city_props() -> void:
             grouped[key] = []
         grouped[key].append(node)
         sector_centers[key] = _sector_center(key)
+        inspected_nodes += 1
+        if inspected_nodes % 24 == 0:
+            await get_tree().process_frame
 
+    # Serialize one sector per rendered frame. Packing a complete imported
+    # district can be CPU-heavy; yielding between sectors keeps Android responsive.
     for key_variant in grouped.keys():
         var key: Vector2i = key_variant
         var nodes: Array = grouped[key]
+        var contains_large_vinish_district := false
+        for node_variant in nodes:
+            var candidate := node_variant as Node3D
+            if candidate != null and candidate.name.begins_with("VinishDistrict_"):
+                contains_large_vinish_district = true
+                break
+
+        if contains_large_vinish_district:
+            # Packing one complete imported city district serializes hundreds
+            # of MeshInstance3D nodes in a single main-thread operation. Keep
+            # the authored source hierarchy intact and switch only visibility
+            # at sector boundaries; these GLB districts contain render meshes,
+            # while gameplay collision parcels are maintained by CityGenerator.
+            for node_variant in nodes:
+                var node := node_variant as Node3D
+                if not is_instance_valid(node):
+                    continue
+                var node_id := node.get_instance_id()
+                node_original_visibility[node_id] = node.visible
+                var collision_nodes := node.find_children("*", "CollisionObject3D", true, false)
+                if node is CollisionObject3D:
+                    collision_nodes.push_front(node)
+                var indexed_collisions: Array[CollisionObject3D] = []
+                for collision_variant in collision_nodes:
+                    var collision := collision_variant as CollisionObject3D
+                    if collision == null:
+                        continue
+                    var collision_id := collision.get_instance_id()
+                    body_collision_state[collision_id] = {
+                        "layer": collision.collision_layer,
+                        "mask": collision.collision_mask
+                    }
+                    collision.set_deferred("collision_layer", 0)
+                    collision.set_deferred("collision_mask", 0)
+                    indexed_collisions.append(collision)
+                visibility_only_nodes[node_id] = true
+                visibility_only_collision_nodes[node_id] = indexed_collisions
+                node.visible = false
+            sector_nodes[key] = nodes
+            fallback_nodes[key] = true
+            await get_tree().process_frame
+            continue
+
         var sector_root := Node3D.new()
         sector_root.name = "PackedSector_%d_%d" % [key.x, key.y]
         city.add_child(sector_root)
@@ -84,6 +150,13 @@ func _index_city_props() -> void:
             sector_nodes[key] = nodes
             fallback_nodes[key] = true
             sector_root.free()
+        await get_tree().process_frame
+
+    indexing = false
+    indexing_finished = true
+    _update_active_sectors()
+    print("SECTOR_STREAMING_READY: indexed=%d packed=%d active=%d" % [sector_centers.size(), packed_sectors.size(), active_sectors.size()])
+    indexing_completed.emit()
 
 func _assign_packed_owners(root: Node, current: Node) -> void:
     for child in current.get_children():
@@ -92,16 +165,14 @@ func _assign_packed_owners(root: Node, current: Node) -> void:
 
 func _is_streamable_node(node: Node3D) -> bool:
     var node_name := node.name
-    # Keep the hero imported landmarks, waterfront skyline and authored tree
-    # groups resident: gameplay tests and long-range skyline views reference
-    # these roots directly. Stream the dense procedural blocks and street props.
-    return node_name == "DetailedProceduralBuilding" \
-        or node_name.begins_with("Park") \
-        or node_name.begins_with("Plaza") \
-        or node_name.begins_with("BusShelter") \
+    # Keep the authored central park, waterfront, landmark buildings, tree
+    # groups and globally batched road/terrain/lamp meshes resident. Stream
+    # individual imported city buildings, street-furniture assemblies and the
+    # industrial district by their actual authored scene-node names.
+    return node_name.begins_with("ImportedCityBuilding_") \
+        or node_name.begins_with("AuthoredStreetFurniture_") \
         or node_name.begins_with("Industrial") \
-        or node_name.begins_with("PolyHavenStreetLamp") \
-        or node_name.begins_with("ModularLamp")
+        or node_name.begins_with("VinishDistrict_")
 
 func _sector_key(position: Vector3) -> Vector2i:
     return Vector2i(floori(position.x / sector_size), floori(position.z / sector_size))
@@ -170,7 +241,19 @@ func _cache_collision_state(root: Node) -> void:
             stack.append(child)
 
 func _set_sector_node_active(root: Node3D, active: bool) -> void:
-    root.visible = bool(node_original_visibility.get(root.get_instance_id(), true)) if active else false
+    var root_id := root.get_instance_id()
+    root.visible = bool(node_original_visibility.get(root_id, true)) if active else false
+    if visibility_only_nodes.has(root_id):
+        var collision_nodes: Array = visibility_only_collision_nodes.get(root_id, [])
+        for collision_variant in collision_nodes:
+            var collision := collision_variant as CollisionObject3D
+            if not is_instance_valid(collision):
+                continue
+            var collision_state: Dictionary = body_collision_state.get(collision.get_instance_id(), {})
+            if collision_state.has("layer"):
+                collision.set_deferred("collision_layer", int(collision_state["layer"]) if active else 0)
+                collision.set_deferred("collision_mask", int(collision_state["mask"]) if active else 0)
+        return
     var stack: Array[Node] = [root]
     while not stack.is_empty():
         var node: Node = stack.pop_back()
@@ -212,6 +295,14 @@ func get_inactive_packed_sectors() -> Array[PackedScene]:
         if active_instances.has(key):
             continue
         var packed := packed_sectors[key] as PackedScene
+        if packed != null:
+            result.append(packed)
+    return result
+
+func get_all_packed_sectors() -> Array[PackedScene]:
+    var result: Array[PackedScene] = []
+    for packed_variant in packed_sectors.values():
+        var packed := packed_variant as PackedScene
         if packed != null:
             result.append(packed)
     return result

@@ -2,10 +2,10 @@ extends Node3D
 ## Lightweight pedestrian crowd with proximity reactions and simple separation.
 ## Distinct licensed rigged human GLBs provide textured pedestrian visuals and baked locomotion clips.
 
-@export_range(4, 24, 1) var pedestrian_count: int = 16
+@export_range(4, 24, 1) var pedestrian_count: int = 6
 @export var walk_speed_min: float = 1.0
 @export var walk_speed_max: float = 1.7
-@export var sidewalk_radii: Array[float] = [35.0, 81.0, 138.0, 198.0]
+@export var sidewalk_radii: Array[float] = [81.0, 99.0]
 @export var random_seed: int = 19027
 @export var player_notice_distance: float = 5.5
 @export var vehicle_notice_distance: float = 10.0
@@ -20,19 +20,23 @@ var pedestrians: Array[Node3D] = []
 var destinations: Array[Vector3] = []
 var speeds: Array[float] = []
 var player: Node3D
-var character_scene: PackedScene
+var npc_character_paths: Array[String] = []
 var npc_character_scenes: Array[PackedScene] = []
 var npc_animations: Dictionary = {}
 var ai_tick_accumulator: float = 0.0
+var desired_crowd_count: int = 6
+var population_ready: bool = false
+var population_worker_active: bool = false
 @export_range(0.05, 0.20, 0.01) var ai_tick_interval: float = 0.10
 
 func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
-    character_scene = load("res://assets/character/human_base_anim.glb") as PackedScene if ResourceLoader.exists("res://assets/character/human_base_anim.glb") else null
-    # Every pedestrian is an authored, rigged GLB. Missing models are fatal to
-    # validation; runtime primitive mannequins are deliberately not generated.
-    var people_paths: Array[String] = [
+    desired_crowd_count = clampi(pedestrian_count, 4, 24)
+    # Define the source library before waiting for city generation. The quality
+    # governor can request a target count while this node is suspended; the
+    # request is remembered and applied only after safe spawn parcels exist.
+    npc_character_paths = [
         "res://assets/people/casual-man.glb",
         "res://assets/people/casual-woman.glb",
         "res://assets/people/business-man.glb",
@@ -42,17 +46,12 @@ func _ready() -> void:
         "res://assets/people/doctor.glb",
         "res://assets/people/runner-woman.glb"
     ]
-    for people_path in people_paths:
-        if ResourceLoader.exists(people_path):
-            var people_scene := load(people_path) as PackedScene
-            if people_scene != null:
-                npc_character_scenes.append(people_scene)
-    if npc_character_scenes.size() != people_paths.size():
-        push_error("Pedestrian GLB pack incomplete: expected %d models, loaded %d." % [people_paths.size(), npc_character_scenes.size()])
-        set_process(false)
-        return
-    for index in range(pedestrian_count):
-        _spawn_pedestrian(index)
+    var city := get_parent().get_node_or_null("City")
+    if city != null and city.has_signal("world_ready"):
+        await city.world_ready
+    population_ready = true
+    call_deferred("_refresh_population")
+
 
 func _process(delta: float) -> void:
     # Crowd steering and physics raycasts are not useful at render-frame rate.
@@ -117,12 +116,13 @@ func _process(delta: float) -> void:
 
         var desired_direction := Vector3.ZERO
         if fleeing and flee_vector.length_squared() > 0.01:
-            desired_direction = flee_vector.normalized()
-            var escape_target := position_now + desired_direction * 8.0
-            # Fleeing must not create a destination across a road or outside
-            # the sidewalk network. Project the escape point back to its
-            # nearest authored sidewalk ring while preserving its direction.
+            var escape_target := position_now + flee_vector.normalized() * 8.0
+            # Fleeing must not create a destination across a road or inside a
+            # building parcel. Project it to a verified point on the sidewalk ring.
             destinations[index] = _project_to_sidewalk_ring(escape_target)
+            var safe_escape_offset: Vector3 = destinations[index] - position_now
+            safe_escape_offset.y = 0.0
+            desired_direction = safe_escape_offset.normalized() if safe_escape_offset.length_squared() > 0.01 else Vector3.ZERO
         else:
             var target := destinations[index]
             var offset_to_target: Vector3 = target - position_now
@@ -138,22 +138,25 @@ func _process(delta: float) -> void:
         if desired_direction.length_squared() > 0.001:
             desired_direction = _avoid_obstacles(position_now, desired_direction)
             var pace := speeds[index] * (flee_speed_multiplier if fleeing else 1.0)
-            person.global_position += desired_direction * pace * ai_delta
+            var proposed_position := person.global_position + desired_direction * pace * ai_delta
+            var constrained_position := _project_to_sidewalk_ring(proposed_position)
+            if is_finite(constrained_position.x) and is_finite(constrained_position.z):
+                person.global_position = constrained_position
             var target_yaw := atan2(desired_direction.x, desired_direction.z)
             person.rotation.y = lerp_angle(person.rotation.y, target_yaw, minf(1.0, ai_delta * 5.0))
             _play_npc_animation(person, true, fleeing, pace)
         else:
             _play_npc_animation(person, false)
 
-func _spawn_pedestrian(index: int) -> void:
+func _spawn_pedestrian(index: int) -> bool:
     if npc_character_scenes.is_empty():
         push_error("Cannot spawn pedestrian: no authored GLB characters are loaded.")
-        return
+        return false
     var selected_scene: PackedScene = npc_character_scenes[index % npc_character_scenes.size()]
     var person := selected_scene.instantiate() as Node3D
     if person == null:
         push_error("Pedestrian GLB root must be Node3D: " + selected_scene.resource_path)
-        return
+        return false
     person.name = "Pedestrian_%02d" % index
     # Explicit marker distinguishes an authored rigged pedestrian from a primitive placeholder.
     var rigged_marker := Node3D.new()
@@ -161,12 +164,12 @@ func _spawn_pedestrian(index: int) -> void:
     person.add_child(rigged_marker)
     var radius: float = sidewalk_radii[rng.randi_range(0, sidewalk_radii.size() - 1)]
     var angle := rng.randf_range(0.0, TAU)
-    if index < 8:
-        var street_side := -1.0 if index % 2 == 0 else 1.0
-        var street_z := 154.0 + float(index / 2) * 34.0 + rng.randf_range(-4.0, 4.0)
-        person.position = Vector3(165.0 + street_side * 6.0, 0.0, street_z)
-    else:
-        person.position = Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+    var safe_spawn := _find_safe_sidewalk_position(angle, radius, 3.0)
+    if not is_finite(safe_spawn.x) or not is_finite(safe_spawn.z):
+        push_error("No collision-free authored sidewalk spawn was found for pedestrian %d." % index)
+        person.free()
+        return false
+    person.position = safe_spawn
     person.scale = Vector3.ONE * 0.98
     var npc_anim := CharacterAssembler.find_animation_player(person)
     if npc_anim == null:
@@ -176,7 +179,7 @@ func _spawn_pedestrian(index: int) -> void:
     if npc_anim == null:
         push_error("Pedestrian GLB has no AnimationPlayer: " + selected_scene.resource_path)
         person.free()
-        return
+        return false
     var has_locomotion := false
     for clip_name in npc_anim.get_animation_list():
         var lowered_clip := clip_name.to_lower()
@@ -188,7 +191,7 @@ func _spawn_pedestrian(index: int) -> void:
     if not has_locomotion:
         push_error("Pedestrian GLB has no locomotion clips: " + selected_scene.resource_path)
         person.free()
-        return
+        return false
     npc_anim.speed_scale = rng.randf_range(0.94, 1.06)
     add_child(person)
     pedestrians.append(person)
@@ -196,6 +199,7 @@ func _spawn_pedestrian(index: int) -> void:
     speeds.append(rng.randf_range(walk_speed_min, walk_speed_max))
     destinations.append(Vector3.ZERO)
     _choose_next_destination(index)
+    return true
 
 func _play_npc_animation(person: Node3D, moving: bool, running: bool = false, movement_speed: float = 1.35) -> void:
     var anim := npc_animations.get(person.get_instance_id()) as AnimationPlayer
@@ -274,20 +278,45 @@ func _customize_pedestrian(character_root: Node3D, index: int) -> void:
     var body_scale := rng.randf_range(0.97, 1.03)
     character_root.scale = Vector3.ONE * body_scale
 
+func _find_safe_sidewalk_position(origin_angle: float, preferred_radius: float, clearance: float = 3.0) -> Vector3:
+    if sidewalk_radii.is_empty():
+        return Vector3(INF, 0.0, INF)
+    var ordered_radii: Array[float] = sidewalk_radii.duplicate()
+    ordered_radii.sort_custom(func(a: float, b: float) -> bool:
+        return absf(a - preferred_radius) < absf(b - preferred_radius)
+    )
+    var city := get_parent().get_node_or_null("City")
+    for radius in ordered_radii:
+        # Probe both sides of the intended angle in small increments. This
+        # keeps pedestrians on the same street ring while avoiding blocked lots.
+        for step in range(25):
+            var signed_step := 0.0
+            if step > 0:
+                var magnitude := float(ceil(float(step) * 0.5)) * 0.055
+                signed_step = magnitude if step % 2 == 1 else -magnitude
+            var angle := origin_angle + signed_step
+            var candidate := Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+            var clear := true
+            if city != null and city.has_method("is_city_position_clear"):
+                clear = bool(city.call("is_city_position_clear", candidate, clearance))
+            if clear:
+                return candidate
+    return Vector3(INF, 0.0, INF)
+
+
 func _project_to_sidewalk_ring(point: Vector3) -> Vector3:
     if sidewalk_radii.is_empty():
-        return Vector3(point.x, 0.0, point.z)
+        return Vector3(INF, 0.0, INF)
     var radial := Vector2(point.x, point.z)
     var angle := atan2(radial.y, radial.x) if radial.length_squared() > 0.0001 else 0.0
     var radius := float(sidewalk_radii[0])
     var nearest_error := INF
     for candidate_radius in sidewalk_radii:
-        var candidate := float(candidate_radius)
-        var error := absf(radial.length() - candidate)
+        var error := absf(radial.length() - float(candidate_radius))
         if error < nearest_error:
             nearest_error = error
-            radius = candidate
-    return Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+            radius = float(candidate_radius)
+    return _find_safe_sidewalk_position(angle, radius, 3.0)
 
 
 func _choose_next_destination(index: int) -> void:
@@ -295,8 +324,6 @@ func _choose_next_destination(index: int) -> void:
     var current_radius := Vector2(person.position.x, person.position.z).length()
     var angle := atan2(person.position.z, person.position.x)
     var direction := -1.0 if rng.randf() < 0.5 else 1.0
-    # Keep pedestrians on the authored sidewalk rings. Earlier random radial
-    # drift sent walkers diagonally across carriageways and building plots.
     var sidewalk_radius := sidewalk_radii[0]
     var nearest_error := INF
     for candidate_radius in sidewalk_radii:
@@ -304,12 +331,20 @@ func _choose_next_destination(index: int) -> void:
         if error < nearest_error:
             nearest_error = error
             sidewalk_radius = float(candidate_radius)
-    var angular_step := rng.randf_range(0.12, 0.26)
-    var next_angle := angle + direction * angular_step
-    # Small deterministic lane variation keeps walkers from occupying the
-    # exact same line while keeping them within the sidewalk's safe band.
-    var radius := sidewalk_radius + rng.randf_range(-0.45, 0.45)
-    destinations[index] = Vector3(cos(next_angle) * radius, 0.0, sin(next_angle) * radius)
+
+    # Choose the next point on the same sidewalk loop. Every candidate is
+    # checked against all registered city parcels before it becomes a target.
+    for attempt in range(20):
+        var angular_step := rng.randf_range(0.12, 0.26) + float(attempt) * 0.025
+        var next_angle := angle + direction * angular_step
+        var candidate := _find_safe_sidewalk_position(next_angle, sidewalk_radius, 3.0)
+        if is_finite(candidate.x) and is_finite(candidate.z):
+            destinations[index] = candidate
+            return
+        direction *= -1.0
+    # If both adjacent arcs are blocked, hold position rather than walking
+    # through a building or across a carriageway.
+    destinations[index] = person.position
 
 func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
     var flat_direction := direction
@@ -348,14 +383,101 @@ func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
 
     return wall_normal if wall_normal.length_squared() > 0.01 else -flat_direction
 
+func _load_npc_scene_threaded(model_path: String) -> PackedScene:
+    var cached := ResourceLoader.get_cached_ref(model_path) as PackedScene
+    if cached != null:
+        return cached
+
+    var request_error := ResourceLoader.load_threaded_request(model_path, "PackedScene", false)
+    if request_error != OK:
+        var initial_status := ResourceLoader.load_threaded_get_status(model_path)
+        if initial_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            push_error("Could not begin threaded pedestrian GLB load: " + model_path + " error=" + str(request_error))
+            return null
+
+    for waited_frames in range(1800):
+        var status := ResourceLoader.load_threaded_get_status(model_path)
+        if status == ResourceLoader.THREAD_LOAD_LOADED:
+            var loaded_resource := ResourceLoader.load_threaded_get(model_path)
+            var packed := loaded_resource as PackedScene
+            if packed == null:
+                push_error("Threaded pedestrian GLB load did not return PackedScene: " + model_path)
+            return packed
+        if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            push_error("Threaded pedestrian GLB load failed: " + model_path + " status=" + str(status))
+            return null
+        await get_tree().process_frame
+    push_error("Threaded pedestrian GLB load timed out after 1800 frames: " + model_path)
+    return null
+
+
+func _ensure_npc_character_scenes(required_count: int) -> bool:
+    var target_count := clampi(required_count, 0, npc_character_paths.size())
+    while npc_character_scenes.size() < target_count:
+        var model_path: String = npc_character_paths[npc_character_scenes.size()]
+        if not ResourceLoader.exists(model_path):
+            push_error("Required pedestrian GLB is missing: " + model_path)
+            return false
+        var model_scene := await _load_npc_scene_threaded(model_path)
+        if model_scene == null:
+            push_error("Required pedestrian GLB failed to import: " + model_path)
+            return false
+        npc_character_scenes.append(model_scene)
+        # One character rig/texture set enters memory per rendered frame. This
+        # avoids a burst of GLB decompression on the low-memory Android target.
+        await get_tree().process_frame
+    return true
+
+
 func set_crowd_limit(target_count: int) -> void:
-    var safe_count := clampi(target_count, 4, 24)
-    while pedestrians.size() > safe_count:
-        var person: Node3D = pedestrians.pop_back()
-        if is_instance_valid(person):
-            npc_animations.erase(person.get_instance_id())
-            person.queue_free()
-        destinations.pop_back()
-        speeds.pop_back()
-    while pedestrians.size() < safe_count:
-        _spawn_pedestrian(pedestrians.size())
+    desired_crowd_count = clampi(target_count, 4, 24)
+    # AdaptiveQuality runs before this manager's city-ready continuation on
+    # first launch. Remember the request instead of creating nodes in a loop
+    # with an empty model list (which previously caused an infinite loop).
+    if population_ready:
+        call_deferred("_refresh_population")
+
+
+func _refresh_population() -> void:
+    if not population_ready or population_worker_active:
+        return
+    population_worker_active = true
+
+    while true:
+        var target_count := desired_crowd_count
+        var required_models := mini(target_count, npc_character_paths.size())
+        var character_models_ready := await _ensure_npc_character_scenes(required_models)
+        if not character_models_ready:
+            set_process(false)
+            break
+
+        while pedestrians.size() > desired_crowd_count:
+            var person: Node3D = pedestrians.pop_back()
+            if is_instance_valid(person):
+                npc_animations.erase(person.get_instance_id())
+                person.queue_free()
+            if not destinations.is_empty():
+                destinations.pop_back()
+            if not speeds.is_empty():
+                speeds.pop_back()
+            await get_tree().process_frame
+
+        var spawn_failed := false
+        while pedestrians.size() < desired_crowd_count:
+            var next_index := pedestrians.size()
+            if not _spawn_pedestrian(next_index):
+                push_error("Crowd population stopped safely after a pedestrian failed to spawn.")
+                spawn_failed = true
+                break
+            await get_tree().process_frame
+
+        if spawn_failed or pedestrians.size() == desired_crowd_count:
+            break
+
+    population_worker_active = false
+    # A quality target can change while threaded GLB loading is suspended.
+    # Re-check after releasing the worker lock so the newest request is never lost.
+    if population_ready and pedestrians.size() != desired_crowd_count:
+        call_deferred("_refresh_population")
+
+

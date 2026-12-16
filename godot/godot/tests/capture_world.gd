@@ -14,17 +14,37 @@ func _capture_world() -> void:
     var game_root := packed_scene.instantiate()
     get_root().add_child(game_root)
     var player := game_root.get_node("Player") as CharacterBody3D
+    var vehicle := game_root.get_node("Vehicle") as CharacterBody3D
     var viewport := get_root()
-
-    for frame_index in range(24):
-        await process_frame
-        await physics_frame
-
-    # The gameplay streamer intentionally keeps distant sectors unloaded around
-    # the player. For the diagnostic overhead image, load the complete city so
-    # the screenshot represents the authored world rather than the active bubble.
     var city := game_root.get_node_or_null("City") as Node3D
-    var streamer := city.get_node_or_null("SectorStreamer") if city != null else null
+    if city == null or not city.has_signal("world_ready"):
+        push_error("The main scene has no city initialization completion signal.")
+        game_root.free()
+        quit(2)
+        return
+
+    # Never capture an intermediate build state. Terrain generation yields
+    # across many frames; fixed frame-count sleeps raced the city builder and
+    # produced empty waterfront/residential captures.
+    print("WAITING_FOR_WORLD_INIT_COMPLETE")
+    await city.world_ready
+    print("CAPTURE_WORLD_READY")
+    for district_name in [
+        "VinishDistrict_NewYorkMidtown",
+        "VinishDistrict_NewYorkBrownstones",
+        "VinishDistrict_ParisBoulevard",
+        "VinishDistrict_DubaiMarina"
+    ]:
+        if city.get_node_or_null(district_name) == null:
+            push_error("Cannot capture an incomplete city; missing authored district: " + district_name)
+            game_root.free()
+            quit(2)
+            return
+    await process_frame # run the deferred SectorStreamer.configure call
+
+    # The gameplay streamer keeps distant sectors unloaded around the player.
+    # Expand only the diagnostic capture session so all authored areas are visible.
+    var streamer := city.get_node_or_null("SectorStreamer")
     if streamer != null:
         streamer.set("load_radius", 1200.0)
         streamer.set("unload_radius", 1250.0)
@@ -43,6 +63,9 @@ func _capture_world() -> void:
     player.set_physics_process(false)
     player.set_process(false)
     player.velocity = Vector3.ZERO
+    vehicle.set_physics_process(false)
+    vehicle.set_process(false)
+    vehicle.velocity = Vector3.ZERO
     var capture_camera := Camera3D.new()
     capture_camera.name = "AutomatedDistrictCaptureCamera"
     capture_camera.fov = 64.0
@@ -66,20 +89,23 @@ func _capture_world() -> void:
     capture_camera.projection = Camera3D.PROJECTION_PERSPECTIVE
     capture_camera.fov = 64.0
 
-    # Look across the entire derelict block from outside its western edge.
-    capture_camera.global_position = Vector3(-220.0, 27.0, -82.0)
-    capture_camera.look_at(Vector3(-158.0, 9.0, 0.0), Vector3.UP)
+    # Capture the reorganized derelict block on the northern reserved parcel.
+    capture_camera.global_position = Vector3(0.0, 68.0, -310.0)
+    capture_camera.look_at(Vector3(0.0, 9.0, -445.0), Vector3.UP)
     for frame_index in range(5):
         await process_frame
     if not _save_view(viewport, "SkyboundExplorer-Ruins.png"):
         quit(4)
         return
 
-    # Frame the imported residential buildings, promenade, seawall and sea.
-    capture_camera.global_position = Vector3(112.0, 29.0, -100.0)
-    capture_camera.look_at(Vector3(232.0, 12.0, 0.0), Vector3.UP)
-    for frame_index in range(5):
+    # Frame the coastal tile and the ordered row of waterfront apartments
+    # along the eastern edge of the city.
+    capture_camera.fov = 56.0
+    capture_camera.global_position = Vector3(320.0, 48.0, -10.0)
+    capture_camera.look_at(Vector3(435.0, 10.0, 20.0), Vector3.UP)
+    for frame_index in range(7):
         await process_frame
+    await RenderingServer.frame_post_draw
     if not _save_view(viewport, "SkyboundExplorer-Waterfront.png"):
         quit(5)
         return
@@ -87,32 +113,54 @@ func _capture_world() -> void:
     # Inspect the newly authored outer residential street instead of relying
     # only on distant skyline views. This is where the imported real-scale
     # family houses, cottages, townhouses and villas are placed.
-    capture_camera.global_position = Vector3(108.0, 28.0, 242.0)
-    capture_camera.look_at(Vector3(165.0, 7.0, 220.0), Vector3.UP)
-    for frame_index in range(5):
+    # Capture the actual imported New York Brownstones residential block.
+    # The former camera target at (165, 220) was not occupied by the Brownstones
+    # model and could show empty ground when the optional infill street was absent.
+    capture_camera.fov = 58.0
+    capture_camera.global_position = Vector3(-382.0, 42.0, 328.0)
+    capture_camera.look_at(Vector3(-230.0, 12.0, 230.0), Vector3.UP)
+    for frame_index in range(7):
         await process_frame
+    await RenderingServer.frame_post_draw
     if not _save_view(viewport, "SkyboundExplorer-Residential.png"):
         quit(6)
         return
 
     # Dedicated close-up captures verify the actual imported human and vehicle
     # meshes instead of judging them only at distant gameplay-camera scale.
-    capture_camera.global_position = Vector3(2.4, 2.15, 35.6)
-    capture_camera.look_at(Vector3(0.0, 1.0, 30.0), Vector3.UP)
-    for frame_index in range(5):
+    var player_target := player.global_position + Vector3(0.0, 0.9, 0.0)
+    capture_camera.fov = 52.0
+    capture_camera.global_position = player.global_position + Vector3(2.4, 1.55, 5.6)
+    capture_camera.look_at(player_target, Vector3.UP)
+    for frame_index in range(7):
         await process_frame
+    await RenderingServer.frame_post_draw
     if not _save_view(viewport, "SkyboundExplorer-Character.png"):
         quit(7)
         return
 
-    capture_camera.global_position = Vector3(8.0, 3.2, -26.0)
-    capture_camera.look_at(Vector3(4.0, 0.9, -20.0), Vector3.UP)
-    for frame_index in range(5):
+    var vehicle_visual := vehicle.get("vehicle_visual_root") as Node3D
+    var vehicle_mesh_count := int(vehicle.get("imported_vehicle_mesh_count"))
+    if vehicle_visual == null or vehicle_mesh_count < 1:
+        push_error("Vehicle capture rejected: the real player SUV GLB has no imported renderable meshes.")
+        game_root.free()
+        quit(8)
+        return
+    print("VEHICLE_CAPTURE_SOURCE_OK: meshes=%d position=%s" % [vehicle_mesh_count, vehicle.global_position])
+    var vehicle_target := vehicle.global_position + Vector3(0.0, 0.92, 0.0)
+    capture_camera.fov = 48.0
+    capture_camera.global_position = vehicle.global_position + Vector3(4.5, 2.7, -6.5)
+    capture_camera.look_at(vehicle_target, Vector3.UP)
+    for frame_index in range(7):
         await process_frame
+    await RenderingServer.frame_post_draw
     if not _save_view(viewport, "SkyboundExplorer-Vehicle.png"):
+        game_root.free()
         quit(8)
         return
 
+    game_root.free()
+    await process_frame
     quit(0)
 
 
