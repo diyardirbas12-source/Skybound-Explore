@@ -19,6 +19,7 @@ var packed_sectors: Dictionary = {}
 var active_instances: Dictionary = {}
 var fallback_nodes: Dictionary = {}
 var node_original_visibility: Dictionary = {}
+var visibility_only_nodes: Dictionary = {}
 var body_collision_state: Dictionary = {}
 var active_sectors: Dictionary = {}
 var indexing_started: bool = false
@@ -76,6 +77,32 @@ func _index_city_props() -> void:
     for key_variant in grouped.keys():
         var key: Vector2i = key_variant
         var nodes: Array = grouped[key]
+        var contains_large_vinish_district := false
+        for node_variant in nodes:
+            var candidate := node_variant as Node3D
+            if candidate != null and candidate.name.begins_with("VinishDistrict_"):
+                contains_large_vinish_district = true
+                break
+
+        if contains_large_vinish_district:
+            # Packing one complete imported city district serializes hundreds
+            # of MeshInstance3D nodes in a single main-thread operation. Keep
+            # the authored source hierarchy intact and switch only visibility
+            # at sector boundaries; these GLB districts contain render meshes,
+            # while gameplay collision parcels are maintained by CityGenerator.
+            for node_variant in nodes:
+                var node := node_variant as Node3D
+                if not is_instance_valid(node):
+                    continue
+                var node_id := node.get_instance_id()
+                node_original_visibility[node_id] = node.visible
+                visibility_only_nodes[node_id] = true
+                node.visible = false
+            sector_nodes[key] = nodes
+            fallback_nodes[key] = true
+            await get_tree().process_frame
+            continue
+
         var sector_root := Node3D.new()
         sector_root.name = "PackedSector_%d_%d" % [key.x, key.y]
         city.add_child(sector_root)
@@ -196,7 +223,10 @@ func _cache_collision_state(root: Node) -> void:
             stack.append(child)
 
 func _set_sector_node_active(root: Node3D, active: bool) -> void:
-    root.visible = bool(node_original_visibility.get(root.get_instance_id(), true)) if active else false
+    var root_id := root.get_instance_id()
+    root.visible = bool(node_original_visibility.get(root_id, true)) if active else false
+    if visibility_only_nodes.has(root_id):
+        return
     var stack: Array[Node] = [root]
     while not stack.is_empty():
         var node: Node = stack.pop_back()

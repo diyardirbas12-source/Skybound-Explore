@@ -182,6 +182,100 @@ func _collect_glb_mesh_parts(node: Node, parent_transform: Transform3D, parts: A
         _collect_glb_mesh_parts(child, node_transform, parts)
 
 
+func _load_packed_scene_threaded(asset_path: String) -> PackedScene:
+    var cached := ResourceLoader.get_cached_ref(asset_path) as PackedScene
+    if cached != null:
+        return cached
+
+    var request_error := ResourceLoader.load_threaded_request(asset_path, "PackedScene", false)
+    if request_error != OK:
+        var initial_status := ResourceLoader.load_threaded_get_status(asset_path)
+        if initial_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            push_error("Threaded GLB load could not be started: " + asset_path + " error=" + str(request_error))
+            return null
+
+    while true:
+        var status := ResourceLoader.load_threaded_get_status(asset_path)
+        if status == ResourceLoader.THREAD_LOAD_LOADED:
+            var loaded_resource := ResourceLoader.load_threaded_get(asset_path)
+            var packed := loaded_resource as PackedScene
+            if packed == null:
+                push_error("Threaded GLB load did not return a PackedScene: " + asset_path)
+            return packed
+        if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            push_error("Threaded GLB load failed: " + asset_path + " status=" + str(status))
+            return null
+        await get_tree().process_frame
+    return null
+
+
+func _get_local_mesh_bounds_yielding(root_node: Node3D) -> AABB:
+    var combined := AABB()
+    var found := false
+    var visited := 0
+    var stack: Array[Dictionary] = [{
+        "node": root_node,
+        "transform": root_node.transform
+    }]
+
+    while not stack.is_empty():
+        var entry: Dictionary = stack.pop_back()
+        var node: Node = entry["node"]
+        var current_transform: Transform3D = entry["transform"]
+        if node is MeshInstance3D:
+            var mesh_instance := node as MeshInstance3D
+            if mesh_instance.mesh != null:
+                var transformed_bounds: AABB = mesh_instance.mesh.get_aabb() * current_transform
+                combined = transformed_bounds if not found else combined.merge(transformed_bounds)
+                found = true
+
+        for child in node.get_children():
+            var child_transform := current_transform
+            if child is Node3D:
+                child_transform = current_transform * (child as Node3D).transform
+            stack.append({"node": child, "transform": child_transform})
+
+        visited += 1
+        if visited % 96 == 0:
+            await get_tree().process_frame
+
+    return combined if found else AABB()
+
+
+func _get_world_mesh_bounds_yielding(root_node: Node3D) -> AABB:
+    root_node.force_update_transform()
+    var combined := AABB()
+    var found := false
+    var visited := 0
+    var stack: Array[Dictionary] = [{
+        "node": root_node,
+        "transform": root_node.global_transform
+    }]
+
+    while not stack.is_empty():
+        var entry: Dictionary = stack.pop_back()
+        var node: Node = entry["node"]
+        var current_transform: Transform3D = entry["transform"]
+        if node is MeshInstance3D:
+            var mesh_instance := node as MeshInstance3D
+            if mesh_instance.mesh != null:
+                var world_bounds: AABB = mesh_instance.mesh.get_aabb() * current_transform
+                combined = world_bounds if not found else combined.merge(world_bounds)
+                found = true
+
+        for child in node.get_children():
+            var child_transform := current_transform
+            if child is Node3D:
+                child_transform = current_transform * (child as Node3D).transform
+            stack.append({"node": child, "transform": child_transform})
+
+        visited += 1
+        if visited % 96 == 0:
+            await get_tree().process_frame
+
+    return combined if found else AABB()
+
+
 func _load_glb_mesh_parts(asset_path: String) -> Array[Dictionary]:
     var packed := load(asset_path) as PackedScene
     if packed == null:
@@ -344,7 +438,7 @@ func _build_vinish_city_districts() -> void:
     var signature_tower_marked := false
     for district_data in districts:
         var asset_path: String = district_data["path"]
-        var packed := load(asset_path) as PackedScene
+        var packed := await _load_packed_scene_threaded(asset_path)
         if packed == null:
             push_error("Required Vinish.Dev city district GLB failed to load: " + asset_path)
             return
@@ -354,7 +448,7 @@ func _build_vinish_city_districts() -> void:
             instance.free()
             return
         var district := instance as Node3D
-        var local_bounds := _get_local_mesh_bounds(district)
+        var local_bounds := await _get_local_mesh_bounds_yielding(district)
         if local_bounds.size.x < 1.0 or local_bounds.size.y < 1.0 or local_bounds.size.z < 1.0:
             push_error("Vinish.Dev city district has invalid or empty mesh bounds: " + asset_path + " " + str(local_bounds))
             district.free()
@@ -384,7 +478,8 @@ func _build_vinish_city_districts() -> void:
         )
         district.add_to_group("vinish_city_districts")
         add_child(district)
-        if not _register_structure_bounds(district, true, 2.0):
+        var district_world_bounds := await _get_world_mesh_bounds_yielding(district)
+        if not _register_structure_bounds_from_aabb(district, district_world_bounds, true, 2.0):
             district.queue_free()
             return
 
@@ -394,18 +489,22 @@ func _build_vinish_city_districts() -> void:
         if mesh_nodes.is_empty():
             push_error("Vinish.Dev city district imported without renderable meshes: " + asset_path)
             return
-        for mesh_node in mesh_nodes:
-            var mesh_instance := mesh_node as MeshInstance3D
-            if mesh_instance == null or mesh_instance.mesh == null:
-                continue
-            imported_mesh_total += 1
-            mesh_instance.visibility_range_end = 520.0
-            mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+        for mesh_index in range(mesh_nodes.size()):
+            var mesh_instance := mesh_nodes[mesh_index] as MeshInstance3D
+            if mesh_instance != null and mesh_instance.mesh != null:
+                imported_mesh_total += 1
+                mesh_instance.visibility_range_end = 340.0 if OS.has_feature("mobile") else 520.0
+                mesh_instance.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED
+            if mesh_index % 96 == 95:
+                await get_tree().process_frame
 
         # Count authored building objects by their source names. The broad name
         # patterns cover the four source libraries' distinct naming conventions.
-        for descendant in district.find_children("*", "Node3D", true, false):
-            var node := descendant as Node3D
+        var district_nodes := district.find_children("*", "Node3D", true, false)
+        for node_index in range(district_nodes.size()):
+            var node := district_nodes[node_index] as Node3D
+            if node == null:
+                continue
             var lower_name := node.name.to_lower()
             # Match the source's documented building instances, excluding rooftop
             # water towers, street props, cars and other non-building meshes.
@@ -430,6 +529,8 @@ func _build_vinish_city_districts() -> void:
                     landmark_marker.name = "CitySignatureTowerLandmark"
                     node.add_child(landmark_marker)
                     signature_tower_marked = true
+            if node_index % 96 == 95:
+                await get_tree().process_frame
 
         print("VINISH_DISTRICT_FITTED: %s source_bounds=%s scale=%.5f world_position=%s meshes=%d" % [
             district.name, local_bounds, uniform_scale, district.position, mesh_nodes.size()
@@ -812,10 +913,10 @@ func _build_ruined_district() -> void:
     var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
     if rubble_scene != null:
         var rubble_positions := [
-            Vector3(-50.0, 0.0, -420.0),
-            Vector3(-16.0, 0.0, -420.0),
-            Vector3(16.0, 0.0, -420.0),
-            Vector3(50.0, 0.0, -420.0)
+            Vector3(-250.0, 0.0, -420.0),
+            Vector3(-220.0, 0.0, -420.0),
+            Vector3(-190.0, 0.0, -420.0),
+            Vector3(-160.0, 0.0, -420.0)
         ]
         for index in range(rubble_positions.size()):
             var rubble := rubble_scene.instantiate() as Node3D
@@ -826,6 +927,8 @@ func _build_ruined_district() -> void:
             rubble.rotation.y = float(index) * 0.71
             rubble.position = rubble_positions[index] + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
             add_child(rubble)
+            if not _register_structure_bounds(rubble, false, 1.0):
+                rubble.queue_free()
             await get_tree().process_frame
 
     # A denser tree belt grows through the ruined street edges and rubble field.
@@ -1414,7 +1517,12 @@ func _horizontal_bounds_overlap(a: AABB, b: AABB, clearance: float = 0.0) -> boo
 
 
 func _register_structure_bounds(root_node: Node3D, validate_overlap: bool = true, required_gap: float = 2.0) -> bool:
-    var bounds := _get_world_mesh_bounds(root_node)
+    return _register_structure_bounds_from_aabb(
+        root_node, _get_world_mesh_bounds(root_node), validate_overlap, required_gap
+    )
+
+
+func _register_structure_bounds_from_aabb(root_node: Node3D, bounds: AABB, validate_overlap: bool = true, required_gap: float = 2.0) -> bool:
     if bounds.size.x < 0.1 or bounds.size.z < 0.1:
         push_error("CITY_LAYOUT_INVALID_BOUNDS: " + root_node.name)
         return false
