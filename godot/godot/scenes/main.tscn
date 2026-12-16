@@ -22,7 +22,7 @@ height = 1.75
 radius = 0.28
 
 [sub_resource type="CameraAttributesPractical" id="CameraAttributesPractical_game"]
-dof_blur_far_enabled = true
+dof_blur_far_enabled = false
 dof_blur_far_distance = 85.0
 dof_blur_far_transition = 35.0
 dof_blur_amount = 0.025

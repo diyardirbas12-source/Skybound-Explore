@@ -47,19 +47,19 @@ func _ready() -> void:
     await get_tree().process_frame
 
     print("WORLD_INIT_STAGE: landmarks")
-    _build_enterable_building()
+    await _build_enterable_building()
     _build_central_plaza()
-    _build_modular_urban_props()
+    await _build_modular_urban_props()
     await get_tree().process_frame
 
     # Build roads only after every authored district and building has registered
     # its real transformed bounds. Road tiles that touch occupied parcels are skipped.
     print("WORLD_INIT_STAGE: ring_roads")
-    _build_ring_roads()
+    await _build_ring_roads()
     await get_tree().process_frame
 
     print("WORLD_INIT_STAGE: radial_roads")
-    _build_radial_roads()
+    await _build_radial_roads()
     await get_tree().process_frame
 
     _build_ring_sidewalks()
@@ -264,6 +264,8 @@ func _build_ring_roads() -> void:
                 continue
             authored_road_layout.append({"kind": "ring", "position": position, "clearance": clearance})
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, segment_length, 1.0), batches)
+            if segment_index % 16 == 15:
+                await get_tree().process_frame
     _flush_glb_mesh_batches(batches, "AuthoredGLBRingRoad")
 
 
@@ -302,6 +304,8 @@ func _build_radial_roads() -> void:
                 continue
             authored_road_layout.append({"kind": "radial", "position": position, "clearance": clearance})
             _append_glb_mesh_parts(road_parts, _road_tile_transform(position, yaw, tile_length, 1.0), road_batches)
+            if tile_index % 24 == 23:
+                await get_tree().process_frame
         for radius in ring_radii:
             for direction_sign in [-1.0, 1.0]:
                 var junction_position := Vector3(
@@ -447,9 +451,9 @@ func _build_vinish_city_districts() -> void:
     print("VINISH_CITY_DISTRICTS_LOADED: %d authored building nodes and %d renderable meshes across four fitted districts." % [imported_building_total, imported_mesh_total])
 
     # Keep dedicated gameplay landmarks outside the four imported city blocks.
-    _build_ruined_district()
-    _build_waterfront_district()
-    _build_industrial_district()
+    await _build_ruined_district()
+    await _build_waterfront_district()
+    await _build_industrial_district()
 
 
 func _build_district_blocks() -> void:
@@ -656,9 +660,9 @@ func _build_industrial_district() -> void:
     # Compact industrial quarter. Every building is a required authored GLB;
     # a missing asset is a hard scene error, never a procedural shell fallback.
     var industrial_sites: Array[Dictionary] = [
-        {"position": Vector3(-70.0, 0.0, 358.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_A", "height": 15.0},
-        {"position": Vector3(-100.0, 0.0, 360.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_B", "height": 12.5},
-        {"position": Vector3(-130.0, 0.0, 350.0), "asset": "res://assets/ruins/abandoned_fuel_station.glb", "name": "IndustrialServiceDepot", "height": 8.5}
+        {"position": Vector3(-70.0, 0.0, 415.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_A", "height": 15.0},
+        {"position": Vector3(-105.0, 0.0, 415.0), "asset": "res://assets/ruins/abandoned_warehouse.glb", "name": "IndustrialWarehouse_B", "height": 12.5},
+        {"position": Vector3(-140.0, 0.0, 415.0), "asset": "res://assets/ruins/abandoned_fuel_station.glb", "name": "IndustrialServiceDepot", "height": 8.5}
     ]
     for site in industrial_sites:
         var site_position: Vector3 = site["position"]
@@ -672,6 +676,7 @@ func _build_industrial_district() -> void:
         if placed == null:
             push_error("Mandatory industrial GLB could not be placed: " + str(site["asset"]))
             return
+        await get_tree().process_frame
 
 
 func _apply_building_visibility_lod(root_node: Node3D) -> void:
@@ -759,10 +764,10 @@ func _build_ruined_district() -> void:
     # Place the derelict block on a reserved northern edge parcel, outside all
     # four source-city footprints and clear of the north-south arterial.
     var positions := [
-        Vector3(-42.0, 0.0, -445.0),
-        Vector3(-14.0, 0.0, -445.0),
-        Vector3(14.0, 0.0, -445.0),
-        Vector3(42.0, 0.0, -445.0)
+        Vector3(-220.0, 0.0, -445.0),
+        Vector3(-190.0, 0.0, -445.0),
+        Vector3(-160.0, 0.0, -445.0),
+        Vector3(-130.0, 0.0, -445.0)
     ]
     var placed: Array[Node3D] = []
     var hanging_vine_scene := load("res://assets/ruins/long_hanging_vine.glb") as PackedScene
@@ -789,6 +794,7 @@ func _build_ruined_district() -> void:
                     var z_offset := (float(vine_index) - 1.0) * 5.8
                     vine.position = building.position + Vector3(building_bounds.size.x * 0.5 + 0.16, building_bounds.size.y - vine_height, z_offset)
                     add_child(vine)
+                    await get_tree().process_frame
         if creeping_ivy_scene != null:
             for patch_index in range(5):
                 var patch := creeping_ivy_scene.instantiate() as Node3D
@@ -800,6 +806,8 @@ func _build_ruined_district() -> void:
                 var z_offset := (float(patch_index) - 2.0) * 3.2
                 patch.position = building.position + Vector3(building_bounds.size.x * 0.5 + 1.0, 0.015, z_offset)
                 add_child(patch)
+                await get_tree().process_frame
+        await get_tree().process_frame
 
     var rubble_scene := load("res://assets/ruins/large_rubble_heap.glb") as PackedScene
     if rubble_scene != null:
@@ -818,6 +826,7 @@ func _build_ruined_district() -> void:
             rubble.rotation.y = float(index) * 0.71
             rubble.position = rubble_positions[index] + Vector3(0.0, TERRAIN_TOP_Y, 0.0)
             add_child(rubble)
+            await get_tree().process_frame
 
     # A denser tree belt grows through the ruined street edges and rubble field.
     var ruin_tree_positions := [
@@ -834,6 +843,8 @@ func _build_ruined_district() -> void:
     ]
     for index in range(ruin_tree_positions.size()):
         _build_tree(ruin_tree_positions[index], 1.75, index + 2)
+        if index % 2 == 1:
+            await get_tree().process_frame
 
 
 func _build_waterfront_district() -> void:
@@ -853,10 +864,10 @@ func _build_waterfront_district() -> void:
     var waterfront_source_bounds := _get_local_mesh_bounds(waterfront_probe)
     waterfront_probe.free()
     var waterfront_horizontal_extent := maxf(waterfront_source_bounds.size.x, waterfront_source_bounds.size.z)
-    var waterfront_scale := minf(1.0, 98.0 / maxf(waterfront_horizontal_extent, 0.1))
+    var waterfront_scale := minf(1.0, 76.0 / maxf(waterfront_horizontal_extent, 0.1))
     var waterfront_tile := _place_authored_site_glb(
         "res://assets/waterfront/waterfront_tile_with_promenade.glb",
-        "AuthoredWaterfrontDistrict", Vector3(420.0, TERRAIN_TOP_Y, 20.0), 0.0, waterfront_scale, false
+        "AuthoredWaterfrontDistrict", Vector3(420.0, TERRAIN_TOP_Y, 230.0), 0.0, waterfront_scale, false
     )
     if waterfront_tile == null or not _configure_waterfront_water(waterfront_tile):
         push_error("Mandatory waterfront GLB does not expose a usable authored water surface.")
@@ -865,9 +876,9 @@ func _build_waterfront_district() -> void:
     # The seven supplementary residential buildings form one ordered coastal
     # frontage beyond the four original districts, not scattered infill on their roads.
     var primary_sites: Array[Dictionary] = [
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(435.0, 0.0, -84.0), "height": 20.0},
-        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(435.0, 0.0, -28.0), "height": 28.0},
-        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(435.0, 0.0, 28.0), "height": 17.0}
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontBuilding_Apartment", "position": Vector3(435.0, 0.0, 146.0), "height": 20.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontBuilding_Tower", "position": Vector3(435.0, 0.0, 202.0), "height": 28.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontBuilding_MixedUse", "position": Vector3(435.0, 0.0, 258.0), "height": 17.0}
     ]
     for site in primary_sites:
         var placed := _build_imported_district_building(
@@ -877,12 +888,13 @@ func _build_waterfront_district() -> void:
         if placed == null:
             push_error("Mandatory waterfront building GLB could not be placed: " + str(site["asset"]))
             return
+        await get_tree().process_frame
 
     var infill_sites: Array[Dictionary] = [
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(435.0, 0.0, -56.0), "height": 13.0},
-        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontResidentialInfill_B", "position": Vector3(435.0, 0.0, 0.0), "height": 15.0},
-        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(435.0, 0.0, 56.0), "height": 12.0},
-        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(435.0, 0.0, 84.0), "height": 13.0}
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_A", "position": Vector3(435.0, 0.0, 174.0), "height": 13.0},
+        {"asset": "res://assets/waterfront/korean_apartment_tower.glb", "name": "WaterfrontResidentialInfill_B", "position": Vector3(435.0, 0.0, 230.0), "height": 15.0},
+        {"asset": "res://assets/waterfront/mixed_tenant_block.glb", "name": "WaterfrontResidentialInfill_C", "position": Vector3(435.0, 0.0, 286.0), "height": 12.0},
+        {"asset": "res://assets/waterfront/apartment_block.glb", "name": "WaterfrontResidentialInfill_D", "position": Vector3(435.0, 0.0, 314.0), "height": 13.0}
     ]
     for site in infill_sites:
         var placed := _build_imported_district_building(
@@ -892,6 +904,7 @@ func _build_waterfront_district() -> void:
         if placed == null:
             push_error("Mandatory waterfront infill GLB could not be placed: " + str(site["asset"]))
             return
+        await get_tree().process_frame
 
 func _build_imported_office_building(pos: Vector3, angle: float, target_height: float) -> bool:
     var asset_path := "res://assets/town_midrise_office.glb"
@@ -1221,9 +1234,9 @@ func _build_lighting() -> void:
     sun_light.rotation_degrees = Vector3(-48, -32, 0)
     sun_light.light_color = Color(1.0, 0.95, 0.87)
     sun_light.light_energy = 1.12
-    sun_light.shadow_enabled = true
+    sun_light.shadow_enabled = not OS.has_feature("mobile")
     sun_light.shadow_opacity = 0.70
-    sun_light.directional_shadow_max_distance = 112.0
+    sun_light.directional_shadow_max_distance = 36.0 if OS.has_feature("mobile") else 112.0
     sun_light.directional_shadow_blend_splits = true
     sun_light.shadow_bias = 0.055
     sun_light.shadow_normal_bias = 1.25
@@ -1252,7 +1265,7 @@ func _build_lighting() -> void:
     env.adjustment_brightness = 1.0
     env.adjustment_contrast = 1.10
     env.adjustment_saturation = 1.02
-    env.glow_enabled = true
+    env.glow_enabled = not OS.has_feature("mobile")
     env.glow_intensity = 1.15
     env.glow_bloom = 0.055
     env.glow_hdr_threshold = 0.92
@@ -1323,7 +1336,8 @@ func _append_street_lamp(parts: Array[Dictionary], bounds: AABB, world_position:
     _append_glb_mesh_parts(parts, Transform3D(basis, translation), batches)
     # One low-cost emitter for every fourth visible pole; the lamp GLB supplies
     # its own emissive LED head on every instance.
-    if lamp_index % 4 == 0:
+    var emitter_interval := 8 if OS.has_feature("mobile") else 4
+    if lamp_index % emitter_interval == 0:
         var emitter := OmniLight3D.new()
         emitter.name = "StreetLampEmitter_%03d" % lamp_index
         emitter.position = world_position + basis * Vector3(0.0, 8.55, 1.71)
@@ -1492,10 +1506,15 @@ func _build_enterable_building() -> void:
     # Five landmarks form a single civic row inside the central north-south
     # development corridor, offset from both arterial axes and the park.
     _build_landmark(Vector3(-60.0, 0.0, -220.0), "CIVIC HOUSE")
+    await get_tree().process_frame
     _build_landmark(Vector3(-60.0, 0.0, -180.0), "MARKET HALL")
+    await get_tree().process_frame
     _build_landmark(Vector3(-60.0, 0.0, -140.0), "COMMUNITY HOUSE")
+    await get_tree().process_frame
     _build_landmark(Vector3(-60.0, 0.0, 140.0), "CLINIC")
+    await get_tree().process_frame
     _build_landmark(Vector3(-60.0, 0.0, 180.0), "AUTO WORKSHOP")
+    await get_tree().process_frame
 
 func _build_landmark(origin: Vector3, label_text: String) -> void:
     var asset_path := ""
@@ -1607,6 +1626,7 @@ func _build_modular_urban_props() -> void:
         var yaw := 0.0 if index % 2 == 0 else PI
         _place_authored_site_glb("res://assets/urban_modular/sidewalk_and_street_furniture_kit.glb",
             "AuthoredStreetFurniture_%02d" % index, positions[index], yaw, 1.0, false)
+        await get_tree().process_frame
 
 func _place_residential_vehicle(path: String, node_name: String, world_pos: Vector3, yaw: float) -> void:
     if not ResourceLoader.exists(path):

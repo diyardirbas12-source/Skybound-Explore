@@ -1,4 +1,5 @@
 extends Node3D
+signal indexing_completed
 ## Distance-based sector streaming. Packed sectors are removed from the live
 ## scene tree outside the unload radius and reinstantiated when approached.
 ## If a generated sector cannot be packed safely, it falls back to visibility
@@ -20,14 +21,25 @@ var fallback_nodes: Dictionary = {}
 var node_original_visibility: Dictionary = {}
 var body_collision_state: Dictionary = {}
 var active_sectors: Dictionary = {}
+var indexing_started: bool = false
+var indexing: bool = false
+var indexing_finished: bool = false
 
 func configure(city_root: Node3D, player_node: Node3D) -> void:
+    if indexing_started:
+        return
     city = city_root
     player = player_node
-    _index_city_props()
-    _update_active_sectors()
+    indexing_started = true
+    indexing = true
+    call_deferred("_index_city_props")
+
+func is_indexing_complete() -> bool:
+    return indexing_finished
 
 func _process(delta: float) -> void:
+    if indexing or not indexing_finished:
+        return
     if not is_instance_valid(city) or not is_instance_valid(player):
         return
     accumulator += delta
@@ -37,9 +49,13 @@ func _process(delta: float) -> void:
     _update_active_sectors()
 
 func _index_city_props() -> void:
-    if not is_instance_valid(city):
+    if not is_instance_valid(city) or not is_instance_valid(player):
+        indexing = false
+        indexing_finished = true
+        indexing_completed.emit()
         return
     var grouped: Dictionary = {}
+    var inspected_nodes := 0
     for child in city.get_children():
         if not (child is Node3D):
             continue
@@ -51,7 +67,12 @@ func _index_city_props() -> void:
             grouped[key] = []
         grouped[key].append(node)
         sector_centers[key] = _sector_center(key)
+        inspected_nodes += 1
+        if inspected_nodes % 24 == 0:
+            await get_tree().process_frame
 
+    # Serialize one sector per rendered frame. Packing a complete imported
+    # district can be CPU-heavy; yielding between sectors keeps Android responsive.
     for key_variant in grouped.keys():
         var key: Vector2i = key_variant
         var nodes: Array = grouped[key]
@@ -84,6 +105,13 @@ func _index_city_props() -> void:
             sector_nodes[key] = nodes
             fallback_nodes[key] = true
             sector_root.free()
+        await get_tree().process_frame
+
+    indexing = false
+    indexing_finished = true
+    _update_active_sectors()
+    print("SECTOR_STREAMING_READY: indexed=%d packed=%d active=%d" % [sector_centers.size(), packed_sectors.size(), active_sectors.size()])
+    indexing_completed.emit()
 
 func _assign_packed_owners(root: Node, current: Node) -> void:
     for child in current.get_children():

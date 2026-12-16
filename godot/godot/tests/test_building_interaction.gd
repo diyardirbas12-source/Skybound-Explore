@@ -16,7 +16,10 @@ func _run_tests() -> void:
     # a fixed two-frame delay races the asynchronous GLB district loader.
     var city_initialization := world.get_node("City")
     await city_initialization.world_ready
-    await process_frame # allow deferred sector-streamer indexing to finish
+    await process_frame # allow deferred streamer configuration to start
+    var streamer_ready := city_initialization.get_node_or_null("SectorStreamer")
+    if streamer_ready != null and streamer_ready.has_signal("indexing_completed") and not bool(streamer_ready.call("is_indexing_complete")):
+        await streamer_ready.indexing_completed
     await physics_frame
     await physics_frame
 
