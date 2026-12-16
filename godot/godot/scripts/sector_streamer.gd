@@ -20,6 +20,7 @@ var active_instances: Dictionary = {}
 var fallback_nodes: Dictionary = {}
 var node_original_visibility: Dictionary = {}
 var visibility_only_nodes: Dictionary = {}
+var visibility_only_collision_nodes: Dictionary = {}
 var body_collision_state: Dictionary = {}
 var active_sectors: Dictionary = {}
 var indexing_started: bool = false
@@ -96,7 +97,24 @@ func _index_city_props() -> void:
                     continue
                 var node_id := node.get_instance_id()
                 node_original_visibility[node_id] = node.visible
+                var collision_nodes := node.find_children("*", "CollisionObject3D", true, false)
+                if node is CollisionObject3D:
+                    collision_nodes.push_front(node)
+                var indexed_collisions: Array[CollisionObject3D] = []
+                for collision_variant in collision_nodes:
+                    var collision := collision_variant as CollisionObject3D
+                    if collision == null:
+                        continue
+                    var collision_id := collision.get_instance_id()
+                    body_collision_state[collision_id] = {
+                        "layer": collision.collision_layer,
+                        "mask": collision.collision_mask
+                    }
+                    collision.set_deferred("collision_layer", 0)
+                    collision.set_deferred("collision_mask", 0)
+                    indexed_collisions.append(collision)
                 visibility_only_nodes[node_id] = true
+                visibility_only_collision_nodes[node_id] = indexed_collisions
                 node.visible = false
             sector_nodes[key] = nodes
             fallback_nodes[key] = true
@@ -226,6 +244,15 @@ func _set_sector_node_active(root: Node3D, active: bool) -> void:
     var root_id := root.get_instance_id()
     root.visible = bool(node_original_visibility.get(root_id, true)) if active else false
     if visibility_only_nodes.has(root_id):
+        var collision_nodes: Array = visibility_only_collision_nodes.get(root_id, [])
+        for collision_variant in collision_nodes:
+            var collision := collision_variant as CollisionObject3D
+            if not is_instance_valid(collision):
+                continue
+            var collision_state: Dictionary = body_collision_state.get(collision.get_instance_id(), {})
+            if collision_state.has("layer"):
+                collision.set_deferred("collision_layer", int(collision_state["layer"]) if active else 0)
+                collision.set_deferred("collision_mask", int(collision_state["mask"]) if active else 0)
         return
     var stack: Array[Node] = [root]
     while not stack.is_empty():
