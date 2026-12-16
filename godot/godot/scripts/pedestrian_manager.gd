@@ -24,21 +24,18 @@ var npc_character_paths: Array[String] = []
 var npc_character_scenes: Array[PackedScene] = []
 var npc_animations: Dictionary = {}
 var ai_tick_accumulator: float = 0.0
+var desired_crowd_count: int = 6
+var population_ready: bool = false
+var population_worker_active: bool = false
 @export_range(0.05, 0.20, 0.01) var ai_tick_interval: float = 0.10
 
 func _ready() -> void:
     rng.seed = random_seed
     player = get_parent().get_node_or_null("Player") as Node3D
-    # Wait until the city has registered every occupied parcel. Spawning the
-    # crowd earlier could place people inside imported buildings before their
-    # transformed bounds are available.
-    var city := get_parent().get_node_or_null("City")
-    if city != null and city.has_signal("world_ready"):
-        await city.world_ready
-    # Keep only the initial mobile crowd's models resident at launch. The
-    # adaptive-quality governor asks for additional models only when it raises
-    # the crowd tier; this avoids loading all eight character texture sets on
-    # low-memory Android devices before the first playable frame.
+    desired_crowd_count = clampi(pedestrian_count, 4, 24)
+    # Define the source library before waiting for city generation. The quality
+    # governor can request a target count while this node is suspended; the
+    # request is remembered and applied only after safe spawn parcels exist.
     npc_character_paths = [
         "res://assets/people/casual-man.glb",
         "res://assets/people/casual-woman.glb",
@@ -49,12 +46,12 @@ func _ready() -> void:
         "res://assets/people/doctor.glb",
         "res://assets/people/runner-woman.glb"
     ]
-    var initial_models := mini(pedestrian_count, npc_character_paths.size())
-    if not _ensure_npc_character_scenes(initial_models):
-        set_process(false)
-        return
-    for index in range(pedestrian_count):
-        _spawn_pedestrian(index)
+    var city := get_parent().get_node_or_null("City")
+    if city != null and city.has_signal("world_ready"):
+        await city.world_ready
+    population_ready = true
+    call_deferred("_refresh_population")
+
 
 func _process(delta: float) -> void:
     # Crowd steering and physics raycasts are not useful at render-frame rate.
@@ -151,15 +148,15 @@ func _process(delta: float) -> void:
         else:
             _play_npc_animation(person, false)
 
-func _spawn_pedestrian(index: int) -> void:
+func _spawn_pedestrian(index: int) -> bool:
     if npc_character_scenes.is_empty():
         push_error("Cannot spawn pedestrian: no authored GLB characters are loaded.")
-        return
+        return false
     var selected_scene: PackedScene = npc_character_scenes[index % npc_character_scenes.size()]
     var person := selected_scene.instantiate() as Node3D
     if person == null:
         push_error("Pedestrian GLB root must be Node3D: " + selected_scene.resource_path)
-        return
+        return false
     person.name = "Pedestrian_%02d" % index
     # Explicit marker distinguishes an authored rigged pedestrian from a primitive placeholder.
     var rigged_marker := Node3D.new()
@@ -171,7 +168,7 @@ func _spawn_pedestrian(index: int) -> void:
     if not is_finite(safe_spawn.x) or not is_finite(safe_spawn.z):
         push_error("No collision-free authored sidewalk spawn was found for pedestrian %d." % index)
         person.free()
-        return
+        return false
     person.position = safe_spawn
     person.scale = Vector3.ONE * 0.98
     var npc_anim := CharacterAssembler.find_animation_player(person)
@@ -202,6 +199,7 @@ func _spawn_pedestrian(index: int) -> void:
     speeds.append(rng.randf_range(walk_speed_min, walk_speed_max))
     destinations.append(Vector3.ZERO)
     _choose_next_destination(index)
+    return true
 
 func _play_npc_animation(person: Node3D, moving: bool, running: bool = false, movement_speed: float = 1.35) -> void:
     var anim := npc_animations.get(person.get_instance_id()) as AnimationPlayer
@@ -385,6 +383,33 @@ func _avoid_obstacles(origin: Vector3, direction: Vector3) -> Vector3:
 
     return wall_normal if wall_normal.length_squared() > 0.01 else -flat_direction
 
+func _load_npc_scene_threaded(model_path: String) -> PackedScene:
+    var cached := ResourceLoader.get_cached_ref(model_path) as PackedScene
+    if cached != null:
+        return cached
+
+    var request_error := ResourceLoader.load_threaded_request(model_path, "PackedScene", false)
+    if request_error != OK:
+        var initial_status := ResourceLoader.load_threaded_get_status(model_path)
+        if initial_status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            push_error("Could not begin threaded pedestrian GLB load: " + model_path + " error=" + str(request_error))
+            return null
+
+    while true:
+        var status := ResourceLoader.load_threaded_get_status(model_path)
+        if status == ResourceLoader.THREAD_LOAD_LOADED:
+            var loaded_resource := ResourceLoader.load_threaded_get(model_path)
+            var packed := loaded_resource as PackedScene
+            if packed == null:
+                push_error("Threaded pedestrian GLB load did not return PackedScene: " + model_path)
+            return packed
+        if status == ResourceLoader.THREAD_LOAD_FAILED or status == ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
+            push_error("Threaded pedestrian GLB load failed: " + model_path + " status=" + str(status))
+            return null
+        await get_tree().process_frame
+    return null
+
+
 func _ensure_npc_character_scenes(required_count: int) -> bool:
     var target_count := clampi(required_count, 0, npc_character_paths.size())
     while npc_character_scenes.size() < target_count:
@@ -392,24 +417,61 @@ func _ensure_npc_character_scenes(required_count: int) -> bool:
         if not ResourceLoader.exists(model_path):
             push_error("Required pedestrian GLB is missing: " + model_path)
             return false
-        var model_scene := load(model_path) as PackedScene
+        var model_scene := await _load_npc_scene_threaded(model_path)
         if model_scene == null:
             push_error("Required pedestrian GLB failed to import: " + model_path)
             return false
         npc_character_scenes.append(model_scene)
+        # One character rig/texture set enters memory per rendered frame. This
+        # avoids a burst of GLB decompression on the low-memory Android target.
+        await get_tree().process_frame
     return true
 
 
 func set_crowd_limit(target_count: int) -> void:
-    var safe_count := clampi(target_count, 4, 24)
-    if not _ensure_npc_character_scenes(mini(safe_count, npc_character_paths.size())):
+    desired_crowd_count = clampi(target_count, 4, 24)
+    # AdaptiveQuality runs before this manager's city-ready continuation on
+    # first launch. Remember the request instead of creating nodes in a loop
+    # with an empty model list (which previously caused an infinite loop).
+    if population_ready:
+        call_deferred("_refresh_population")
+
+
+func _refresh_population() -> void:
+    if not population_ready or population_worker_active:
         return
-    while pedestrians.size() > safe_count:
-        var person: Node3D = pedestrians.pop_back()
-        if is_instance_valid(person):
-            npc_animations.erase(person.get_instance_id())
-            person.queue_free()
-        destinations.pop_back()
-        speeds.pop_back()
-    while pedestrians.size() < safe_count:
-        _spawn_pedestrian(pedestrians.size())
+    population_worker_active = true
+
+    while true:
+        var target_count := desired_crowd_count
+        var required_models := mini(target_count, npc_character_paths.size())
+        if not await _ensure_npc_character_scenes(required_models):
+            set_process(false)
+            break
+
+        while pedestrians.size() > desired_crowd_count:
+            var person: Node3D = pedestrians.pop_back()
+            if is_instance_valid(person):
+                npc_animations.erase(person.get_instance_id())
+                person.queue_free()
+            if not destinations.is_empty():
+                destinations.pop_back()
+            if not speeds.is_empty():
+                speeds.pop_back()
+            await get_tree().process_frame
+
+        var spawn_failed := false
+        while pedestrians.size() < desired_crowd_count:
+            var next_index := pedestrians.size()
+            if not _spawn_pedestrian(next_index):
+                push_error("Crowd population stopped safely after a pedestrian failed to spawn.")
+                spawn_failed = true
+                break
+            await get_tree().process_frame
+
+        if spawn_failed or pedestrians.size() == desired_crowd_count:
+            break
+
+    population_worker_active = false
+
+

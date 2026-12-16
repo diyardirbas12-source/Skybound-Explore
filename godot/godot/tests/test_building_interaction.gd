@@ -65,8 +65,9 @@ func _run_tests() -> void:
     if pedestrian_ai_tick < 0.05 or pedestrian_ai_tick > 0.20:
         _fail("Pedestrian AI tick interval is outside the safe mobile performance range.")
         return
-    if crowd_manager.get("pedestrians").size() < 4:
-        _fail("The city must retain a minimum active pedestrian population.")
+    var initial_crowd_target := 6 if OS.has_feature("mobile") else 12
+    if not await _wait_for_crowd_size(crowd_manager, initial_crowd_target):
+        _fail("Pedestrian population did not initialize to its adaptive quality target.")
         return
     var office_model := load("res://assets/town_midrise_office.glb") as PackedScene
     if office_model == null:
@@ -648,12 +649,18 @@ func _run_tests() -> void:
     var quality := world.get_node("AdaptiveQuality")
     quality.set("quality_tier", 0)
     quality.call("_apply_quality")
+    if not await _wait_for_crowd_size(crowd_manager, 6):
+        _fail("Adaptive low-quality crowd did not settle to six pedestrians.")
+        return
     var low_crowd: Array = crowd_manager.get("pedestrians")
     if traffic_manager.get_traffic_count() != 3 or low_crowd.size() != 6:
         _fail("Adaptive low quality did not apply traffic/crowd limits.")
         return
     quality.set("quality_tier", 1)
     quality.call("_apply_quality")
+    if not await _wait_for_crowd_size(crowd_manager, 12):
+        _fail("Adaptive medium-quality crowd did not restore twelve pedestrians.")
+        return
     var medium_crowd: Array = crowd_manager.get("pedestrians")
     if traffic_manager.get_traffic_count() != 6 or medium_crowd.size() != 12:
         _fail("Adaptive medium quality did not restore traffic/crowd limits.")
@@ -825,6 +832,15 @@ func _run_tests() -> void:
     _test_world = null
     await process_frame
     quit(0)
+
+func _wait_for_crowd_size(manager: Node, target_count: int, maximum_frames: int = 1200) -> bool:
+    for frame_index in range(maximum_frames):
+        var current_crowd: Array = manager.get("pedestrians")
+        if current_crowd.size() == target_count:
+            return true
+        await process_frame
+    return false
+
 
 func _count_authored_tree_nodes(root_node: Node) -> int:
     var count := 0
